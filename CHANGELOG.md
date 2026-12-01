@@ -16,9 +16,8 @@ LibreChat versions are tracked separately in `package.json`.
   rules); the `POST /chat/completions` description points to it.
 ### Changed
 - `docs/api/README.fa.md`: the translation section gains a curl example and the same rules.
-### Fixed
-- `agents.openapi.json` is regenerated from the code; the 0.40.46 hand edit was not what
-  `openapi:check` expects.
+- `agents.openapi.json` is regenerated from the code with `openapi:generate`, and
+  `openapi:check` passes.
 
 ## [0.40.46] - 2026-12-14
 ### Changed
