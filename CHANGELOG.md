@@ -7,6 +7,13 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.45] - 2026-12-14
+### Added
+- **Local translation model** `hivegpt-translate` (`translategemma:12b`, ~8 GB, admin-only): the
+  `LocalTranslate` endpoint, the `local-translate` spec and `LOCAL_MODEL_TRANSLATE*` in compose and
+  `.env.coolify.example` (`none` skips the download). The price in `tokenConfig` (2 / 14) is an
+  estimate from the model's size; measure with `ollama run hivegpt-translate --verbose`.
+
 ## [0.40.44] - 2026-12-14
 ### Removed
 - **Local coding model** (`hivegpt-coder`, Qwen2.5-Coder 32B): the `LocalCoder` endpoint, the

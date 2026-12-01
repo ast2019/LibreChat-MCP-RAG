@@ -36,7 +36,7 @@ describe('isLocalChatSpend', () => {
     expect(
       isLocalChatSpend({
         endpoint: 'agents',
-        agentEndpoint: 'LocalUncensoredThink',
+        agentEndpoint: 'LocalTranslate',
       }),
     ).toBe(true);
     expect(
