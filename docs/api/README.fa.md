@@ -108,11 +108,23 @@ def translate(text, src="English", src_code="en", dst="Persian", dst_code="fa"):
 print(translate("Hello, how are you?"))
 ```
 
-- پاسخ فقط متن ترجمه است.
-- `tools` نفرستید، چون این مدل ابزار صدا نمی‌زند.
-- پیام بدون این قالب ممکن است جواب بدی بگیرد.
-- اولین درخواست بعد از استفاده از مدل لوکال دیگر چند ده ثانیه طول می‌کشد تا مدل بارگذاری شود.
-- طول متن و ترجمه روی هم حدود ۸ هزار توکن است. متن بلند را تکه‌تکه بفرستید.
+با curl:
+
+```bash
+curl https://hivelink.co/api/agents/v1/chat/completions \
+  -H "Authorization: Bearer $HIVEGPT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "local-translate", "messages": [{"role": "user", "content": "You are a professional English (en) to Persian (fa) translator. Your goal is to accurately convey the meaning and nuances of the original English text while adhering to Persian grammar, vocabulary, and cultural sensitivities.\nProduce only the Persian translation, without any additional explanations or commentary. Please translate the following English text into Persian:\n\n\nHello, how are you?"}]}'
+```
+
+- پاسخ در `message.content` فقط متن ترجمه است. `"stream": true` هم مثل بقیه‌ی مدل‌ها کار می‌کند.
+- **سوال نپرسید:** این مدل به سوال جواب نمی‌دهد و گفتگو نمی‌کند. اگر سوال بفرستید، خود سوال را ترجمه می‌کند. برای پرسش و پاسخ مدل دیگری انتخاب کنید.
+- **هر ترجمه یک درخواست تازه:** پیام `system`، `tools`، `conversation_id`، `parent_message_id` یا پیام‌های قبلی را نفرستید. پیام‌های قبلی هم به مدل می‌رسند و قالب را خراب می‌کنند.
+- **زبان‌ها:** هر زبان را با نام انگلیسی و کدش بنویسید، مثلاً Persian (fa)، English (en)، Arabic (ar)، Turkish (tr)، German (de)، French (fr)، Spanish (es)، Russian (ru)، Chinese (zh-Hans) یا Japanese (ja). حدود ۵۵ زبان پشتیبانی می‌شود.
+- **طول متن:** دستور، متن و ترجمه روی هم حدود ۸ هزار توکن جا دارند. متن بلند را تکه‌تکه، مثلاً پاراگراف به پاراگراف، بفرستید.
+- **زمان:** اولین درخواست بعد از استفاده از مدل لوکال دیگر چند ده ثانیه طول می‌کشد تا مدل بارگذاری شود.
+- **دسترسی:** فقط حساب‌هایی که اجازه دارند این مدل را در `GET /models` می‌بینند. بقیه خطای `404 model_not_found` می‌گیرند.
+- **هزینه:** مثل بقیه‌ی مدل‌های لوکال از اعتبار کم می‌شود.
 
 ## ۵. ابزارها (function calling)
 

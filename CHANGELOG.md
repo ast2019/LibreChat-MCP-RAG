@@ -7,6 +7,19 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.47] - 2026-12-02
+### Added
+- **Translation guide on the API keys page**: when the user has `local-translate`, «تنظیمات ← کلیدهای
+  API» shows its prompt format, a curl and a Python example, and the rules (no questions, no
+  `system` message, tools or history, language codes, the 8,000-token limit). Keys in `en` and `fa`.
+- **OpenAPI overview**: `/api/docs` opens with a «Translation model» section (format, curl example,
+  rules); the `POST /chat/completions` description points to it.
+### Changed
+- `docs/api/README.fa.md`: the translation section gains a curl example and the same rules.
+### Fixed
+- `agents.openapi.json` is regenerated from the code; the 0.40.46 hand edit was not what
+  `openapi:check` expects.
+
 ## [0.40.46] - 2026-12-14
 ### Changed
 - **API docs for `local-translate`**: `docs/api/README.fa.md` gains a section with the
