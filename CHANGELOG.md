@@ -7,6 +7,12 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.46] - 2026-12-14
+### Changed
+- **API docs for `local-translate`**: `docs/api/README.fa.md` gains a section with the
+  TranslateGemma prompt format, a Python example and its limits; the `POST /chat/completions`
+  description in the OpenAPI document (`/api/docs`) names the model and its prompt format.
+
 ## [0.40.45] - 2026-12-14
 ### Added
 - **Local translation model** `hivegpt-translate` (`translategemma:12b`, ~8 GB, admin-only): the

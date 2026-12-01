@@ -342,7 +342,7 @@ export const inferenceContracts: EndpointContract[] = [
     tags: [CHAT],
     summary: 'Create a chat completion (OpenAI-compatible)',
     description:
-      'Works with OpenAI SDKs and coding clients by setting the base URL and key. Image, video and voice generation are not available here. Usage is charged to the account like chat.',
+      'Works with OpenAI SDKs and coding clients by setting the base URL and key. Image, video and voice generation are not available here. Usage is charged to the account like chat. The translation model `local-translate` (admin-only) translates one user message written in its prompt format: `You are a professional {SOURCE_LANG} ({SOURCE_CODE}) to {TARGET_LANG} ({TARGET_CODE}) translator. ... Please translate the following {SOURCE_LANG} text into {TARGET_LANG}:`, two blank lines, then the text. It returns only the translation and does not call tools.',
     security: SECURITY,
     body: chatCompletionRequestSchema,
     responses: [

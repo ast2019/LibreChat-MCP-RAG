@@ -70,6 +70,50 @@ print(reply.choices[0].message.content)
 - **تصویر ورودی:** در `content` می‌توانید بخش `image_url` بفرستید.
 - **ادامه‌ی گفتگوی ذخیره‌شده:** به‌جای فرستادن کل تاریخچه می‌توانید `conversation_id` و `parent_message_id` بفرستید.
 
+### مدل ترجمه لوکال (`local-translate`)
+
+`local-translate` مدل TranslateGemma ۱۲B است که روی سرور خود ما اجرا می‌شود و بین ۵۵ زبان ترجمه می‌کند. فعلاً فقط برای حساب‌های مدیر در `GET /models` می‌آید.
+
+این مدل فقط ترجمه می‌کند و گفتگو یا ابزار ندارد. هر درخواست یک پیام `user` با این قالب دارد. بعد از جمله‌ی آخر دو خط خالی بگذارید و بعد متن را بنویسید:
+
+```
+You are a professional {SOURCE_LANG} ({SOURCE_CODE}) to {TARGET_LANG} ({TARGET_CODE}) translator. Your goal is to accurately convey the meaning and nuances of the original {SOURCE_LANG} text while adhering to {TARGET_LANG} grammar, vocabulary, and cultural sensitivities.
+Produce only the {TARGET_LANG} translation, without any additional explanations or commentary. Please translate the following {SOURCE_LANG} text into {TARGET_LANG}:
+
+
+{TEXT}
+```
+
+مثلاً ترجمه از انگلیسی به فارسی با Python:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="https://hivelink.co/api/agents/v1", api_key="YOUR_API_KEY")
+
+def translate(text, src="English", src_code="en", dst="Persian", dst_code="fa"):
+    prompt = (
+        f"You are a professional {src} ({src_code}) to {dst} ({dst_code}) translator. "
+        f"Your goal is to accurately convey the meaning and nuances of the original {src} text "
+        f"while adhering to {dst} grammar, vocabulary, and cultural sensitivities.\n"
+        f"Produce only the {dst} translation, without any additional explanations or commentary. "
+        f"Please translate the following {src} text into {dst}:\n\n\n{text}"
+    )
+    reply = client.chat.completions.create(
+        model="local-translate",
+        messages=[{"role": "user", "content": prompt}],
+    )
+    return reply.choices[0].message.content
+
+print(translate("Hello, how are you?"))
+```
+
+- پاسخ فقط متن ترجمه است.
+- `tools` نفرستید، چون این مدل ابزار صدا نمی‌زند.
+- پیام بدون این قالب ممکن است جواب بدی بگیرد.
+- اولین درخواست بعد از استفاده از مدل لوکال دیگر چند ده ثانیه طول می‌کشد تا مدل بارگذاری شود.
+- طول متن و ترجمه روی هم حدود ۸ هزار توکن است. متن بلند را تکه‌تکه بفرستید.
+
 ## ۵. ابزارها (function calling)
 
 برنامه‌ی شما ابزارهایش را در `tools` می‌فرستد و خودش آن‌ها را اجرا می‌کند. همین چیزی است که افزونه‌های برنامه‌نویسی برای خواندن و نوشتن فایل و اجرای دستور لازم دارند.
