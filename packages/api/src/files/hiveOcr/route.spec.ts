@@ -10,7 +10,7 @@ const specs = [
 
 const context = {
   specs,
-  localEndpoints: ['Local', 'LocalUncensored', 'LocalUncensoredThink', 'LocalTranslate'],
+  localEndpoints: ['Local', 'LocalUncensored', 'LocalUncensoredThink'],
   privateEndpoints: ['OpenRouterPrivate'],
 };
 
@@ -24,7 +24,6 @@ describe('resolveOcrRoute', () => {
     [{ endpoint: 'Local' }, 'local'],
     [{ endpoint: 'LocalUncensored' }, 'local'],
     [{ endpoint: 'LocalUncensoredThink' }, 'local'],
-    [{ endpoint: 'LocalTranslate' }, 'local'],
     [{ endpoint: 'OpenRouter', spec: 'local' }, 'local'],
     [{ spec: 'local' }, 'local'],
     [{}, 'public'],

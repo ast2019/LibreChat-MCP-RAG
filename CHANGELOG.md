@@ -7,6 +7,18 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.48] - 2026-12-02
+### Removed
+- **Local translation model** (`hivegpt-translate`, `translategemma:12b`) and everything added for
+  it in 0.40.45 to 0.40.47: the `LocalTranslate` endpoint and `local-translate` spec, its entry in
+  the local-endpoint lists (`localSpend.ts`, data-provider defaults, `memory.excludeEndpoints`),
+  `LOCAL_MODEL_TRANSLATE*` in compose and `.env.coolify.example`, the `BILLING.md` row, the
+  translation section of `docs/api/README.fa.md`, the «Translation model» overview in `/api/docs`
+  (`agents.openapi.json` regenerated), and the API keys page card with its `com_api_guide_translate_*`
+  keys. Remove the download from the Ollama volume with
+  `ollama rm hivegpt-translate translategemma:12b` (about 8 GB) and unset `LOCAL_MODEL_TRANSLATE*`
+  in Coolify if set.
+
 ## [0.40.47] - 2026-12-02
 ### Added
 - **Translation guide on the API keys page**: when the user has `local-translate`, «تنظیمات ← کلیدهای
