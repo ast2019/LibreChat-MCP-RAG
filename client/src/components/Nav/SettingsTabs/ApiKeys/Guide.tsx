@@ -14,12 +14,6 @@ const PYTHON_TITLE = 'Python (openai)';
 const CONTINUE_TITLE = 'Continue · config.yaml';
 /** The path of the interactive API reference, the same in every language. */
 const DOCS_PATH = '/api/docs';
-/** The translation model's spec name; it needs its own prompt format. */
-const TRANSLATE_SPEC = 'local-translate';
-/** TranslateGemma's prompt: the instructions, two blank lines, then the text. */
-const TRANSLATE_PROMPT =
-  'You are a professional English (en) to Persian (fa) translator. Your goal is to accurately convey the meaning and nuances of the original English text while adhering to Persian grammar, vocabulary, and cultural sensitivities.\\nProduce only the Persian translation, without any additional explanations or commentary. Please translate the following English text into Persian:\\n\\n\\nHello, how are you?';
-const TRANSLATE_PYTHON_TITLE = 'Python (openai) · local-translate';
 
 type SpecPrivacy = 'local' | 'private' | 'cloud';
 
@@ -34,7 +28,7 @@ function CopyBlock({ label, value }: { label: string; value: string }) {
   const localize = useLocalize();
   const [copied, setCopied] = useState(false);
   return (
-    <div className="border-border-light bg-surface-secondary relative max-w-full min-w-0 rounded-lg border">
+    <div className="border-border-light bg-surface-secondary relative min-w-0 max-w-full rounded-lg border">
       <pre
         dir="ltr"
         className="text-text-primary max-w-full overflow-x-auto p-3 pe-10 text-start font-mono text-xs whitespace-pre"
@@ -97,7 +91,6 @@ export default function Guide() {
   const exampleModel =
     localSpecs[0]?.name ?? privateSpecs[0]?.name ?? cloudSpecs[0]?.name ?? 'MODEL_NAME';
   const localExample = localSpecs[0]?.name;
-  const hasTranslate = specs.some((spec) => spec.name === TRANSLATE_SPEC);
 
   const curl = [
     `curl ${baseURL}/chat/completions \\`,
@@ -138,33 +131,6 @@ export default function Guide() {
         ].join('\n')
       : null;
 
-  const translateCurl = [
-    `curl ${baseURL}/chat/completions \\`,
-    '  -H "Authorization: Bearer $HIVEGPT_API_KEY" \\',
-    '  -H "Content-Type: application/json" \\',
-    `  -d '{"model": "${TRANSLATE_SPEC}", "messages": [{"role": "user", "content": "${TRANSLATE_PROMPT}"}]}'`,
-  ].join('\n');
-  const translatePython = [
-    'from openai import OpenAI',
-    '',
-    `client = OpenAI(base_url="${baseURL}", api_key="YOUR_API_KEY")`,
-    '',
-    'def translate(text, src="English", src_code="en", dst="Persian", dst_code="fa"):',
-    '    prompt = (',
-    '        f"You are a professional {src} ({src_code}) to {dst} ({dst_code}) translator. "',
-    '        f"Your goal is to accurately convey the meaning and nuances of the original {src} text "',
-    '        f"while adhering to {dst} grammar, vocabulary, and cultural sensitivities.\\n"',
-    '        f"Produce only the {dst} translation, without any additional explanations or commentary. "',
-    '        f"Please translate the following {src} text into {dst}:\\n\\n\\n{text}"',
-    '    )',
-    '    reply = client.chat.completions.create(',
-    `        model="${TRANSLATE_SPEC}",`,
-    '        messages=[{"role": "user", "content": prompt}],',
-    '    )',
-    '    return reply.choices[0].message.content',
-    '',
-    'print(translate("Hello, how are you?"))',
-  ].join('\n');
   const privacyLabel = (kind: SpecPrivacy): string | undefined => {
     if (kind === 'local') {
       return localize('com_api_guide_privacy_local');
@@ -175,7 +141,11 @@ export default function Guide() {
     return undefined;
   };
 
-  const renderGroup = (titleKey: TranslationKeys, group: typeof specs, kind: SpecPrivacy) => {
+  const renderGroup = (
+    titleKey: TranslationKeys,
+    group: typeof specs,
+    kind: SpecPrivacy,
+  ) => {
     if (group.length === 0) {
       return null;
     }
@@ -192,7 +162,7 @@ export default function Guide() {
   };
 
   return (
-    <section aria-labelledby="api-guide-title" className="max-w-full min-w-0 space-y-3">
+    <section aria-labelledby="api-guide-title" className="min-w-0 max-w-full space-y-3">
       <h3 id="api-guide-title" className="text-text-primary text-sm font-semibold">
         {localize('com_api_guide_title')}
       </h3>
@@ -239,22 +209,6 @@ export default function Guide() {
         </div>
       )}
 
-      {hasTranslate && (
-        <div className="border-border-light bg-surface-secondary min-w-0 space-y-2 rounded-lg border p-3">
-          <p className="text-text-primary text-xs font-medium">
-            {localize('com_api_guide_translate_title', { 0: TRANSLATE_SPEC })}
-          </p>
-          <p className="text-text-secondary text-xs">{localize('com_api_guide_translate_intro')}</p>
-          <ul className="text-text-secondary list-disc space-y-1 ps-5 text-xs">
-            <li>{localize('com_api_guide_translate_questions')}</li>
-            <li>{localize('com_api_guide_translate_single')}</li>
-            <li>{localize('com_api_guide_translate_languages')}</li>
-            <li>{localize('com_api_guide_translate_length')}</li>
-          </ul>
-          <CopyBlock label={`${CURL_TITLE} · ${TRANSLATE_SPEC}`} value={translateCurl} />
-          <CopyBlock label={TRANSLATE_PYTHON_TITLE} value={translatePython} />
-        </div>
-      )}
       <div className="min-w-0 space-y-1">
         <p className="text-text-primary text-xs font-medium">{CURL_TITLE}</p>
         <CopyBlock label={CURL_TITLE} value={curl} />

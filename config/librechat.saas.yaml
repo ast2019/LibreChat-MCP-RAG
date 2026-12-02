@@ -526,7 +526,7 @@ memory:
   messageWindowSize: 5
   tokenLimit: 2000
   validKeys: ['profile', 'preferences', 'work', 'goals', 'context']
-  excludeEndpoints: ['Local', 'LocalUncensored', 'LocalUncensoredThink', 'LocalTranslate']
+  excludeEndpoints: ['Local', 'LocalUncensored', 'LocalUncensoredThink']
   excludeEndpointsRead: true
   learnFromFeedback: true
   agent:
@@ -898,7 +898,7 @@ documentOcr:
   maxSide: 2000
   # Which route a conversation uses: specs with `privacy: 'local'`/`'private'` and these endpoints
   # (the stricter wins; a stored conversation can only become stricter, never public).
-  localEndpoints: ['Local', 'LocalUncensored', 'LocalUncensoredThink', 'LocalTranslate']
+  localEndpoints: ['Local', 'LocalUncensored', 'LocalUncensoredThink']
   privateEndpoints: ['OpenRouterPrivate']
   public:
     endpoint: 'OpenRouter'
@@ -1169,7 +1169,6 @@ endpoints:
     #   (Ryzen 9 3900, 12 threads), in USD per 1M tokens:
     #     gemma3:4b             ~100 tok/s reading, ~15 tok/s writing → 0.8 / 5.5
     #     Qwen 3.6 35B (3B act.) ~50 tok/s reading, ~10 tok/s writing → 1.6 / 8
-    #     TranslateGemma 12B dense ~40 tok/s reading, ~6 tok/s writing → 2 / 14 (estimate)
     #   A stronger model is slower per token, so it costs more. Thinking tokens bill as output,
     #   so the "think" spec costs more per answer at the same rate. Re-measure the speeds
     #   (`ollama run --verbose`) and scale these numbers when the server or models change.
@@ -1226,22 +1225,6 @@ endpoints:
       modelDisplayLabel: 'بدون سانسور — فکر عمیق'
       iconURL: '/assets/logo.svg'
 
-    # Admin-only translation model (TranslateGemma 12B, built on Gemma 3). Expects a single user
-    # message in the format documented at https://ollama.com/library/translategemma.
-    - name: 'LocalTranslate'
-      apiKey: 'ollama'
-      baseURL: 'http://ollama:11434/v1'
-      models:
-        default: ['hivegpt-translate']
-        fetch: false
-      tokenConfig:
-        'hivegpt-translate':
-          prompt: 2
-          completion: 14
-          context: 8192
-      titleConvo: false
-      modelDisplayLabel: 'ترجمه لوکال'
-      iconURL: '/assets/logo.svg'
 modelSpecs:
   enforce: true
   prioritize: true
@@ -1646,15 +1629,3 @@ modelSpecs:
         endpoint: 'LocalUncensoredThink'
         model: 'hivegpt-uncensored'
         modelLabel: 'بدون سانسور'
-    - name: 'local-translate'
-      privacy: 'local'
-      label: 'ترجمه لوکال'
-      description: 'TranslateGemma ۱۲B روی سرور خودمان؛ فقط برای ترجمهٔ متن بین ۵۵ زبان. اولین بار بعد از انتخاب ممکن است چند ده ثانیه برای بارگذاری طول بکشد'
-      group: 'ادمین'
-      iconURL: '/assets/logo.svg'
-      adminOnly: true
-      hideBadgeRow: true
-      preset:
-        endpoint: 'LocalTranslate'
-        model: 'hivegpt-translate'
-        modelLabel: 'ترجمه لوکال'
