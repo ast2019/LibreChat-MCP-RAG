@@ -1,10 +1,10 @@
+import type { StylePreset, TtsFamily } from './styles';
 import type { SpeechFetch } from '~/speech/client';
-import type { StylePreset } from './styles';
 import { isStylePreset, styleSupported, stylesFor } from './styles';
 import { PERSONAS, isPersonaId } from './personas';
 import { TtsError } from './errors';
 
-export type TtsFamily = 'gemini' | 'elevenlabs';
+export type { TtsFamily } from './styles';
 export type TtsFormat = 'wav' | 'pcm' | 'mp3';
 
 export interface TtsModel {

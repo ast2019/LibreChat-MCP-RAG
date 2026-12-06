@@ -1,5 +1,40 @@
 import type { AxiosResponse } from 'axios';
 import type {
+  TClipWizardChatRequest,
+  TClipWizardChatResponse,
+  TClipWizardEditRequest,
+  TClipWizardEditResponse,
+  TClipWizardConfigResponse,
+  TClipWizardDraftRequest,
+  TClipWizardDraftResponse,
+  TClipWizardEstimateRequest,
+  TClipWizardEstimateResponse,
+  TClipWizardRenderRequest,
+  TClipWizardRenderResponse,
+  TClipWizardValidateRequest,
+  TClipWizardValidateResponse,
+  TClipWizardPreviewRequest,
+  TClipWizardPreviewResponse,
+  TClipWizardScenePromptRequest,
+  TClipWizardScenePromptResponse,
+  TClipWizardSceneAiRequest,
+  TClipWizardSceneAiResponse,
+  TClipWizardSceneSvgRequest,
+  TClipWizardSceneSvgResponse,
+  TClipWizardSceneUploadRequest,
+  TClipWizardSceneUploadResponse,
+  TClipWizardStockSearchRequest,
+  TClipWizardStockSearchResponse,
+  TClipWizardVoiceUploadRequest,
+  TClipWizardVoiceUploadResponse,
+  TClipWizardStyleSampleRequest,
+  TClipWizardStyleSampleResponse,
+  TClipWizardTextPreviewRequest,
+  TClipWizardTextPreviewResponse,
+  TClipWizardVoiceSampleRequest,
+  TClipWizardVoiceSampleResponse,
+} from './clipWizard';
+import type {
   TAdminBillingSummary,
   TAdminModelAccessRequest,
   TAdminBillingUsersParams,
@@ -33,47 +68,6 @@ import type {
   TAdminGiftUpdate,
 } from './types/billing';
 import type {
-  TClipProjectCreateRequest,
-  TClipProjectDraftRequest,
-  TClipProjectDraftResponse,
-  TClipProjectListResponse,
-  TClipProjectResponse,
-  TClipProjectSaveRequest,
-  TClipProjectSeriesRequest,
-  TClipProjectSeriesResponse,
-} from './clipProject';
-import type {
-  TClipWizardChatRequest,
-  TClipWizardChatResponse,
-  TClipWizardEditRequest,
-  TClipWizardEditResponse,
-  TClipWizardConfigResponse,
-  TClipWizardDraftRequest,
-  TClipWizardDraftResponse,
-  TClipWizardEstimateRequest,
-  TClipWizardEstimateResponse,
-  TClipWizardRenderRequest,
-  TClipWizardRenderResponse,
-  TClipWizardValidateRequest,
-  TClipWizardValidateResponse,
-  TClipWizardPreviewRequest,
-  TClipWizardPreviewResponse,
-  TClipWizardScenePromptRequest,
-  TClipWizardScenePromptResponse,
-  TClipWizardSceneSvgRequest,
-  TClipWizardSceneSvgResponse,
-  TClipWizardSceneUploadRequest,
-  TClipWizardSceneUploadResponse,
-  TClipWizardVoiceUploadRequest,
-  TClipWizardVoiceUploadResponse,
-  TClipWizardStyleSampleRequest,
-  TClipWizardStyleSampleResponse,
-  TClipWizardTextPreviewRequest,
-  TClipWizardTextPreviewResponse,
-  TClipWizardVoiceSampleRequest,
-  TClipWizardVoiceSampleResponse,
-} from './clipWizard';
-import type {
   TPaymentOrder,
   TPaymentOptions,
   TPublicPacksResponse,
@@ -85,6 +79,16 @@ import type {
   TAdminPaymentVerifyResponse,
   TAdminPaymentsReconcileResponse,
 } from './payments';
+import type {
+  TClipProjectCreateRequest,
+  TClipProjectDraftRequest,
+  TClipProjectDraftResponse,
+  TClipProjectListResponse,
+  TClipProjectResponse,
+  TClipProjectSaveRequest,
+  TClipProjectSeriesRequest,
+  TClipProjectSeriesResponse,
+} from './clipProject';
 import type {
   TTracePage,
   TTracePageParams,
@@ -316,10 +320,22 @@ export function sceneSvgClipWizard(
   return request.post(endpoints.clipWizardSceneSvg(), payload);
 }
 
+export function sceneAiClipWizard(
+  payload: TClipWizardSceneAiRequest,
+): Promise<TClipWizardSceneAiResponse> {
+  return request.post(endpoints.clipWizardSceneAi(), payload);
+}
+
 export function sceneUploadClipWizard(
   payload: TClipWizardSceneUploadRequest,
 ): Promise<TClipWizardSceneUploadResponse> {
   return request.post(endpoints.clipWizardSceneUpload(), payload);
+}
+
+export function stockSearchClipWizard(
+  payload: TClipWizardStockSearchRequest,
+): Promise<TClipWizardStockSearchResponse> {
+  return request.post(endpoints.clipWizardStockSearch(), payload);
 }
 
 export function voiceUploadClipWizard(

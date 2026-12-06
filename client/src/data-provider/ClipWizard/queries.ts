@@ -26,10 +26,14 @@ import type {
   TClipWizardValidateResponse,
   TClipWizardScenePromptRequest,
   TClipWizardScenePromptResponse,
+  TClipWizardSceneAiRequest,
+  TClipWizardSceneAiResponse,
   TClipWizardSceneSvgRequest,
   TClipWizardSceneSvgResponse,
   TClipWizardSceneUploadRequest,
   TClipWizardSceneUploadResponse,
+  TClipWizardStockSearchRequest,
+  TClipWizardStockSearchResponse,
   TClipWizardVoiceUploadRequest,
   TClipWizardVoiceUploadResponse,
   TClipWizardStyleSampleRequest,
@@ -202,6 +206,16 @@ export const useSceneSvgClipWizardMutation = (): UseMutationResult<
     dataService.sceneSvgClipWizard(payload),
   );
 
+/** Make one AI picture now, charge it, and save it as the user's file for the scene. */
+export const useSceneAiClipWizardMutation = (): UseMutationResult<
+  TClipWizardSceneAiResponse,
+  unknown,
+  TClipWizardSceneAiRequest
+> =>
+  useMutation([MutationKeys.clipWizardSceneAi], (payload: TClipWizardSceneAiRequest) =>
+    dataService.sceneAiClipWizard(payload),
+  );
+
 /** The user's own png, jpeg or webp for a scene, saved as their file. */
 export const useSceneUploadClipWizardMutation = (): UseMutationResult<
   TClipWizardSceneUploadResponse,
@@ -210,6 +224,16 @@ export const useSceneUploadClipWizardMutation = (): UseMutationResult<
 > =>
   useMutation([MutationKeys.clipWizardSceneUpload], (payload: TClipWizardSceneUploadRequest) =>
     dataService.sceneUploadClipWizard(payload),
+  );
+
+/** Search archive photos (Unsplash/…) for a scene; free for the user. */
+export const useStockSearchClipWizardMutation = (): UseMutationResult<
+  TClipWizardStockSearchResponse,
+  unknown,
+  TClipWizardStockSearchRequest
+> =>
+  useMutation([MutationKeys.clipWizardStockSearch], (payload: TClipWizardStockSearchRequest) =>
+    dataService.stockSearchClipWizard(payload),
   );
 
 /** The user's own narration audio, saved as their file; the server reads its length. */

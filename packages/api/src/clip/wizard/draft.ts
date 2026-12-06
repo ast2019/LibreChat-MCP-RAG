@@ -75,7 +75,8 @@ export async function runDraft(
   if (!resolved.ok) {
     return resolved.reply;
   }
-  const { config, allowed } = resolved.value;
+  const { config, allowed, stockAllowed } = resolved.value;
+  const imageAllowance = { ai: allowed, stock: stockAllowed };
   const result = await deps.llm.run(
     req,
     wizardConfig,
@@ -85,7 +86,7 @@ export async function runDraft(
           system: scriptSystem(
             config,
             { ...settings, targetDurationSec: plan.estimatedSec },
-            allowed,
+            imageAllowance,
           ),
           turns: [{ role: 'user', content: scriptUser(plan.text, plan.part) }],
           parse: scriptDraftParser(config, plan.text, settings.aspectRatio),
@@ -96,7 +97,7 @@ export async function runDraft(
           ),
         }
       : {
-          system: draftSystem(config, settings, allowed),
+          system: draftSystem(config, settings, imageAllowance),
           turns: [{ role: 'user', content: draftUser(topic) }],
           parse: draftParser(config, settings.aspectRatio),
         },
@@ -162,10 +163,10 @@ export async function chatStoryboard(
   if (!resolved.ok) {
     return resolved.reply;
   }
-  const { config, allowed } = resolved.value;
+  const { config, allowed, stockAllowed } = resolved.value;
   const context = `Current storyboard (data):\n${JSON.stringify(storyboard)}\n\nTopic (data):\n${(topic ?? '').slice(0, settingsLlm.maxChatChars)}`;
   const result = await deps.llm.run(req, gate.config, model, {
-    system: chatSystem(config, settings, allowed),
+    system: chatSystem(config, settings, { ai: allowed, stock: stockAllowed }),
     turns: [
       { role: 'user', content: context },
       { role: 'assistant', content: '{"reply":"Ready."}' },

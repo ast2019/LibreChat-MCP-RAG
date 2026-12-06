@@ -167,6 +167,9 @@ function ImageSettings({ config }: { config: TClipWizardConfigResponse }) {
     [{ id: 'builtin', label: 'com_clipwizard_images_builtin' }];
   const modelsOf = (source: 'openrouter' | 'higgsfield') =>
     config.imageModels.filter((model) => model.source === source);
+  if (config.imageSources.stock) {
+    sources.push({ id: 'stock', label: 'com_clipwizard_images_stock' });
+  }
   if (config.imageSources.ai && modelsOf('openrouter').length > 0) {
     sources.push({ id: 'openrouter', label: 'com_clipwizard_images_ai' });
   }
@@ -174,12 +177,13 @@ function ImageSettings({ config }: { config: TClipWizardConfigResponse }) {
   if (config.imageSources.higgsfield && modelsOf('higgsfield').length > 0) {
     sources.push({ id: 'higgsfield', label: 'com_clipwizard_images_higgsfield' });
   }
-  const models = images.source === 'builtin' ? [] : modelsOf(images.source);
+  const models =
+    images.source === 'builtin' || images.source === 'stock' ? [] : modelsOf(images.source);
   const model = models.find((item) => item.id === images.modelId) ?? models[0];
   const cap = config.imageCapCredits;
 
   const choose = (source: TClipWizardImages['source']) => {
-    if (source === 'builtin') {
+    if (source === 'builtin' || source === 'stock') {
       setImages({ source });
       return;
     }
@@ -221,20 +225,29 @@ function ImageSettings({ config }: { config: TClipWizardConfigResponse }) {
       {images.source === 'builtin' && config.themes.length > 0 ? (
         <StyleSamples themes={config.themes} />
       ) : null}
-      {images.source !== 'builtin' && model ? (
+      {images.source === 'stock' ? (
+        <p className="text-text-secondary text-xs" data-testid="clipwizard-stock-hint">
+          {localize('com_clipwizard_images_stock_hint', {
+            0: (config.imageSources.stockProviders ?? []).join(', ') || '—',
+          })}
+        </p>
+      ) : null}
+      {images.source !== 'builtin' && images.source !== 'stock' && model ? (
         <>
           {model.hasSample ? (
             <ul className="w-48">
               <StyleSample kind="image" id={model.id} label={model.label} />
             </ul>
-          ) : model.samplePending ? (
+          ) : null}
+          {!model.hasSample && model.samplePending ? (
             <p
               className="bg-surface-secondary text-text-secondary flex aspect-video w-48 items-center justify-center rounded-md text-xs"
               data-testid="clipwizard-image-sample-pending"
             >
               {localize('com_clipwizard_style_sample_pending')}
             </p>
-          ) : (
+          ) : null}
+          {!model.hasSample && !model.samplePending ? (
             <p
               className="bg-surface-secondary text-text-secondary flex aspect-video w-48 items-center justify-center rounded-md p-2 text-center text-xs"
               data-testid="clipwizard-image-sample-off"
@@ -245,7 +258,7 @@ function ImageSettings({ config }: { config: TClipWizardConfigResponse }) {
                   : 'com_clipwizard_style_sample_none',
               )}
             </p>
-          )}
+          ) : null}
           <span id="clipwizard-image-model-label" className="text-sm">
             {localize('com_clipwizard_images_model')}
           </span>

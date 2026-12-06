@@ -142,7 +142,7 @@ export const clipWizardVoiceSchema = z.object({
 
 export type TClipWizardVoice = z.infer<typeof clipWizardVoiceSchema>;
 
-export const clipWizardImageSources = ['builtin', 'openrouter', 'higgsfield'] as const;
+export const clipWizardImageSources = ['builtin', 'stock', 'openrouter', 'higgsfield'] as const;
 
 export const clipWizardModelSchema = z.object({
   id: z.string(),
@@ -604,6 +604,54 @@ export type TClipWizardSceneUploadResponse = {
   /** The owner's file id, used as `{ source: 'file', file_id }` */
   fileId: string;
   mime: string;
+};
+
+/**
+ * Make one AI picture now (charged at once), save it as the user's file, and return it so the
+ * user can see it before the clip render. The scene then uses `{ source: 'file', file_id }`.
+ */
+export const clipWizardSceneAiRequestSchema = z.object({
+  prompt: z.string().trim().min(1).max(600),
+  aspectRatio: z.enum(clipWizardAspectRatios).optional(),
+  /** OpenRouter or Higgsfield image model id from the wizard config */
+  modelId: z.string().min(1).max(120).optional(),
+  source: z.enum(['openrouter', 'higgsfield']).optional(),
+});
+
+export type TClipWizardSceneAiRequest = z.infer<typeof clipWizardSceneAiRequestSchema>;
+
+export type TClipWizardSceneAiResponse = {
+  fileId: string;
+  mime: string;
+  /** Small preview so the UI can show the picture without another fetch */
+  base64: string;
+  credits: number;
+};
+
+/** Search stock photo sources for a scene; free for the user, nothing is downloaded yet. */
+export const clipWizardStockSearchRequestSchema = z.object({
+  query: z.string().trim().min(1).max(80),
+  aspectRatio: z.enum(clipWizardAspectRatios).optional(),
+  /** Prefer one source when it is enabled; otherwise the server picks the first enabled one */
+  provider: z.enum(['pexels', 'unsplash', 'pixabay', 'openverse']).optional(),
+});
+
+export type TClipWizardStockSearchRequest = z.infer<typeof clipWizardStockSearchRequestSchema>;
+
+export type TClipWizardStockSearchHit = {
+  /** Index in this response; the client sends it back when picking */
+  id: number;
+  provider: 'pexels' | 'unsplash' | 'pixabay' | 'openverse';
+  query: string;
+  /** JPEG/PNG/WebP preview as base64 (CSP-safe; never an external URL) */
+  thumbBase64: string;
+  thumbMime: string;
+  creditText: string;
+};
+
+export type TClipWizardStockSearchResponse = {
+  provider: 'pexels' | 'unsplash' | 'pixabay' | 'openverse';
+  results: TClipWizardStockSearchHit[];
 };
 
 /** The user's own narration; the bytes decide the type, the claimed mime is ignored. */

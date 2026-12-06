@@ -9,9 +9,11 @@ import type {
   TClipWizardEditResponse,
   TClipWizardEstimateResponse,
   TClipWizardPreviewResponse,
+  TClipWizardSceneAiResponse,
   TClipWizardScenePromptResponse,
   TClipWizardSceneSvgResponse,
   TClipWizardSceneUploadResponse,
+  TClipWizardStockSearchResponse,
   TClipWizardVoiceUploadResponse,
   TClipWizardStyleSampleResponse,
   TClipWizardRenderResponse,
@@ -21,8 +23,6 @@ import type {
 } from 'librechat-data-provider';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
-import { draftStoryboard, chatStoryboard } from './draft';
-import { editStoryboard } from './edit';
 import {
   createProject,
   createSeries,
@@ -32,17 +32,25 @@ import {
   readProject,
   saveProject,
 } from './projects';
+import {
+  generateSceneAi,
+  generateSceneSvg,
+  generateScenePrompt,
+  uploadSceneImage,
+} from './sceneImage';
+import { draftStoryboard, chatStoryboard } from './draft';
 import { validateWizardStoryboard } from './validate';
 import { previewWizardStoryboard } from './preview';
 import { createStyleSampler } from './styleSample';
 import { createModelSampler } from './modelSample';
-import { generateSceneSvg, generateScenePrompt, uploadSceneImage } from './sceneImage';
-import { uploadOwnVoice } from './ownVoice';
+import { searchWizardStock } from './stockSearch';
 import { estimateStoryboard } from './estimate';
 import { createVoiceSampler } from './sample';
-import { previewTtsText } from './ttsText';
 import { startWizardRender } from './render';
+import { uploadOwnVoice } from './ownVoice';
+import { previewTtsText } from './ttsText';
 import { getWizardConfig } from './config';
+import { editStoryboard } from './edit';
 
 export type { ClipWizardDeps, ClipProjectStore, WizardReply, WizardErrorBody } from './types';
 export { createWizardLlm } from './llm';
@@ -79,9 +87,15 @@ export interface ClipWizard {
   sceneSvg: (
     req: ServerRequest,
   ) => Promise<WizardReply<TClipWizardSceneSvgResponse | WizardErrorBody>>;
+  sceneAi: (
+    req: ServerRequest,
+  ) => Promise<WizardReply<TClipWizardSceneAiResponse | WizardErrorBody>>;
   sceneUpload: (
     req: ServerRequest,
   ) => Promise<WizardReply<TClipWizardSceneUploadResponse | WizardErrorBody>>;
+  stockSearch: (
+    req: ServerRequest,
+  ) => Promise<WizardReply<TClipWizardStockSearchResponse | WizardErrorBody>>;
   voiceUpload: (
     req: ServerRequest,
   ) => Promise<WizardReply<TClipWizardVoiceUploadResponse | WizardErrorBody>>;
@@ -124,11 +138,13 @@ export function createClipWizard(deps: ClipWizardDeps): ClipWizard {
             .catch(() => new Map<string, 'ready' | 'pending'>());
           body.imageModels = body.imageModels.map((model) => {
             const state = have.get(model.id);
-            return state === 'ready'
-              ? { ...model, hasSample: true }
-              : state === 'pending'
-                ? { ...model, samplePending: true }
-                : model;
+            if (state === 'ready') {
+              return { ...model, hasSample: true };
+            }
+            if (state === 'pending') {
+              return { ...model, samplePending: true };
+            }
+            return model;
           });
         }
       }
@@ -146,7 +162,9 @@ export function createClipWizard(deps: ClipWizardDeps): ClipWizard {
     estimate: (req: ServerRequest) => estimateStoryboard(req, deps),
     scenePrompt: (req: ServerRequest) => generateScenePrompt(req, deps),
     sceneSvg: (req: ServerRequest) => generateSceneSvg(req, deps),
+    sceneAi: (req: ServerRequest) => generateSceneAi(req, deps),
     sceneUpload: (req: ServerRequest) => uploadSceneImage(req, deps),
+    stockSearch: (req: ServerRequest) => searchWizardStock(req, deps),
     voiceUpload: (req: ServerRequest) => uploadOwnVoice(req, deps),
     projects: {
       list: (req: ServerRequest) => listProjects(req, deps),

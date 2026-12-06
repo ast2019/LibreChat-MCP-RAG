@@ -24,17 +24,7 @@ const TURN_TTL_MS = 30 * 60_000;
 const PLACEHOLDER_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNoaGgAAAMEAYFL09IQAAAAAElFTkSuQmCC';
 
-export interface ClipFile {
-  file_id: string;
-  filename: string;
-  filepath: string;
-  type: string;
-  bytes: number;
-  source?: string;
-  user?: string;
-  context?: string;
-  conversationId?: string;
-}
+export type { ClipFile } from './jobs';
 
 export interface ClipToolDeps extends ClipStartDeps {
   fetch?: typeof fetch;
@@ -106,7 +96,8 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /** Rough render time for the card hint: one minute plus about two seconds per clip second. */
-const etaMinutes = (durationSec: number): number => Math.max(1, Math.round((60 + durationSec * 2) / 60));
+const etaMinutes = (durationSec: number): number =>
+  Math.max(1, Math.round((60 + durationSec * 2) / 60));
 
 /** The model-facing text of a refused start. */
 function refusalText(refused: Extract<ClipStartResult, { ok: false }>): string {
@@ -206,7 +197,14 @@ export function createClipTools(
         'A clip job was already started in this turn. Only one clip is built per turn. Do not call create_remotion_clip again; tell the user the clip is being built and the card already in the chat will show it.',
       );
     }
-    const started = await startClipJob(req, config, request, deps, env, run?.configurable?.thread_id);
+    const started = await startClipJob(
+      req,
+      config,
+      request,
+      deps,
+      env,
+      run?.configurable?.thread_id,
+    );
     if (!started.ok) {
       return reply(refusalText(started));
     }
@@ -227,13 +225,22 @@ export function createClipTools(
         async (input: unknown, runnable: unknown): Promise<ToolResult> => {
           const config = getClipConfig(req.config);
           if (!config.clip || !req.user?.id || !getRemotionServiceTarget(env)) {
-            recordClipEvent({ event: 'tool.unconfigured', level: 'warn', reason: 'disabled_or_no_user' });
+            recordClipEvent({
+              event: 'tool.unconfigured',
+              level: 'warn',
+              reason: 'disabled_or_no_user',
+            });
             return reply('The clip builder is not available on this deployment.');
           }
           try {
             const parsed = parseClipInput(record(input), config);
             if ('errors' in parsed) {
-              recordClipEvent({ event: 'tool.rejected', level: 'warn', reason: 'invalid_storyboard', count: parsed.errors.length });
+              recordClipEvent({
+                event: 'tool.rejected',
+                level: 'warn',
+                reason: 'invalid_storyboard',
+                count: parsed.errors.length,
+              });
               debugTrace('clip.job', { phase: 'rejected', errors: parsed.errors.length });
               return reply(
                 `Nothing was built: the storyboard is invalid. Fix these fields and call again:\n- ${parsed.errors.join('\n- ')}`,
@@ -241,7 +248,9 @@ export function createClipTools(
             }
             if (parsed.preview) {
               if (!config.preview) {
-                return reply('Previews are off on this deployment; call again without preview to render.');
+                return reply(
+                  'Previews are off on this deployment; call again without preview to render.',
+                );
               }
               return await preview(config, parsed);
             }
@@ -249,11 +258,18 @@ export function createClipTools(
           } catch (error) {
             const code = error instanceof RemotionServiceError ? error.code : 'exception';
             logger.error(`[clip] tool.exception code=${code}`, error);
-            recordClipEvent({ event: 'tool.exception', level: 'error', code, name: (error as Error)?.name });
+            recordClipEvent({
+              event: 'tool.exception',
+              level: 'error',
+              code,
+              name: (error as Error)?.name,
+            });
             if (error instanceof RemotionServiceError && error.code === 'busy') {
               return reply(`The clip worker is busy right now. ${NO_RETRY}`);
             }
-            return reply(`The clip could not be started because of a server error (code ${code}); nothing was saved. ${NO_RETRY}`);
+            return reply(
+              `The clip could not be started because of a server error (code ${code}); nothing was saved. ${NO_RETRY}`,
+            );
           }
         },
         { ...clipToolDefinitions[ClipTools.clip] } as never,

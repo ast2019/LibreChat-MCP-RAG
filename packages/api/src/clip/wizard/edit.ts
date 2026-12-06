@@ -6,14 +6,14 @@ import type {
   TClipWizardStoryboard,
 } from 'librechat-data-provider';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
-import type { LlmParsed } from './llm';
 import type { ServerRequest } from '~/types';
+import type { LlmParsed } from './llm';
 import { boardIssues, cleanBoard, isObj } from './board';
+import { editSystem, repairFeedback } from './prompt';
 import { findWizardModel } from './models';
 import { resolveImages } from './effect';
-import { editSystem, repairFeedback } from './prompt';
-import { extractJson } from './llm';
 import { openWizard } from './access';
+import { extractJson } from './llm';
 import { fail } from './types';
 
 /** Scene fields that hold text shown on screen; an «on-screen text» edit may change only these. */
@@ -154,10 +154,11 @@ export async function editStoryboard(
   if (!resolved.ok) {
     return resolved.reply;
   }
-  const { config, allowed } = resolved.value;
+  const { config, allowed, stockAllowed } = resolved.value;
+  const imageAllowance = { ai: allowed, stock: stockAllowed };
   const context = `Current storyboard (data):\n${JSON.stringify(storyboard)}\n\nTopic (data):\n${(topic ?? '').slice(0, maxChatChars)}\n\nTarget (data): ${JSON.stringify(target)}`;
   const result = await deps.llm.run(req, gate.config, model, {
-    system: editSystem(config, settings, allowed, target.kind),
+    system: editSystem(config, settings, imageAllowance, target.kind),
     turns: [
       { role: 'user', content: context },
       { role: 'assistant', content: '{"reply":"Ready."}' },

@@ -42,7 +42,13 @@ export const wizardConfig: TClipWizardConfigResponse = {
   preview: true,
   music: ['ambient', 'lofi'],
   themes: [{ id: 'dark', label: 'Dark' }],
-  imageSources: { builtin: true, stock: false, ai: true, higgsfield: false },
+  imageSources: {
+    builtin: true,
+    stock: true,
+    stockProviders: ['unsplash'],
+    ai: true,
+    higgsfield: false,
+  },
 };
 
 /**
