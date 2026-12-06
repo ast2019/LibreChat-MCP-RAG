@@ -32,6 +32,8 @@ import type {
   TClipWizardSceneSvgResponse,
   TClipWizardSceneUploadRequest,
   TClipWizardSceneUploadResponse,
+  TClipWizardStockPickRequest,
+  TClipWizardStockPickResponse,
   TClipWizardStockSearchRequest,
   TClipWizardStockSearchResponse,
   TClipWizardVoiceUploadRequest,
@@ -234,6 +236,16 @@ export const useStockSearchClipWizardMutation = (): UseMutationResult<
 > =>
   useMutation([MutationKeys.clipWizardStockSearch], (payload: TClipWizardStockSearchRequest) =>
     dataService.stockSearchClipWizard(payload),
+  );
+
+/** Download the archive photo the user picked and save it as their file. */
+export const useStockPickClipWizardMutation = (): UseMutationResult<
+  TClipWizardStockPickResponse,
+  unknown,
+  TClipWizardStockPickRequest
+> =>
+  useMutation([MutationKeys.clipWizardStockPick], (payload: TClipWizardStockPickRequest) =>
+    dataService.stockPickClipWizard(payload),
   );
 
 /** The user's own narration audio, saved as their file; the server reads its length. */

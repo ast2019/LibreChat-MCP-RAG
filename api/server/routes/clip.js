@@ -92,6 +92,11 @@ router.post(
   handle('stock-search', (req) => clipWizard.stockSearch(req)),
 );
 router.post(
+  '/wizard/stock-pick',
+  clipWizardStyleLimiter,
+  handle('stock-pick', (req) => clipWizard.stockPick(req)),
+);
+router.post(
   '/wizard/scene-upload',
   clipWizardStyleLimiter,
   handle('scene-upload', (req) => clipWizard.sceneUpload(req)),

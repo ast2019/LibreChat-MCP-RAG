@@ -221,25 +221,54 @@ export async function generateSceneAi(
     ...(body.data.modelId ? { modelId: body.data.modelId } : {}),
   } as const;
   const aspect = isAspect(body.data.aspectRatio) ? body.data.aspectRatio : '9:16';
+  const caps = [body.data.maxCredits ?? 0, gate.config.wizard.images.maxCreditsPerClip].filter(
+    (cap) => cap > 0,
+  );
+  const capCredits = caps.length ? Math.min(...caps) : undefined;
+  const estimate = deps.images.estimate?.(req, 1, pick);
+  if (!estimate?.ok) {
+    return fail(imageRefusalCode(estimate?.code));
+  }
+  if (capCredits != null && estimate.perImage > capCredits) {
+    return fail('cap_exceeded');
+  }
+  let charged = 0;
   try {
     const made = await deps.images.generate(req, body.data.prompt, aspect, { pick });
     if (!made.ok) {
       return fail(imageRefusalCode(made.code));
     }
-    const saved = await deps.saveUpload(req, {
-      buffer: made.buffer,
-      type: made.type.startsWith('image/') ? made.type : 'image/png',
-      filename: 'clip-scene-ai.png',
-    });
-    return {
-      status: 200,
-      body: {
-        fileId: saved.file_id,
-        mime: made.type.startsWith('image/') ? made.type : 'image/png',
-        base64: made.buffer.toString('base64'),
-        credits: made.credits,
-      },
-    };
+    charged = made.credits;
+    const kind = sniffImage(made.buffer);
+    const mime =
+      kind?.mime ??
+      (made.type === 'image/jpeg' || made.type === 'image/webp' || made.type === 'image/gif'
+        ? made.type
+        : 'image/png');
+    const ext =
+      kind?.ext ?? (mime === 'image/jpeg' ? 'jpg' : mime === 'image/webp' ? 'webp' : 'png');
+    try {
+      const saved = await deps.saveUpload(req, {
+        buffer: made.buffer,
+        type: mime,
+        filename: `clip-scene-ai.${ext}`,
+      });
+      return {
+        status: 200,
+        body: {
+          fileId: saved.file_id,
+          mime,
+          base64: made.buffer.toString('base64'),
+          credits: made.credits,
+        },
+      };
+    } catch (error) {
+      logger.error('[clip] scene AI save failed', getSafeErrorMetadata(error));
+      if (charged > 0) {
+        await deps.images.refund(req, charged, undefined, pick).catch(() => false);
+      }
+      return fail('server_error');
+    }
   } catch (error) {
     logger.error('[clip] scene AI image failed', getSafeErrorMetadata(error));
     return fail('provider_failed');

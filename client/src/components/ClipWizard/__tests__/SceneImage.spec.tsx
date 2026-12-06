@@ -13,6 +13,7 @@ const mockUpload = jest.fn();
 const mockPrompt = jest.fn();
 const mockAi = jest.fn();
 const mockStock = jest.fn();
+const mockStockPick = jest.fn();
 jest.mock('~/data-provider', () => ({
   useValidateClipStoryboardMutation: () => ({ mutate: jest.fn(), isLoading: false }),
   useClipStyleSampleQuery: () => ({ data: undefined, isLoading: false }),
@@ -25,6 +26,7 @@ jest.mock('~/data-provider', () => ({
   useScenePromptClipWizardMutation: () => ({ mutate: mockPrompt, isLoading: false }),
   useSceneUploadClipWizardMutation: () => ({ mutate: mockUpload, isLoading: false }),
   useStockSearchClipWizardMutation: () => ({ mutate: mockStock, isLoading: false }),
+  useStockPickClipWizardMutation: () => ({ mutate: mockStockPick, isLoading: false }),
 }));
 jest.mock('~/hooks', () => ({
   useLocalize: () => (key: string, values?: Record<string, unknown>) =>

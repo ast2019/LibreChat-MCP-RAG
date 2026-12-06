@@ -109,6 +109,18 @@ function build(answers: Array<{ status?: number; content?: string }> = []) {
     fetch: fetchLlm as never,
   });
   const saveUpload = jest.fn(async () => ({ file_id: 'file-1' }));
+  const images = {
+    estimate: jest.fn(() => ({ ok: true as const, perImage: 7, total: 7 })),
+    generate: jest.fn(async () => ({
+      ok: true as const,
+      buffer: PNG,
+      type: 'image/png',
+      credits: 7,
+    })),
+    refund: jest.fn(async () => true),
+    reserve: jest.fn(),
+    release: jest.fn(),
+  };
   const wizard = createClipWizard({
     createMediaJob: jest.fn(),
     countPendingMediaJobs: jest.fn(async () => 0),
@@ -116,10 +128,11 @@ function build(answers: Array<{ status?: number; content?: string }> = []) {
     loadImage: jest.fn(async () => null),
     loadAudio: jest.fn(async () => null),
     llm,
+    images: images as never,
     saveUpload,
-    env: {},
+    env: { UNSPLASH_ACCESS_KEY: 'u' },
   });
-  return { wizard, billing, saveUpload, open: () => open };
+  return { wizard, billing, saveUpload, images, open: () => open };
 }
 
 describe('sniffImage', () => {
@@ -263,6 +276,93 @@ describe('scene prompt', () => {
   it('does not leak provider text', async () => {
     const { wizard } = build([{ status: 500 }]);
     expect(JSON.stringify((await wizard.scenePrompt(req(body))).body)).not.toContain('sk-secret');
+  });
+});
+
+describe('scene AI now', () => {
+  const body = { prompt: 'a wind farm at dusk', source: 'openrouter' as const };
+
+  it('saves a generated picture as the user file and returns a preview', async () => {
+    const { wizard, images, saveUpload } = build();
+    const withAi = {
+      user: { id: 'u1' },
+      config: {
+        ...config(),
+        clipTools: {
+          wizard: { enabled: true, access: 'everyone', images: { enabled: true } },
+          aiImages: false,
+        },
+        mediaGeneration: {
+          enabled: true,
+          paidOnly: false,
+          endpoint: 'OpenRouter',
+          image: { model: 'img/default', estimateUsd: 0.04 },
+        },
+      },
+      body,
+    } as unknown as ServerRequest;
+    const ok = await wizard.sceneAi(withAi);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual(
+      expect.objectContaining({ fileId: 'file-1', mime: 'image/png', credits: 7 }),
+    );
+    expect(images.generate).toHaveBeenCalled();
+    expect(saveUpload).toHaveBeenCalled();
+  });
+
+  it('refunds when the file cannot be saved after a charge', async () => {
+    const { wizard, images, saveUpload } = build();
+    saveUpload.mockRejectedValueOnce(new Error('disk full'));
+    const withAi = {
+      user: { id: 'u1' },
+      config: {
+        ...config(),
+        clipTools: {
+          wizard: { enabled: true, access: 'everyone', images: { enabled: true } },
+        },
+        mediaGeneration: {
+          enabled: true,
+          paidOnly: false,
+          endpoint: 'OpenRouter',
+          image: { model: 'img/default', estimateUsd: 0.04 },
+        },
+      },
+      body,
+    } as unknown as ServerRequest;
+    const reply = await wizard.sceneAi(withAi);
+    expect(code(reply)).toBe('server_error');
+    expect(images.refund).toHaveBeenCalledWith(
+      expect.anything(),
+      7,
+      undefined,
+      expect.objectContaining({ source: 'openrouter' }),
+    );
+  });
+
+  it('refuses when the spending cap cannot cover one image', async () => {
+    const { wizard, images } = build();
+    const withAi = {
+      user: { id: 'u1' },
+      config: {
+        ...config(),
+        clipTools: {
+          wizard: {
+            enabled: true,
+            access: 'everyone',
+            images: { enabled: true, maxCreditsPerClip: 100 },
+          },
+        },
+        mediaGeneration: {
+          enabled: true,
+          paidOnly: false,
+          endpoint: 'OpenRouter',
+          image: { model: 'img/default', estimateUsd: 0.04 },
+        },
+      },
+      body: { ...body, maxCredits: 1 },
+    } as unknown as ServerRequest;
+    expect(code(await wizard.sceneAi(withAi))).toBe('cap_exceeded');
+    expect(images.generate).not.toHaveBeenCalled();
   });
 });
 
