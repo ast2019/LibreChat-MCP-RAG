@@ -12,6 +12,7 @@ import {
   useScenePromptClipWizardMutation,
   useSceneSvgClipWizardMutation,
   useSceneUploadClipWizardMutation,
+  useStockPickClipWizardMutation,
   useStockSearchClipWizardMutation,
 } from '~/data-provider';
 import {
@@ -78,6 +79,7 @@ export default function SceneImage({
   const uploadMutation = useSceneUploadClipWizardMutation();
   const promptMutation = useScenePromptClipWizardMutation();
   const stockMutation = useStockSearchClipWizardMutation();
+  const stockPickMutation = useStockPickClipWizardMutation();
   const storyboard = useAtomValue(clipWizardStoryboardAtom);
   const [images, setImages] = useAtom(clipWizardImagesAtom);
   const [kinds_, setKinds] = useAtom(clipWizardSceneImageKindAtom);
@@ -114,7 +116,8 @@ export default function SceneImage({
     aiMutation.isLoading ||
     uploadMutation.isLoading ||
     promptMutation.isLoading ||
-    stockMutation.isLoading;
+    stockMutation.isLoading ||
+    stockPickMutation.isLoading;
   const perImage = images.modelId
     ? config.imageModels.find((model) => model.id === images.modelId)?.credits
     : config.imageModels[0]?.credits;
@@ -219,6 +222,7 @@ export default function SceneImage({
         ...(ratio ? { aspectRatio: ratio } : {}),
         ...(model ? { modelId: model } : {}),
         source,
+        ...(images.maxCredits != null ? { maxCredits: images.maxCredits } : {}),
       },
       {
         onSuccess: (result) => {
@@ -269,11 +273,25 @@ export default function SceneImage({
   };
 
   const pickStock = (hit: TClipWizardStockSearchHit) => {
-    if (images.source !== 'stock') {
-      setImages({ source: 'stock' });
+    if (busy) {
+      return;
     }
-    setPreview(`data:${hit.thumbMime};base64,${hit.thumbBase64}`);
-    onChange({ source: 'stock', query: hit.query, provider: hit.provider });
+    setError(null);
+    stockPickMutation.mutate(
+      {
+        query: hit.query,
+        id: hit.id,
+        provider: hit.provider,
+        ...(ratio ? { aspectRatio: ratio } : {}),
+      },
+      {
+        onSuccess: (result) => {
+          setPreview(`data:${result.mime};base64,${result.base64}`);
+          onChange({ source: 'file', file_id: result.fileId });
+        },
+        onError: (err) => setError(clipWizardErrorCode(err)),
+      },
+    );
   };
 
   const upload = async (file: File | undefined) => {

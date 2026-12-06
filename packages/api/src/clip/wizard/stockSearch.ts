@@ -1,23 +1,27 @@
 import { logger } from '@librechat/data-schemas';
 import {
-  clipWizardStockSearchRequestSchema,
   clipWizardAspectRatios,
+  clipWizardStockPickRequestSchema,
+  clipWizardStockSearchRequestSchema,
 } from 'librechat-data-provider';
 import type {
+  TClipWizardStockPickResponse,
   TClipWizardStockSearchHit,
   TClipWizardStockSearchResponse,
 } from 'librechat-data-provider';
-import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
+import type { ClipWizardDeps, WizardErrorBody, WizardReply } from './types';
 import type { ClipAspectRatio } from '../scene';
 import type { ServerRequest } from '~/types';
 import {
   enabledStockProviders,
+  fetchStockPhoto,
   isStockProvider,
   pickStockProvider,
   searchStock,
   stockKey,
 } from '../stock';
 import { getSafeErrorMetadata } from '~/utils/errors';
+import { sniffImage } from './sceneImage';
 import { openWizard } from './access';
 import { fail } from './types';
 
@@ -27,8 +31,10 @@ const MAX_RESULTS = 6;
 const isAspect = (value: unknown): value is ClipAspectRatio =>
   typeof value === 'string' && (clipWizardAspectRatios as readonly string[]).includes(value);
 
+const RASTER = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
 /**
- * POST stock-search: look up archive photos for a scene. Returns CSP-safe base64 thumbs so the
+ * POST stock-search: look up archive photos for a scene. Returns CSP-safe raster thumbs so the
  * user can pick one before the clip is rendered. Free for the user; nothing is charged.
  */
 export async function searchWizardStock(
@@ -82,8 +88,8 @@ export async function searchWizardStock(
         if (buffer.length < 32 || buffer.length > MAX_THUMB_BYTES) {
           continue;
         }
-        const mime = image.headers.get('content-type')?.split(';')[0] ?? 'image/jpeg';
-        if (!mime.startsWith('image/')) {
+        const kind = sniffImage(buffer);
+        if (!kind || !RASTER.has(kind.mime)) {
           continue;
         }
         results.push({
@@ -91,7 +97,7 @@ export async function searchWizardStock(
           provider,
           query: body.data.query,
           thumbBase64: buffer.toString('base64'),
-          thumbMime: mime,
+          thumbMime: kind.mime,
           creditText: candidate.credit.text,
         });
       } catch (error) {
@@ -101,6 +107,80 @@ export async function searchWizardStock(
     return { status: 200, body: { provider, results } };
   } catch (error) {
     logger.warn('[clip] stock search failed', getSafeErrorMetadata(error));
+    return fail('provider_failed');
+  }
+}
+
+/**
+ * POST stock-pick: download the Nth search hit and save it as the user's file so the clip uses
+ * the exact picture they approved.
+ */
+export async function pickWizardStock(
+  req: ServerRequest,
+  deps: ClipWizardDeps,
+): Promise<WizardReply<TClipWizardStockPickResponse | WizardErrorBody>> {
+  const gate = await openWizard(req, deps);
+  if (!gate.ok) {
+    return gate.reply;
+  }
+  if (!deps.saveUpload) {
+    return fail('unavailable');
+  }
+  const body = clipWizardStockPickRequestSchema.safeParse(req.body);
+  if (!body.success) {
+    return fail('invalid_request');
+  }
+  const env = deps.env ?? process.env;
+  const enabled = enabledStockProviders(gate.config, env);
+  if (enabled.length === 0) {
+    return fail('unavailable');
+  }
+  const provider = pickStockProvider(
+    isStockProvider(body.data.provider) ? body.data.provider : undefined,
+    enabled,
+  );
+  if (!provider) {
+    return fail('unavailable');
+  }
+  const key = stockKey(provider, env);
+  if (key == null) {
+    return fail('unavailable');
+  }
+  const aspect = isAspect(body.data.aspectRatio) ? body.data.aspectRatio : '9:16';
+  try {
+    const found = await searchStock(
+      fetch,
+      provider,
+      key,
+      body.data.query,
+      aspect,
+      Math.max(body.data.id + 1, MAX_RESULTS),
+    );
+    const candidate = found[body.data.id];
+    if (!candidate) {
+      return fail('not_found');
+    }
+    const photo = await fetchStockPhoto(fetch, candidate, key);
+    const kind = sniffImage(photo.buffer);
+    if (!kind || !RASTER.has(kind.mime)) {
+      return fail('invalid_image');
+    }
+    const saved = await deps.saveUpload(req, {
+      buffer: photo.buffer,
+      type: kind.mime,
+      filename: `clip-scene-stock.${kind.ext}`,
+    });
+    return {
+      status: 200,
+      body: {
+        fileId: saved.file_id,
+        mime: kind.mime,
+        base64: photo.buffer.toString('base64'),
+        creditText: photo.credit.text,
+      },
+    };
+  } catch (error) {
+    logger.warn('[clip] stock pick failed', getSafeErrorMetadata(error));
     return fail('provider_failed');
   }
 }

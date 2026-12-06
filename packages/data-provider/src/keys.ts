@@ -172,6 +172,7 @@ export enum MutationKeys {
   clipWizardScenePrompt = 'clipWizardScenePrompt',
   clipWizardSceneUpload = 'clipWizardSceneUpload',
   clipWizardStockSearch = 'clipWizardStockSearch',
+  clipWizardStockPick = 'clipWizardStockPick',
   clipWizardVoiceUpload = 'clipWizardVoiceUpload',
   createClipProject = 'createClipProject',
   createClipSeries = 'createClipSeries',
