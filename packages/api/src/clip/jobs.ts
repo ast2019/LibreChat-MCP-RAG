@@ -8,7 +8,6 @@ import type { ClipImagePick, ClipImageService } from './images';
 import type { ClipNarrationService } from './narration';
 import type { MediaFetch } from '~/media/types';
 import type { ServerRequest } from '~/types';
-import type { ClipFile } from './tools';
 import {
   enabledStockProviders,
   fetchStockPhoto,
@@ -31,6 +30,19 @@ const SUBMIT_RETRY_MS = 6_000;
 const LEASE_MS = 5 * 60_000;
 
 export const CLIP_JOB_KIND: MediaJobKind = 'clip';
+
+/** A saved media file the clip job runner hands back to the host. */
+export interface ClipFile {
+  file_id: string;
+  filename: string;
+  filepath: string;
+  type: string;
+  bytes: number;
+  source?: string;
+  user?: string;
+  context?: string;
+  conversationId?: string;
+}
 
 /** Stable codes the chat card maps to localized copy. */
 export type ClipJobErrorCode =

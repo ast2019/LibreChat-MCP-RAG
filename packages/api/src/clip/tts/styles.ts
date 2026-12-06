@@ -1,4 +1,5 @@
-import type { TtsFamily } from './registry';
+/** Kept here (not in `registry`) so styles and registry do not import each other. */
+export type TtsFamily = 'gemini' | 'elevenlabs';
 
 export const STYLE_PRESETS = ['neutral', 'warm', 'curious', 'dramatic', 'whisper'] as const;
 export type StylePreset = (typeof STYLE_PRESETS)[number];

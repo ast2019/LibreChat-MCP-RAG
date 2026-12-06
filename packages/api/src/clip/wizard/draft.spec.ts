@@ -342,7 +342,7 @@ describe('wizard draft', () => {
     expect(sent.messages[1]).toEqual({ role: 'user', content: 'Topic:\nrenewable energy' });
   });
 
-  it('forbids image scenes in the prompt for built-in styles and allows AI images otherwise', async () => {
+  it('forbids image scenes in the prompt for built-in styles and allows AI or stock otherwise', async () => {
     const builtin = setup({ answers: [answerOf(board)] });
     await builtin.wizard.draft(request(draft({ images: { source: 'builtin' } })));
     const system = JSON.parse(
@@ -356,6 +356,15 @@ describe('wizard draft', () => {
       ((ai.fetchLlm.mock.calls[0] as unknown[])[1] as { body: string }).body,
     ).messages[0].content as string;
     expect(aiSystem).toContain('"source":"ai"');
+    const stock = setup({ answers: [answerOf(board)] });
+    await stock.wizard.draft(
+      request(draft({ images: { source: 'stock' } }), appConfig({ clip: { stockImages: true } })),
+    );
+    const stockSystem = JSON.parse(
+      ((stock.fetchLlm.mock.calls[0] as unknown[])[1] as { body: string }).body,
+    ).messages[0].content as string;
+    expect(stockSystem).toContain('"source":"stock"');
+    expect(stockSystem).not.toContain('"source":"ai","prompt"');
   });
 
   it('does not send anything or charge when the credit cannot cover the call', async () => {
@@ -747,7 +756,9 @@ describe('wizard estimate', () => {
         appConfig({ clip: { renderSecPerClipSec: 60, renderTimeoutSec: 60 } }),
       ),
     );
-    expect(tight.body).toMatchObject({ render: { estimatedSec: 360, timeoutSec: 60, fits: false } });
+    expect(tight.body).toMatchObject({
+      render: { estimatedSec: 360, timeoutSec: 60, fits: false },
+    });
   });
 
   it('prices a free voice and built-in images at zero', async () => {

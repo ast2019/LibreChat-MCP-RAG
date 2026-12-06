@@ -61,6 +61,14 @@ describe('ClipWizard image settings', () => {
     expect(screen.queryByTestId('clipwizard-image-model')).toBeNull();
   });
 
+  it('offers archive photos when stock is on and keeps no image model there', () => {
+    const store = mount();
+    fireEvent.click(screen.getByRole('button', { name: 'com_clipwizard_images_stock' }));
+    expect(store.get(clipWizardImagesAtom)).toEqual({ source: 'stock' });
+    expect(screen.queryByTestId('clipwizard-image-model')).toBeNull();
+    expect(screen.getByTestId('clipwizard-stock-hint')).toBeInTheDocument();
+  });
+
   it('shows the credit estimate per image and bounds the cap by the config', () => {
     const store = mount();
     fireEvent.click(screen.getByRole('button', { name: 'com_clipwizard_images_ai' }));

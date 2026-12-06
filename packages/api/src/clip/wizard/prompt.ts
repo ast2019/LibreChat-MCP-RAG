@@ -1,8 +1,8 @@
 import { ClipTools } from 'librechat-data-provider';
 import type { TClipToolsConfig } from 'librechat-data-provider';
 import { clipToolDefinitions } from '../definitions';
-import { CLIP_THEMES } from '../themes';
 import { durationInstruction } from './duration';
+import { CLIP_THEMES } from '../themes';
 import { findClipTone } from '../tones';
 
 export interface PromptSettings {
@@ -13,8 +13,11 @@ export interface PromptSettings {
   toneId?: string;
 }
 
-/** How many AI images the prompt may ask for; 0 forbids image scenes. */
-export type ImageAllowance = number;
+/** How many AI and stock pictures the prompt may ask for; both 0 forbids image scenes. */
+export type ImageAllowance = number | { ai: number; stock: number };
+
+const allowanceOf = (images: ImageAllowance): { ai: number; stock: number } =>
+  typeof images === 'number' ? { ai: images, stock: 0 } : images;
 
 const RULES = [
   'Open with a `hook` scene (3-5 s, 4-9 words, one or two `emphasis` words). End with `cta` or `logo`.',
@@ -44,10 +47,14 @@ export function storyboardSystem(
     tool.indexOf('Scene types and fields:'),
     tool.indexOf('Icons are Tabler'),
   );
-  const imageRule =
-    images > 0
-      ? `Image scenes are allowed: use \`image: {"source":"ai","prompt":"..."}\` (a vivid English prompt, no text in the picture) in at most ${images} scenes. Never use source "file" or "stock".`
-      : 'Do not use image scenes and never put an `image` field anywhere: use icons, stats, charts, lists and the other typed scenes only.';
+  const { ai, stock } = allowanceOf(images);
+  let imageRule =
+    'Do not use image scenes and never put an `image` field anywhere: use icons, stats, charts, lists and the other typed scenes only.';
+  if (ai > 0) {
+    imageRule = `Image scenes are allowed: use \`image: {"source":"ai","prompt":"..."}\` (a vivid English prompt, no text in the picture) in at most ${ai} scenes. Never use source "file" or "stock".`;
+  } else if (stock > 0) {
+    imageRule = `Image scenes are allowed: use \`image: {"source":"stock","query":"..."}\` (a short concrete English search query for a real photo) in at most ${stock} scenes. You may set "provider" to unsplash, pexels, pixabay or openverse when one fits; omit it for automatic. Never use source "file" or "ai".`;
+  }
   return [
     'You write storyboards for short motion-graphics clips. Answer with one JSON object and nothing else.',
     `Storyboard JSON: {"title":string,"lang":"fa"|"en","aspect_ratio":"9:16"|"4:5"|"1:1"|"16:9","theme":one of ${CLIP_THEMES.join('|')},"scenes":[{"type","duration_sec","transition","narration", ...fields of the type}]}.`,

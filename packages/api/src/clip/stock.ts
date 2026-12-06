@@ -1,6 +1,9 @@
+import { clipWizardAspectRatios } from 'librechat-data-provider';
 import type { TClipToolsConfig, TMediaCredit } from 'librechat-data-provider';
 import type { MediaFetch } from '~/media/types';
-import type { ClipAspectRatio } from './scene';
+
+/** Same ratios as the clip storyboard; kept here so stock does not import `scene` (cycle). */
+type ClipAspectRatio = (typeof clipWizardAspectRatios)[number];
 
 /** Stock sources a clip may use. Terms and licences: docs/saas/clip-wizard-fa.md. */
 export const STOCK_PROVIDERS = ['pexels', 'unsplash', 'pixabay', 'openverse'] as const;
@@ -41,6 +44,8 @@ export interface StockCandidate {
   trackUrl?: string;
   /** Whether the licence or the source's terms ask for the credit on the video itself */
   burnCredit: boolean;
+  /** Smaller HTTPS URL for a UI preview (same host allow-list as downloadUrl when set) */
+  previewUrl?: string;
 }
 
 export interface StockPhoto {
@@ -73,13 +78,17 @@ export function enabledStockProviders(
   return STOCK_PROVIDERS.filter((id) => config.stockSources[id] && stockKey(id, env) != null);
 }
 
-const clean = (value: unknown, max: number): string =>
-  typeof value === 'string'
-    ? value
-        .replace(/[\u0000-\u001f]/g, ' ')
-        .trim()
-        .slice(0, max)
-    : '';
+const clean = (value: unknown, max: number): string => {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  let out = '';
+  for (const ch of value) {
+    const code = ch.charCodeAt(0);
+    out += code < 32 ? ' ' : ch;
+  }
+  return out.trim().slice(0, max);
+};
 
 const httpsHost = (url: unknown, hosts: readonly string[]): url is string => {
   if (typeof url !== 'string') {
@@ -105,6 +114,8 @@ async function getJson(
   return response.json();
 }
 
+// JSON from stock APIs is loosely shaped; callers check hosts and fields before use.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = Record<string, any>;
 
 /** Searches one source and returns up to `count` candidates (fewer, or none, when nothing matched). */
@@ -130,8 +141,10 @@ export async function searchStock(
       if (!httpsHost(src, ['images.pexels.com'])) {
         continue;
       }
+      const preview = photo?.src?.medium ?? photo?.src?.small;
       out.push({
         downloadUrl: src,
+        ...(httpsHost(preview, ['images.pexels.com']) ? { previewUrl: preview } : {}),
         burnCredit: true,
         credit: {
           text: `Photo: ${clean(photo.photographer, 50) || 'Pexels'} / Pexels`,
@@ -162,8 +175,10 @@ export async function searchStock(
       const profile = httpsHost(photo?.user?.links?.html, ['unsplash.com'])
         ? `${photo.user.links.html}?${UNSPLASH_UTM}`
         : `https://unsplash.com/?${UNSPLASH_UTM}`;
+      const preview = photo?.urls?.small ?? photo?.urls?.thumb;
       out.push({
         downloadUrl: src,
+        ...(httpsHost(preview, ['images.unsplash.com']) ? { previewUrl: preview } : {}),
         burnCredit: false,
         trackUrl: httpsHost(photo?.links?.download_location, ['api.unsplash.com'])
           ? photo.links.download_location
@@ -193,8 +208,10 @@ export async function searchStock(
       if (!httpsHost(src, ['pixabay.com', 'cdn.pixabay.com'])) {
         continue;
       }
+      const preview = hit?.previewURL ?? hit?.webformatURL;
       out.push({
         downloadUrl: src,
+        ...(httpsHost(preview, ['pixabay.com', 'cdn.pixabay.com']) ? { previewUrl: preview } : {}),
         burnCredit: false,
         credit: {
           text: `Image by ${clean(hit.user, 50) || 'Pixabay'} on Pixabay`,

@@ -1,17 +1,22 @@
 import { logger } from '@librechat/data-schemas';
 import {
+  clipWizardSceneAiRequestSchema,
   clipWizardScenePromptRequestSchema,
   clipWizardSceneSvgRequestSchema,
   clipWizardSceneUploadRequestSchema,
+  clipWizardAspectRatios,
 } from 'librechat-data-provider';
 import type {
+  TClipWizardSceneAiResponse,
   TClipWizardScenePromptResponse,
   TClipWizardSceneSvgResponse,
   TClipWizardSceneUploadResponse,
 } from 'librechat-data-provider';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
+import type { ClipAspectRatio } from '../scene';
 import type { ServerRequest } from '~/types';
 import type { LlmParsed } from './llm';
+import { imageRefusalCode, wizardImagesOn } from './effect';
 import { getSafeErrorMetadata } from '~/utils/errors';
 import { findWizardModel } from './models';
 import { openWizard } from './access';
@@ -19,7 +24,13 @@ import { sanitizeSvg } from '../svg';
 import { extractJson } from './llm';
 import { fail } from './types';
 
-export type UploadKind = { mime: 'image/png' | 'image/jpeg' | 'image/webp'; ext: 'png' | 'jpg' | 'webp' };
+const isAspect = (value: unknown): value is ClipAspectRatio =>
+  typeof value === 'string' && (clipWizardAspectRatios as readonly string[]).includes(value);
+
+export type UploadKind = {
+  mime: 'image/png' | 'image/jpeg' | 'image/webp';
+  ext: 'png' | 'jpg' | 'webp';
+};
 
 /** The image type the first bytes say it is; the claimed name or mime is never used. */
 export function sniffImage(buffer: Buffer): UploadKind | null {
@@ -47,7 +58,10 @@ const MAX_SIDE = 8192;
 const MAX_PIXELS = 33_177_600;
 
 /** Width and height read from the header of a sniffed picture; null when unreadable. */
-export function imageSize(buffer: Buffer, kind: UploadKind): { width: number; height: number } | null {
+export function imageSize(
+  buffer: Buffer,
+  kind: UploadKind,
+): { width: number; height: number } | null {
   try {
     if (kind.mime === 'image/png') {
       return buffer.subarray(12, 16).toString('latin1') === 'IHDR'
@@ -65,7 +79,13 @@ export function imageSize(buffer: Buffer, kind: UploadKind): { width: number; he
           at += 1;
           continue;
         }
-        if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        if (
+          marker >= 0xc0 &&
+          marker <= 0xcf &&
+          marker !== 0xc4 &&
+          marker !== 0xc8 &&
+          marker !== 0xcc
+        ) {
           return { height: buffer.readUInt16BE(at + 5), width: buffer.readUInt16BE(at + 7) };
         }
         if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
@@ -175,6 +195,57 @@ export const svgParser =
         };
   };
 
+/**
+ * POST scene-ai: make one AI picture now, charge it, save it as the user's file, and return a
+ * preview. The scene then uses `{ source: 'file', file_id }` so the clip shows the exact picture
+ * the user approved (nothing is regenerated at render).
+ */
+export async function generateSceneAi(
+  req: ServerRequest,
+  deps: ClipWizardDeps,
+): Promise<WizardReply<TClipWizardSceneAiResponse | WizardErrorBody>> {
+  const gate = await openWizard(req, deps);
+  if (!gate.ok) {
+    return gate.reply;
+  }
+  if (!wizardImagesOn(gate.config) || !deps.images || !deps.saveUpload) {
+    return fail('unavailable');
+  }
+  const body = clipWizardSceneAiRequestSchema.safeParse(req.body);
+  if (!body.success) {
+    return fail('invalid_request');
+  }
+  const source = body.data.source ?? 'openrouter';
+  const pick = {
+    source,
+    ...(body.data.modelId ? { modelId: body.data.modelId } : {}),
+  } as const;
+  const aspect = isAspect(body.data.aspectRatio) ? body.data.aspectRatio : '9:16';
+  try {
+    const made = await deps.images.generate(req, body.data.prompt, aspect, { pick });
+    if (!made.ok) {
+      return fail(imageRefusalCode(made.code));
+    }
+    const saved = await deps.saveUpload(req, {
+      buffer: made.buffer,
+      type: made.type.startsWith('image/') ? made.type : 'image/png',
+      filename: 'clip-scene-ai.png',
+    });
+    return {
+      status: 200,
+      body: {
+        fileId: saved.file_id,
+        mime: made.type.startsWith('image/') ? made.type : 'image/png',
+        base64: made.buffer.toString('base64'),
+        credits: made.credits,
+      },
+    };
+  } catch (error) {
+    logger.error('[clip] scene AI image failed', getSafeErrorMetadata(error));
+    return fail('provider_failed');
+  }
+}
+
 /** POST scene-svg: the model draws one scene picture; charged like any wizard model call. */
 export async function generateSceneSvg(
   req: ServerRequest,
@@ -201,7 +272,11 @@ export async function generateSceneSvg(
   }
   const maxBytes = sceneImages.maxSvgKb * 1024;
   const result = await deps.llm.run(req, gate.config, model, {
-    system: SVG_SYSTEM(body.data.animated === true, body.data.aspectRatio ?? '16:9', sceneImages.maxSvgKb),
+    system: SVG_SYSTEM(
+      body.data.animated === true,
+      body.data.aspectRatio ?? '16:9',
+      sceneImages.maxSvgKb,
+    ),
     turns: [{ role: 'user', content: body.data.prompt }],
     parse: svgParser(maxBytes),
   });

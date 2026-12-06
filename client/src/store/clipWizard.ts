@@ -105,10 +105,14 @@ export const clipWizardModelIdAtom = atom('');
 export const DEFAULT_CLIP_WIZARD_IMAGES: TClipWizardImages = { source: 'builtin' };
 export const clipWizardImagesAtom = atom<TClipWizardImages>(DEFAULT_CLIP_WIZARD_IMAGES);
 
-/** Where each scene's picture comes from (svg, ai or upload), kept across step switches */
-export const clipWizardSceneImageKindAtom = atom<Record<number, 'svg' | 'ai' | 'upload'>>({});
+/** Where each scene's picture comes from (svg, stock, ai or upload), kept across step switches */
+export const clipWizardSceneImageKindAtom = atom<Record<number, 'svg' | 'ai' | 'upload' | 'stock'>>(
+  {},
+);
 /** The picture description typed (or written on request) for each scene; empty until the user acts */
 export const clipWizardSceneImagePromptAtom = atom<Record<number, string>>({});
+/** Data-URL previews of pictures the user already approved (AI/stock/upload), for the storyboard step */
+export const clipWizardSceneImagePreviewAtom = atom<Record<number, string>>({});
 
 /** The AI edit prompt box that is open: what it targets and what the user has typed so far */
 export const clipWizardAiEditAtom = atom<{
@@ -224,6 +228,7 @@ export const loadClipWizardProjectAtom = atom(
     set(clipWizardJobIdAtom, null);
     set(clipWizardSceneImageKindAtom, {});
     set(clipWizardSceneImagePromptAtom, {});
+    set(clipWizardSceneImagePreviewAtom, {});
     set(
       clipWizardStoryboardAtom,
       (part?.storyboard as ClipWizardStoryboardState | undefined) ?? null,
@@ -262,6 +267,7 @@ export const resetClipWizardAtom = atom(null, (_get, set) => {
   set(clipWizardAiEditAtom, null);
   set(clipWizardSceneImageKindAtom, {});
   set(clipWizardSceneImagePromptAtom, {});
+  set(clipWizardSceneImagePreviewAtom, {});
   set(clipWizardAiUndoAtom, null);
   set(clipWizardCheckedAtom, null);
   set(clipWizardEstimateAtom, null);

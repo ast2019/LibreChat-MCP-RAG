@@ -3,8 +3,8 @@ import type {
   TClipWizardImages,
   TClipWizardErrorCode,
 } from 'librechat-data-provider';
-import type { ClipImagePick, ClipImageRefusal } from '../images';
 import type { ClipWizardDeps, WizardErrorBody, WizardReply } from './types';
+import type { ClipImagePick, ClipImageRefusal } from '../images';
 import type { ServerRequest } from '~/types';
 import { fail } from './types';
 
@@ -38,12 +38,15 @@ export interface ResolvedImages {
   perImage: number;
   /** AI images the cap and the deployment allow in one clip */
   allowed: number;
+  /** Stock photos the deployment allows in one clip (0 when the user did not pick stock) */
+  stockAllowed: number;
 }
 
 /**
- * The effective settings for one request. `builtin` turns AI images off; another source needs
- * the deployment's lever (`aiImages` or `wizard.images.enabled`) and a model this deployment
- * offers (Higgsfield only while its keys resolve). No pick keeps the deployment's own rule.
+ * The effective settings for one request. `builtin` turns AI and stock off; `stock` allows
+ * archive photos only; another source needs the deployment's lever (`aiImages` or
+ * `wizard.images.enabled`) and a model this deployment offers (Higgsfield only while its keys
+ * resolve). No pick keeps the deployment's own rule.
  */
 export function resolveImages(
   req: ServerRequest,
@@ -59,13 +62,40 @@ export function resolveImages(
   if (!images) {
     return {
       ok: true,
-      value: { config, capCredits, perImage: 0, allowed: config.aiImages ? config.maxAiImages : 0 },
+      value: {
+        config,
+        capCredits,
+        perImage: 0,
+        allowed: config.aiImages ? config.maxAiImages : 0,
+        stockAllowed: config.stockImages ? config.maxStockImages : 0,
+      },
     };
   }
   if (images.source === 'builtin') {
     return {
       ok: true,
-      value: { config: { ...config, aiImages: false }, capCredits, perImage: 0, allowed: 0 },
+      value: {
+        config: { ...config, aiImages: false },
+        capCredits,
+        perImage: 0,
+        allowed: 0,
+        stockAllowed: 0,
+      },
+    };
+  }
+  if (images.source === 'stock') {
+    if (!config.stockImages) {
+      return { ok: false, reply: fail('unavailable') };
+    }
+    return {
+      ok: true,
+      value: {
+        config: { ...config, aiImages: false },
+        capCredits,
+        perImage: 0,
+        allowed: 0,
+        stockAllowed: config.maxStockImages,
+      },
     };
   }
   if (!wizardImagesOn(config) || !deps.images) {
@@ -89,6 +119,7 @@ export function resolveImages(
       capCredits,
       perImage: estimate.perImage,
       allowed: Math.max(0, Math.min(config.maxAiImages, byCap)),
+      stockAllowed: 0,
     },
   };
 }
