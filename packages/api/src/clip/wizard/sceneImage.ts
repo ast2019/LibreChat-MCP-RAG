@@ -240,13 +240,24 @@ export async function generateSceneAi(
     }
     charged = made.credits;
     const kind = sniffImage(made.buffer);
-    const mime =
-      kind?.mime ??
-      (made.type === 'image/jpeg' || made.type === 'image/webp' || made.type === 'image/gif'
-        ? made.type
-        : 'image/png');
-    const ext =
-      kind?.ext ?? (mime === 'image/jpeg' ? 'jpg' : mime === 'image/webp' ? 'webp' : 'png');
+    let mime = 'image/png';
+    if (kind?.mime) {
+      mime = kind.mime;
+    } else if (
+      made.type === 'image/jpeg' ||
+      made.type === 'image/webp' ||
+      made.type === 'image/gif'
+    ) {
+      mime = made.type;
+    }
+    let ext: 'png' | 'jpg' | 'webp' = 'png';
+    if (kind?.ext) {
+      ext = kind.ext;
+    } else if (mime === 'image/jpeg') {
+      ext = 'jpg';
+    } else if (mime === 'image/webp') {
+      ext = 'webp';
+    }
     try {
       const saved = await deps.saveUpload(req, {
         buffer: made.buffer,
