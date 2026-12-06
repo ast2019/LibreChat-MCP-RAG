@@ -23,6 +23,8 @@ import type {
   TClipWizardSceneSvgResponse,
   TClipWizardSceneUploadRequest,
   TClipWizardSceneUploadResponse,
+  TClipWizardStockPickRequest,
+  TClipWizardStockPickResponse,
   TClipWizardStockSearchRequest,
   TClipWizardStockSearchResponse,
   TClipWizardVoiceUploadRequest,
@@ -336,6 +338,12 @@ export function stockSearchClipWizard(
   payload: TClipWizardStockSearchRequest,
 ): Promise<TClipWizardStockSearchResponse> {
   return request.post(endpoints.clipWizardStockSearch(), payload);
+}
+
+export function stockPickClipWizard(
+  payload: TClipWizardStockPickRequest,
+): Promise<TClipWizardStockPickResponse> {
+  return request.post(endpoints.clipWizardStockPick(), payload);
 }
 
 export function voiceUploadClipWizard(

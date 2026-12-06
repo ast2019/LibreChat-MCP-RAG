@@ -616,6 +616,8 @@ export const clipWizardSceneAiRequestSchema = z.object({
   /** OpenRouter or Higgsfield image model id from the wizard config */
   modelId: z.string().min(1).max(120).optional(),
   source: z.enum(['openrouter', 'higgsfield']).optional(),
+  /** The user's own spending cap for this clip's AI images, in credits (same as settings) */
+  maxCredits: z.number().int().min(0).max(100_000_000).optional(),
 });
 
 export type TClipWizardSceneAiRequest = z.infer<typeof clipWizardSceneAiRequestSchema>;
@@ -652,6 +654,27 @@ export type TClipWizardStockSearchHit = {
 export type TClipWizardStockSearchResponse = {
   provider: 'pexels' | 'unsplash' | 'pixabay' | 'openverse';
   results: TClipWizardStockSearchHit[];
+};
+
+/**
+ * Download the archive photo the user picked and save it as their file, so the clip uses the
+ * exact picture they approved (not a later re-search).
+ */
+export const clipWizardStockPickRequestSchema = z.object({
+  query: z.string().trim().min(1).max(80),
+  /** Index from the matching stock-search response */
+  id: z.number().int().min(0).max(14),
+  aspectRatio: z.enum(clipWizardAspectRatios).optional(),
+  provider: z.enum(['pexels', 'unsplash', 'pixabay', 'openverse']).optional(),
+});
+
+export type TClipWizardStockPickRequest = z.infer<typeof clipWizardStockPickRequestSchema>;
+
+export type TClipWizardStockPickResponse = {
+  fileId: string;
+  mime: string;
+  base64: string;
+  creditText: string;
 };
 
 /** The user's own narration; the bytes decide the type, the claimed mime is ignored. */

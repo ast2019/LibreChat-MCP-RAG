@@ -13,6 +13,7 @@ import type {
   TClipWizardScenePromptResponse,
   TClipWizardSceneSvgResponse,
   TClipWizardSceneUploadResponse,
+  TClipWizardStockPickResponse,
   TClipWizardStockSearchResponse,
   TClipWizardVoiceUploadResponse,
   TClipWizardStyleSampleResponse,
@@ -38,12 +39,12 @@ import {
   generateScenePrompt,
   uploadSceneImage,
 } from './sceneImage';
+import { pickWizardStock, searchWizardStock } from './stockSearch';
 import { draftStoryboard, chatStoryboard } from './draft';
 import { validateWizardStoryboard } from './validate';
 import { previewWizardStoryboard } from './preview';
 import { createStyleSampler } from './styleSample';
 import { createModelSampler } from './modelSample';
-import { searchWizardStock } from './stockSearch';
 import { estimateStoryboard } from './estimate';
 import { createVoiceSampler } from './sample';
 import { startWizardRender } from './render';
@@ -96,6 +97,9 @@ export interface ClipWizard {
   stockSearch: (
     req: ServerRequest,
   ) => Promise<WizardReply<TClipWizardStockSearchResponse | WizardErrorBody>>;
+  stockPick: (
+    req: ServerRequest,
+  ) => Promise<WizardReply<TClipWizardStockPickResponse | WizardErrorBody>>;
   voiceUpload: (
     req: ServerRequest,
   ) => Promise<WizardReply<TClipWizardVoiceUploadResponse | WizardErrorBody>>;
@@ -165,6 +169,7 @@ export function createClipWizard(deps: ClipWizardDeps): ClipWizard {
     sceneAi: (req: ServerRequest) => generateSceneAi(req, deps),
     sceneUpload: (req: ServerRequest) => uploadSceneImage(req, deps),
     stockSearch: (req: ServerRequest) => searchWizardStock(req, deps),
+    stockPick: (req: ServerRequest) => pickWizardStock(req, deps),
     voiceUpload: (req: ServerRequest) => uploadOwnVoice(req, deps),
     projects: {
       list: (req: ServerRequest) => listProjects(req, deps),
