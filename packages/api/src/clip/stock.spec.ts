@@ -3,8 +3,11 @@ import type { MediaFetch } from '~/media/types';
 import {
   enabledStockProviders,
   fetchStockPhoto,
+  fetchStockVideo,
   pickStockProvider,
+  preferWizardStockProvider,
   searchStock,
+  searchStockVideos,
   stockKey,
 } from './stock';
 
@@ -110,5 +113,51 @@ describe('stock sources', () => {
     }) as unknown as MediaFetch;
     await expect(fetchStockPhoto(big, candidate, 'k')).rejects.toThrow('too large');
     expect(init?.redirect).toBe('error');
+  });
+
+  it('prefers Unsplash in the wizard when it is enabled', () => {
+    expect(preferWizardStockProvider(undefined, ['pexels', 'unsplash'])).toBe('unsplash');
+    expect(preferWizardStockProvider('pixabay', ['pexels', 'unsplash', 'pixabay'])).toBe('pixabay');
+  });
+
+  it('searches Pexels Videos and downloads an MP4', async () => {
+    const ftyp = Buffer.alloc(32);
+    ftyp.write('ftyp', 4);
+    const doFetch = (async (url: string) => {
+      if (url.startsWith('https://api.pexels.com/videos/search')) {
+        return json({
+          videos: [
+            {
+              user: { name: 'Cam' },
+              url: 'https://www.pexels.com/video/1/',
+              image: 'https://images.pexels.com/videos/1.jpg',
+              video_files: [
+                {
+                  quality: 'uhd',
+                  file_type: 'video/mp4',
+                  link: 'https://videos.pexels.com/uhd.mp4',
+                  width: 3840,
+                },
+                {
+                  quality: 'hd',
+                  file_type: 'video/mp4',
+                  link: 'https://videos.pexels.com/hd.mp4',
+                  width: 1280,
+                },
+              ],
+            },
+          ],
+        });
+      }
+      return new Response(ftyp, { headers: { 'content-type': 'video/mp4' } });
+    }) as unknown as MediaFetch;
+    const found = await searchStockVideos(doFetch, 'pexels', 'k', 'city', '9:16', 2);
+    expect(found).toHaveLength(1);
+    expect(found[0].downloadUrl).toBe('https://videos.pexels.com/hd.mp4');
+    expect(found[0].credit.text).toContain('Cam');
+    const video = await fetchStockVideo(doFetch, found[0]);
+    expect(video.type).toBe('video/mp4');
+    expect(video.buffer.toString('ascii', 4, 8)).toBe('ftyp');
+    expect(await searchStockVideos(doFetch, 'unsplash', 'k', 'city', '9:16', 2)).toEqual([]);
   });
 });

@@ -203,6 +203,7 @@ const readBody = (req, limit = BODY_LIMIT) =>
 
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' };
 const AUDIO_EXT = { 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/ogg': 'ogg', 'audio/webm': 'webm' };
+const VIDEO_EXT = { 'video/mp4': 'mp4' };
 const MEDIA_TYPES = {
   '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg',
@@ -214,6 +215,7 @@ const MEDIA_TYPES = {
   '.webp': 'image/webp',
   '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
+  '.mp4': 'video/mp4',
 };
 const ASSET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -242,9 +244,10 @@ function inspectAssets(raw) {
     if (!ASSET_ID.test(id) || !asset || typeof asset !== 'object') {
       return `assets.${id.slice(0, 40)}: invalid`;
     }
-    const table = asset.kind === 'image' ? IMAGE_EXT : asset.kind === 'audio' ? AUDIO_EXT : null;
+    const table =
+      asset.kind === 'image' ? IMAGE_EXT : asset.kind === 'audio' ? AUDIO_EXT : asset.kind === 'video' ? VIDEO_EXT : null;
     if (!table || !table[asset.mime]) {
-      return `assets.${id}: kind must be image or audio with a supported mime type`;
+      return `assets.${id}: kind must be image, audio or video with a supported mime type`;
     }
     if (typeof asset.base64 !== 'string' || asset.base64.length < 16) {
       return `assets.${id}.base64: missing`;
@@ -407,7 +410,7 @@ function prepareInput(body) {
 async function writeAssets(ctx, job, assets) {
   const refs = {};
   for (const [id, asset] of Object.entries(assets ?? {})) {
-    const table = asset.kind === 'image' ? IMAGE_EXT : AUDIO_EXT;
+    const table = asset.kind === 'image' ? IMAGE_EXT : asset.kind === 'video' ? VIDEO_EXT : AUDIO_EXT;
     const name = `${id}.${table[asset.mime]}`;
     const file = path.join(job.workDir, name);
     await fs.writeFile(file, Buffer.from(asset.base64, 'base64'));
@@ -417,6 +420,7 @@ async function writeAssets(ctx, job, assets) {
     refs[id] = {
       src: `http://127.0.0.1:${ctx.getPort()}/media/${mediaId}/${name}`,
       file,
+      kind: asset.kind,
       ...(typeof asset.credit === 'string' && asset.credit ? { credit: asset.credit.slice(0, 80) } : {}),
     };
   }

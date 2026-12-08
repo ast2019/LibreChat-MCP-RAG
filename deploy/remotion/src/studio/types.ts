@@ -1,7 +1,15 @@
 /** Storyboard v2 as validated by `src/storyboard.mjs` (keep the two in sync). */
 export type Lang = 'fa' | 'en';
 export type AspectRatio = '9:16' | '4:5' | '1:1' | '16:9';
-export type ThemeId = 'midnight' | 'aurora' | 'daylight' | 'sunset' | 'editorial' | 'neon' | 'ocean' | 'sand';
+export type ThemeId =
+  | 'midnight'
+  | 'aurora'
+  | 'daylight'
+  | 'sunset'
+  | 'editorial'
+  | 'neon'
+  | 'ocean'
+  | 'sand';
 export type TransitionId = 'fade' | 'slide' | 'wipe' | 'flip' | 'clock-wipe' | 'none';
 export type ChartKind = 'bar' | 'line' | 'pie' | 'donut';
 export type ImageMotion = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' | 'still';
@@ -188,6 +196,8 @@ export type IconNode = [string, Record<string, string>];
 export interface AssetRef {
   src: string;
   credit?: string;
+  /** Present for footage assets written by the worker; image assets may omit it */
+  kind?: 'image' | 'audio' | 'video';
 }
 
 /** Props of the HiveGPTStudio composition, built by the worker. */

@@ -46,6 +46,7 @@ export const wizardConfig: TClipWizardConfigResponse = {
     builtin: true,
     stock: true,
     stockProviders: ['unsplash'],
+    stockVideos: true,
     ai: true,
     higgsfield: false,
   },

@@ -1,14 +1,14 @@
 import { useAtomValue } from 'jotai';
 import { Spinner } from '@librechat/client';
-import { useClipWizardConfigQuery } from '~/data-provider';
 import { clipWizardProjectAtom, clipWizardStepAtom } from '~/store/clipWizard';
-import { clipWizardErrorCode } from './errors';
+import { useClipWizardConfigQuery } from '~/data-provider';
 import { useClipWizardHistory } from './history';
 import { useClipProjectUrl } from './projectUrl';
+import { clipWizardErrorCode } from './errors';
 import { useLocalize } from '~/hooks';
 import ProjectBar from './ProjectBar';
-import Projects from './Projects';
 import Storyboard from './Storyboard';
+import Projects from './Projects';
 import Settings from './Settings';
 import Preview from './Preview';
 import Render from './Render';
@@ -44,8 +44,8 @@ export default function ClipWizard() {
       <>
         {project ? <ProjectBar config={data} /> : null}
         <Steps />
-        {step === 'topic' && !project ? <Projects config={data} /> : null}
         {step === 'topic' ? <Topic config={data} /> : null}
+        {step === 'topic' && !project ? <Projects config={data} /> : null}
         {step === 'settings' ? <Settings config={data} /> : null}
         {step === 'storyboard' ? <Storyboard config={data} /> : null}
         {step === 'preview' ? <Preview config={data} /> : null}

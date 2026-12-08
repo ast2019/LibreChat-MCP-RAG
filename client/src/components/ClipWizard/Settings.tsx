@@ -226,11 +226,16 @@ function ImageSettings({ config }: { config: TClipWizardConfigResponse }) {
         <StyleSamples themes={config.themes} />
       ) : null}
       {images.source === 'stock' ? (
-        <p className="text-text-secondary text-xs" data-testid="clipwizard-stock-hint">
-          {localize('com_clipwizard_images_stock_hint', {
-            0: (config.imageSources.stockProviders ?? []).join(', ') || '—',
-          })}
-        </p>
+        <>
+          <p className="text-text-secondary text-xs" data-testid="clipwizard-stock-hint">
+            {localize('com_clipwizard_images_stock_hint', {
+              0: (config.imageSources.stockProviders ?? []).join(', ') || '—',
+            })}
+          </p>
+          <p className="text-text-secondary text-xs" data-testid="clipwizard-stock-search-tip">
+            {localize('com_clipwizard_images_stock_search_tip')}
+          </p>
+        </>
       ) : null}
       {images.source !== 'builtin' && images.source !== 'stock' && model ? (
         <>

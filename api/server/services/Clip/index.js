@@ -37,7 +37,15 @@ const loadOwnFile = async (req, fileId, prefix) => {
   }
   return { buffer: Buffer.concat(chunks), type: file.type };
 };
-const loadImage = (req, fileId) => loadOwnFile(req, fileId, 'image/');
+/** Scene visuals: photos and the MP4 footage the wizard can attach from Pexels Videos. */
+const loadImage = async (req, fileId) => {
+  const image = await loadOwnFile(req, fileId, 'image/');
+  if (image) {
+    return image;
+  }
+  const video = await loadOwnFile(req, fileId, 'video/');
+  return video && video.type === 'video/mp4' ? video : null;
+};
 const loadAudio = (req, fileId) => loadOwnFile(req, fileId, 'audio/');
 
 /** AI images for clips go through the image tool's path and ledger. */

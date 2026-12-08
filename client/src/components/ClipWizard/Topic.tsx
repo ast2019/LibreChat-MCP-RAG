@@ -90,6 +90,9 @@ export default function Topic({ config }: { config: TClipWizardConfigResponse })
       <h2 id="clipwizard-topic-title" className="text-lg font-semibold">
         {localize('com_clipwizard_step_topic')}
       </h2>
+      <p className="text-text-secondary text-sm" data-testid="clipwizard-topic-start-hint">
+        {localize('com_clipwizard_topic_start_hint')}
+      </p>
       <div role="tablist" aria-label={localize('com_clipwizard_mode_label')} className="flex gap-2">
         {(['topic', 'script'] as const).map((tab) => (
           <Button
@@ -154,10 +157,7 @@ export default function Topic({ config }: { config: TClipWizardConfigResponse })
       <Model config={config} />
       <div className="flex flex-col gap-2">
         <div>
-          <Button
-            onClick={() => onWrite()}
-            disabled={!canWrite}
-          >
+          <Button onClick={() => onWrite()} disabled={!canWrite}>
             {drafting ? <Spinner className="size-4" /> : null}
             {localize('com_clipwizard_draft_write')}
           </Button>

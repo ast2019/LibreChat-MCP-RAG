@@ -78,10 +78,10 @@ export const clipProjectCreateRequestSchema = z.object({
 
 export type TClipProjectCreateRequest = z.input<typeof clipProjectCreateRequestSchema>;
 
-/** «Split this topic into N short clips»: the model plans the parts. */
+/** «Split this topic into N short clips»: the model plans the parts (`auto` = model chooses 2–max). */
 export const clipProjectSeriesRequestSchema = z.object({
   topic: z.string().trim().min(3).max(20_000),
-  parts: z.number().int().min(2).max(CLIP_PROJECT_LIMITS.maxParts),
+  parts: z.union([z.literal('auto'), z.number().int().min(2).max(CLIP_PROJECT_LIMITS.maxParts)]),
   modelId: z.string().min(1).max(100),
   settings: clipProjectSettingsSchema.default({}),
 });

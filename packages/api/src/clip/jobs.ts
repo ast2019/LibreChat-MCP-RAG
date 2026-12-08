@@ -144,6 +144,7 @@ const spentCredits = (payload: ClipJobPayload): number =>
   aiSpent(payload) + narrationSpent(payload);
 
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const VIDEO_TYPES = new Set(['video/mp4']);
 const IMAGE_EXT: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -604,10 +605,24 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
     for (const ref of request.images) {
       if (ref.source === 'file') {
         const file = await deps.loadImage(req, ref.fileId);
-        if (!file || !IMAGE_TYPES.has(file.type)) {
+        if (!file) {
           throw new ClipJobError('image_failed', 'file_missing');
         }
-        assets[ref.id] = { kind: 'image', mime: file.type, base64: file.buffer.toString('base64') };
+        if (IMAGE_TYPES.has(file.type)) {
+          assets[ref.id] = {
+            kind: 'image',
+            mime: file.type,
+            base64: file.buffer.toString('base64'),
+          };
+        } else if (VIDEO_TYPES.has(file.type)) {
+          assets[ref.id] = {
+            kind: 'video',
+            mime: file.type,
+            base64: file.buffer.toString('base64'),
+          };
+        } else {
+          throw new ClipJobError('image_failed', 'file_missing');
+        }
       } else if (ref.source === 'ai') {
         /** Made after every other asset loaded, so a missing file costs no AI charge. */
         continue;

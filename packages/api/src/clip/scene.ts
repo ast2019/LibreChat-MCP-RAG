@@ -121,7 +121,7 @@ export interface WorkerJobRequest {
   storyboard: ClipStoryboard;
   assets: Record<
     string,
-    { kind: 'image' | 'audio'; mime: string; base64: string; credit?: string }
+    { kind: 'image' | 'audio' | 'video'; mime: string; base64: string; credit?: string }
   >;
   audio: {
     mode: ClipAudioMode | 'scenes';
@@ -517,11 +517,13 @@ function prune(value: Obj): Obj {
       }
       continue;
     }
-    out[key] = isObj(inner)
-      ? prune(inner)
-      : Array.isArray(inner)
-        ? inner.map((v) => (isObj(v) ? prune(v) : v))
-        : inner;
+    if (isObj(inner)) {
+      out[key] = prune(inner);
+    } else if (Array.isArray(inner)) {
+      out[key] = inner.map((v) => (isObj(v) ? prune(v) : v));
+    } else {
+      out[key] = inner;
+    }
   }
   return out;
 }
@@ -594,7 +596,10 @@ export function parseClipInput(
       transition: pick(ctx, `${at}.transition`, raw.transition, CLIP_TRANSITIONS, 'fade'),
       narration: str(ctx, `${at}.narration`, raw.narration, 600),
       accent,
-      backdrop: raw.backdrop == null || raw.backdrop === '' ? undefined : pick(ctx, `${at}.backdrop`, raw.backdrop, CLIP_BACKDROPS, 'mesh'),
+      backdrop:
+        raw.backdrop == null || raw.backdrop === ''
+          ? undefined
+          : pick(ctx, `${at}.backdrop`, raw.backdrop, CLIP_BACKDROPS, 'mesh'),
       ...PARSERS[type](ctx, at, raw),
     });
     scenes.push(scene as ClipScene);
@@ -617,12 +622,12 @@ export function parseClipInput(
     );
   }
 
-  const lang =
-    input.lang === 'fa' || input.lang === 'en'
-      ? input.lang
-      : PERSIAN.test(allText(input.scenes).join(' ') + (title ?? ''))
-        ? 'fa'
-        : 'en';
+  let lang: 'fa' | 'en' = 'en';
+  if (input.lang === 'fa' || input.lang === 'en') {
+    lang = input.lang;
+  } else if (PERSIAN.test(allText(input.scenes).join(' ') + (title ?? ''))) {
+    lang = 'fa';
+  }
 
   const audioRaw = isObj(input.audio) ? input.audio : {};
   const mode = pick(ctx, 'audio.mode', audioRaw.mode, ['none', 'tts', 'upload'] as const, 'none');

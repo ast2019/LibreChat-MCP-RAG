@@ -151,9 +151,21 @@ export function createClipTools(
         continue;
       }
       const file = ref.source === 'file' ? await deps.loadImage(req, ref.fileId) : null;
-      assets[ref.id] = file
-        ? { kind: 'image', mime: file.type, base64: file.buffer.toString('base64') }
-        : { kind: 'image', mime: 'image/png', base64: PLACEHOLDER_PNG };
+      if (file?.type === 'video/mp4') {
+        assets[ref.id] = {
+          kind: 'video',
+          mime: file.type,
+          base64: file.buffer.toString('base64'),
+        };
+      } else if (file) {
+        assets[ref.id] = {
+          kind: 'image',
+          mime: file.type,
+          base64: file.buffer.toString('base64'),
+        };
+      } else {
+        assets[ref.id] = { kind: 'image', mime: 'image/png', base64: PLACEHOLDER_PNG };
+      }
     }
     const client = createRemotionServiceClient(target, deps.fetch);
     const { stills, warnings } = await client.stills({

@@ -15,9 +15,11 @@ import type { ServerRequest } from '~/types';
 import {
   enabledStockProviders,
   fetchStockPhoto,
+  fetchStockVideo,
   isStockProvider,
-  pickStockProvider,
+  preferWizardStockProvider,
   searchStock,
+  searchStockVideos,
   stockKey,
 } from '../stock';
 import { getSafeErrorMetadata } from '~/utils/errors';
@@ -34,8 +36,8 @@ const isAspect = (value: unknown): value is ClipAspectRatio =>
 const RASTER = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 /**
- * POST stock-search: look up archive photos for a scene. Returns CSP-safe raster thumbs so the
- * user can pick one before the clip is rendered. Free for the user; nothing is charged.
+ * POST stock-search: look up archive photos or videos for a scene. Returns CSP-safe raster thumbs
+ * so the user can pick one before the clip is rendered. Free for the user; nothing is charged.
  */
 export async function searchWizardStock(
   req: ServerRequest,
@@ -49,15 +51,28 @@ export async function searchWizardStock(
   if (!body.success) {
     return fail('invalid_request');
   }
+  const media = body.data.media ?? 'photo';
   const env = deps.env ?? process.env;
   const enabled = enabledStockProviders(gate.config, env);
   if (enabled.length === 0) {
     return fail('unavailable');
   }
-  const provider = pickStockProvider(
-    isStockProvider(body.data.provider) ? body.data.provider : undefined,
-    enabled,
-  );
+  if (media === 'video') {
+    if (
+      !gate.config.stockImages ||
+      !gate.config.stockSources.pexels ||
+      stockKey('pexels', env) == null
+    ) {
+      return fail('unavailable');
+    }
+  }
+  const provider =
+    media === 'video'
+      ? 'pexels'
+      : preferWizardStockProvider(
+          isStockProvider(body.data.provider) ? body.data.provider : undefined,
+          enabled,
+        );
   if (!provider) {
     return fail('unavailable');
   }
@@ -67,7 +82,10 @@ export async function searchWizardStock(
   }
   const aspect = isAspect(body.data.aspectRatio) ? body.data.aspectRatio : '9:16';
   try {
-    const found = await searchStock(fetch, provider, key, body.data.query, aspect, MAX_RESULTS);
+    const found =
+      media === 'video'
+        ? await searchStockVideos(fetch, provider, key, body.data.query, aspect, MAX_RESULTS)
+        : await searchStock(fetch, provider, key, body.data.query, aspect, MAX_RESULTS);
     const results: TClipWizardStockSearchHit[] = [];
     for (let i = 0; i < found.length && results.length < MAX_RESULTS; i++) {
       const candidate = found[i];
@@ -99,12 +117,13 @@ export async function searchWizardStock(
           thumbBase64: buffer.toString('base64'),
           thumbMime: kind.mime,
           creditText: candidate.credit.text,
+          media,
         });
       } catch (error) {
         logger.warn('[clip] stock thumb failed', getSafeErrorMetadata(error));
       }
     }
-    return { status: 200, body: { provider, results } };
+    return { status: 200, body: { provider, media, results } };
   } catch (error) {
     logger.warn('[clip] stock search failed', getSafeErrorMetadata(error));
     return fail('provider_failed');
@@ -113,7 +132,7 @@ export async function searchWizardStock(
 
 /**
  * POST stock-pick: download the Nth search hit and save it as the user's file so the clip uses
- * the exact picture they approved.
+ * the exact picture or video they approved.
  */
 export async function pickWizardStock(
   req: ServerRequest,
@@ -130,15 +149,28 @@ export async function pickWizardStock(
   if (!body.success) {
     return fail('invalid_request');
   }
+  const media = body.data.media ?? 'photo';
   const env = deps.env ?? process.env;
   const enabled = enabledStockProviders(gate.config, env);
   if (enabled.length === 0) {
     return fail('unavailable');
   }
-  const provider = pickStockProvider(
-    isStockProvider(body.data.provider) ? body.data.provider : undefined,
-    enabled,
-  );
+  if (media === 'video') {
+    if (
+      !gate.config.stockImages ||
+      !gate.config.stockSources.pexels ||
+      stockKey('pexels', env) == null
+    ) {
+      return fail('unavailable');
+    }
+  }
+  const provider =
+    media === 'video'
+      ? 'pexels'
+      : preferWizardStockProvider(
+          isStockProvider(body.data.provider) ? body.data.provider : undefined,
+          enabled,
+        );
   if (!provider) {
     return fail('unavailable');
   }
@@ -148,17 +180,45 @@ export async function pickWizardStock(
   }
   const aspect = isAspect(body.data.aspectRatio) ? body.data.aspectRatio : '9:16';
   try {
-    const found = await searchStock(
-      fetch,
-      provider,
-      key,
-      body.data.query,
-      aspect,
-      Math.max(body.data.id + 1, MAX_RESULTS),
-    );
+    const found =
+      media === 'video'
+        ? await searchStockVideos(
+            fetch,
+            provider,
+            key,
+            body.data.query,
+            aspect,
+            Math.max(body.data.id + 1, MAX_RESULTS),
+          )
+        : await searchStock(
+            fetch,
+            provider,
+            key,
+            body.data.query,
+            aspect,
+            Math.max(body.data.id + 1, MAX_RESULTS),
+          );
     const candidate = found[body.data.id];
     if (!candidate) {
       return fail('not_found');
+    }
+    if (media === 'video') {
+      const video = await fetchStockVideo(fetch, candidate);
+      const saved = await deps.saveUpload(req, {
+        buffer: video.buffer,
+        type: video.type,
+        filename: 'clip-scene-stock.mp4',
+      });
+      return {
+        status: 200,
+        body: {
+          fileId: saved.file_id,
+          mime: video.type,
+          base64: '',
+          creditText: video.credit.text,
+          media: 'video',
+        },
+      };
     }
     const photo = await fetchStockPhoto(fetch, candidate, key);
     const kind = sniffImage(photo.buffer);
@@ -177,6 +237,7 @@ export async function pickWizardStock(
         mime: kind.mime,
         base64: photo.buffer.toString('base64'),
         creditText: photo.credit.text,
+        media: 'photo',
       },
     };
   } catch (error) {

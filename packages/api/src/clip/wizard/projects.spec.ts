@@ -140,6 +140,16 @@ const SERIES = JSON.stringify({
 });
 
 describe('clip projects endpoints', () => {
+  it('plans a series with auto part count', async () => {
+    const { wizard } = setup([SERIES]);
+    const made = await wizard.projects.series(
+      req('u1', { topic: 'solar power', parts: 'auto', modelId: 'fast' }),
+    );
+    expect(made.status).toBe(200);
+    const project = (made.body as { project: { parts: unknown[] } }).project;
+    expect(project.parts).toHaveLength(2);
+  });
+
   it('plans a series, then drafts part 2 from the summary of part 1', async () => {
     const { wizard, seen } = setup([
       SERIES,
