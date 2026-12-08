@@ -6,12 +6,12 @@ import type {
 } from 'librechat-data-provider';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
+import { CLIP_ASPECT_RATIOS, CLIP_MUSIC_CATEGORIES, CLIP_MUSIC_TRACKS } from '../scene';
 import { CLIP_THEMES, CLIP_THEME_LABELS } from '../themes';
+import { enabledStockProviders, stockKey } from '../stock';
 import { listWizardModels, publicModels } from './models';
 import { getMediaConfig } from '~/media/config';
-import { CLIP_ASPECT_RATIOS, CLIP_MUSIC_CATEGORIES, CLIP_MUSIC_TRACKS } from '../scene';
 import { wizardImagesOn } from './effect';
-import { enabledStockProviders } from '../stock';
 import { openWizard } from './access';
 import { clipTones } from '../tones';
 
@@ -26,6 +26,13 @@ export interface WizardCapabilities {
 }
 
 const NONE: WizardCapabilities = { models: [], imageModels: [], speech: true, higgsfield: false };
+
+const imageAvailability = (imagesOn: boolean, modelCount: number): 'off' | 'no_models' | 'on' => {
+  if (!imagesOn) {
+    return 'off';
+  }
+  return modelCount === 0 ? 'no_models' : 'on';
+};
 
 export function wizardConfigBody(
   config: TClipToolsConfig,
@@ -102,7 +109,7 @@ export function wizardConfigBody(
     ...(config.music ? { musicCategories: { ...CLIP_MUSIC_CATEGORIES } } : {}),
     themes: CLIP_THEMES.map((id) => ({ id, label: CLIP_THEME_LABELS[id] })),
     availability: {
-      images: !imagesOn ? 'off' : imageModels.length === 0 ? 'no_models' : 'on',
+      images: imageAvailability(imagesOn, imageModels.length),
       modelSamples: config.wizard.images.modelSamples,
       paidVoicesHidden:
         !capabilities.speech && config.voices.some((entry) => entry.provider === 'openrouter'),
@@ -111,6 +118,9 @@ export function wizardConfigBody(
       builtin: true,
       stock: enabledStockProviders(config, env).length > 0,
       stockProviders: enabledStockProviders(config, env),
+      /** Same Pexels key as photos; Coverr-like footage via the Pexels Videos API */
+      stockVideos:
+        config.stockImages && config.stockSources.pexels && stockKey('pexels', env) != null,
       ai: imageModels.some((model) => model.source === 'openrouter'),
       higgsfield: imageModels.some((model) => model.source === 'higgsfield'),
     },

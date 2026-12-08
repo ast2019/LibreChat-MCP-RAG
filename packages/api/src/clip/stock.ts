@@ -310,3 +310,188 @@ export function pickStockProvider(
   }
   return enabled[0] ?? null;
 }
+
+/** Prefer Unsplash in the wizard UI when it is on, then the rest of the enabled list. */
+export function preferWizardStockProvider(
+  asked: StockProvider | undefined,
+  enabled: readonly StockProvider[],
+): StockProvider | null {
+  if (asked && enabled.includes(asked)) {
+    return asked;
+  }
+  if (enabled.includes('unsplash')) {
+    return 'unsplash';
+  }
+  return enabled[0] ?? null;
+}
+
+/** Largest stock video clip the render accepts (kept under the default maxAssetMb). */
+const MAX_STOCK_VIDEO_BYTES = 25 * 1024 * 1024;
+
+export interface StockVideo {
+  buffer: Buffer;
+  type: 'video/mp4';
+  credit: TMediaCredit;
+  burnCredit: boolean;
+}
+
+/**
+ * Searches Pexels Videos for short footage. Other providers are photo-only; returns [] when the
+ * provider is not Pexels. Prefers an MP4 near the aspect ratio without exceeding size limits.
+ */
+export async function searchStockVideos(
+  doFetch: MediaFetch,
+  provider: StockProvider,
+  key: string,
+  query: string,
+  aspectRatio: ClipAspectRatio,
+  count: number,
+): Promise<StockCandidate[]> {
+  if (provider !== 'pexels') {
+    return [];
+  }
+  const n = Math.max(1, Math.min(count, 15));
+  const orientation = ORIENTATION[aspectRatio];
+  const url = new URL('https://api.pexels.com/videos/search');
+  url.searchParams.set('query', query);
+  url.searchParams.set('per_page', String(n));
+  url.searchParams.set('orientation', orientation);
+  const body = (await getJson(doFetch, url.toString(), { Authorization: key })) as Json;
+  const out: StockCandidate[] = [];
+  for (const video of (body.videos ?? []) as Json[]) {
+    const files = Array.isArray(video?.video_files) ? (video.video_files as Json[]) : [];
+    const mp4 = pickPexelsVideoFile(files);
+    if (!mp4 || !pexelsVideoHost(mp4.link)) {
+      continue;
+    }
+    const preview = video?.image;
+    out.push({
+      downloadUrl: mp4.link,
+      ...(httpsHost(preview, ['images.pexels.com']) ? { previewUrl: preview } : {}),
+      burnCredit: true,
+      credit: {
+        text: `Video: ${clean(video.user?.name, 50) || 'Pexels'} / Pexels`,
+        ...(httpsHost(video.url, ['www.pexels.com']) ? { url: video.url } : {}),
+        source: 'pexels',
+        licence: 'Pexels License',
+      },
+    });
+  }
+  return out;
+}
+
+/** Pexels serves files from its own hosts and Vimeo CDN subdomains. */
+function pexelsVideoHost(url: unknown): url is string {
+  if (typeof url !== 'string') {
+    return false;
+  }
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') {
+      return false;
+    }
+    const host = parsed.hostname;
+    return (
+      host === 'videos.pexels.com' ||
+      host === 'www.pexels.com' ||
+      host === 'player.vimeo.com' ||
+      host === 'vimeocdn.com' ||
+      host.endsWith('.vimeocdn.com') ||
+      host.endsWith('.pexels.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Prefer HD/SD MP4 under the size budget; fall back to the smallest MP4. */
+function pickPexelsVideoFile(
+  files: Json[],
+): { link: string; width?: number; height?: number } | null {
+  const mp4s = files.filter(
+    (file) =>
+      typeof file?.link === 'string' &&
+      (file.file_type === 'video/mp4' || String(file.link).includes('.mp4')),
+  );
+  if (mp4s.length === 0) {
+    return null;
+  }
+  const ranked = [...mp4s].sort((a, b) => {
+    const qa = qualityRank(a.quality);
+    const qb = qualityRank(b.quality);
+    if (qa !== qb) {
+      return qa - qb;
+    }
+    return (Number(a.width) || 0) - (Number(b.width) || 0);
+  });
+  /** Prefer sd/hd over uhd so the clip stays under asset limits */
+  const preferred = ranked.find((file) => ['sd', 'hd'].includes(String(file.quality))) ?? ranked[0];
+  return { link: preferred.link, width: preferred.width, height: preferred.height };
+}
+
+const qualityRank = (quality: unknown): number => {
+  switch (quality) {
+    case 'sd':
+      return 0;
+    case 'hd':
+      return 1;
+    case 'uhd':
+      return 3;
+    default:
+      return 2;
+  }
+};
+
+/** Downloads a stock video candidate (MP4 only). */
+export async function fetchStockVideo(
+  doFetch: MediaFetch,
+  candidate: StockCandidate,
+): Promise<StockVideo> {
+  const video = await doFetch(candidate.downloadUrl, {
+    signal: AbortSignal.timeout(60_000),
+    redirect: 'manual',
+  });
+  /** Pexels often redirects to a CDN; follow one hop when the location stays on the allow-list */
+  let response = video;
+  if ([301, 302, 303, 307, 308].includes(video.status)) {
+    const next = video.headers.get('location');
+    if (!next) {
+      throw new Error('stock video redirect missing');
+    }
+    const absolute = (() => {
+      try {
+        return new URL(next, candidate.downloadUrl).toString();
+      } catch {
+        return null;
+      }
+    })();
+    if (!absolute || !pexelsVideoHost(absolute)) {
+      throw new Error('stock video redirect host refused');
+    }
+    response = await doFetch(absolute, {
+      signal: AbortSignal.timeout(60_000),
+      redirect: 'error',
+    });
+  }
+  if (!response.ok) {
+    throw new Error(`stock video answered ${response.status}`);
+  }
+  const declared = Number(response.headers.get('content-length') ?? 0);
+  if (declared > MAX_STOCK_VIDEO_BYTES) {
+    throw new Error('stock video is too large');
+  }
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (buffer.length < 32 || buffer.length > MAX_STOCK_VIDEO_BYTES) {
+    throw new Error('stock video is too large');
+  }
+  /** ISO BMFF / MP4 signature: ....ftyp */
+  if (buffer.toString('ascii', 4, 8) !== 'ftyp') {
+    throw new Error('stock video is not mp4');
+  }
+  return {
+    buffer,
+    type: 'video/mp4',
+    credit: candidate.credit,
+    burnCredit: candidate.burnCredit,
+  };
+}

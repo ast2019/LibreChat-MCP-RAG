@@ -113,4 +113,14 @@ describe('ClipWizard projects list', () => {
     mount();
     expect(screen.getByText('com_clipwizard_error_unavailable')).toBeInTheDocument();
   });
+
+  it('keeps the series count optional and collapsed, with auto as the default', () => {
+    mockList = { data: { projects: [] } };
+    mount();
+    expect(screen.getByTestId('clipwizard-series')).toBeInTheDocument();
+    expect(screen.getByTestId('clipwizard-series-mode-auto')).toBeChecked();
+    expect(screen.queryByTestId('clipwizard-series-count')).toBeNull();
+    fireEvent.click(screen.getByTestId('clipwizard-series-mode-manual'));
+    expect(screen.getByTestId('clipwizard-series-count')).toBeInTheDocument();
+  });
 });

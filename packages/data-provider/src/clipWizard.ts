@@ -241,6 +241,8 @@ export const clipWizardConfigResponseSchema = z.object({
     stock: z.boolean(),
     /** The stock sources this server can use right now (pexels, unsplash, pixabay, openverse) */
     stockProviders: z.array(z.string()).optional(),
+    /** Pexels Videos when the Pexels key is set (same key as photos) */
+    stockVideos: z.boolean().optional(),
     ai: z.boolean(),
     /** True only when the Higgsfield keys resolve on the server */
     higgsfield: z.boolean(),
@@ -630,12 +632,14 @@ export type TClipWizardSceneAiResponse = {
   credits: number;
 };
 
-/** Search stock photo sources for a scene; free for the user, nothing is downloaded yet. */
+/** Search stock photo or video sources for a scene; free for the user, nothing is downloaded yet. */
 export const clipWizardStockSearchRequestSchema = z.object({
   query: z.string().trim().min(1).max(80),
   aspectRatio: z.enum(clipWizardAspectRatios).optional(),
   /** Prefer one source when it is enabled; otherwise the server picks the first enabled one */
   provider: z.enum(['pexels', 'unsplash', 'pixabay', 'openverse']).optional(),
+  /** Photos by default; videos need Pexels and `stockVideos` on the config */
+  media: z.enum(['photo', 'video']).default('photo'),
 });
 
 export type TClipWizardStockSearchRequest = z.infer<typeof clipWizardStockSearchRequestSchema>;
@@ -649,16 +653,18 @@ export type TClipWizardStockSearchHit = {
   thumbBase64: string;
   thumbMime: string;
   creditText: string;
+  media: 'photo' | 'video';
 };
 
 export type TClipWizardStockSearchResponse = {
   provider: 'pexels' | 'unsplash' | 'pixabay' | 'openverse';
+  media: 'photo' | 'video';
   results: TClipWizardStockSearchHit[];
 };
 
 /**
- * Download the archive photo the user picked and save it as their file, so the clip uses the
- * exact picture they approved (not a later re-search).
+ * Download the archive photo or video the user picked and save it as their file, so the clip uses
+ * the exact media they approved (not a later re-search).
  */
 export const clipWizardStockPickRequestSchema = z.object({
   query: z.string().trim().min(1).max(80),
@@ -666,6 +672,7 @@ export const clipWizardStockPickRequestSchema = z.object({
   id: z.number().int().min(0).max(14),
   aspectRatio: z.enum(clipWizardAspectRatios).optional(),
   provider: z.enum(['pexels', 'unsplash', 'pixabay', 'openverse']).optional(),
+  media: z.enum(['photo', 'video']).default('photo'),
 });
 
 export type TClipWizardStockPickRequest = z.infer<typeof clipWizardStockPickRequestSchema>;
@@ -673,8 +680,10 @@ export type TClipWizardStockPickRequest = z.infer<typeof clipWizardStockPickRequ
 export type TClipWizardStockPickResponse = {
   fileId: string;
   mime: string;
+  /** Raster preview bytes for photos; empty for videos (the UI keeps the search thumb) */
   base64: string;
   creditText: string;
+  media: 'photo' | 'video';
 };
 
 /** The user's own narration; the bytes decide the type, the claimed mime is ignored. */

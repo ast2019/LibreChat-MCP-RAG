@@ -31,7 +31,14 @@ import Notice from './Notice';
 export const IMAGE_SCENES: ReadonlySet<string> = new Set(['image', 'split', 'logo']);
 
 type Kind = 'svg' | 'ai' | 'upload' | 'stock';
+type StockMedia = 'photo' | 'video';
+type StockProvider = 'pexels' | 'unsplash' | 'pixabay' | 'openverse';
 type Picture = Record<string, unknown>;
+
+const STOCK_PROVIDER_ORDER: StockProvider[] = ['unsplash', 'pexels', 'pixabay', 'openverse'];
+
+const preferredStockProvider = (providers: string[] | undefined): StockProvider | undefined =>
+  STOCK_PROVIDER_ORDER.find((id) => providers?.includes(id));
 
 /** The SVG as an image source: it is only ever shown through `<img>`, never as inline HTML. */
 export const svgDataUrl = (svg: string): string =>
@@ -86,13 +93,17 @@ export default function SceneImage({
   const [prompts, setPrompts] = useAtom(clipWizardSceneImagePromptAtom);
   const [previews, setPreviews] = useAtom(clipWizardSceneImagePreviewAtom);
   const aiOffered = config.imageSources.ai || config.imageSources.higgsfield;
+  const stockVideos = Boolean(config.imageSources.stockVideos);
   const kinds: Kind[] = [
     ...(config.sceneImages.svg ? (['svg'] as const) : []),
     ...(config.imageSources.stock ? (['stock'] as const) : []),
     ...(aiOffered ? (['ai'] as const) : []),
     ...(config.sceneImages.upload ? (['upload'] as const) : []),
   ];
-  const kind: Kind = kinds_[index] && kinds.includes(kinds_[index]) ? kinds_[index] : kinds[0];
+  /** When settings chose archive photos, open each scene on stock search (incl. Unsplash). */
+  const defaultKind: Kind =
+    images.source === 'stock' && kinds.includes('stock') ? 'stock' : (kinds[0] ?? 'svg');
+  const kind: Kind = kinds_[index] && kinds.includes(kinds_[index]) ? kinds_[index] : defaultKind;
   const setKind = (value: Kind) => setKinds((all) => ({ ...all, [index]: value }));
   const prompt = prompts[index] ?? '';
   const setPrompt = (value: string) => setPrompts((all) => ({ ...all, [index]: value }));
@@ -109,6 +120,10 @@ export default function SceneImage({
   const [error, setError] = useState<TClipWizardErrorCode | null>(null);
   const [tooBig, setTooBig] = useState(false);
   const [stockHits, setStockHits] = useState<TClipWizardStockSearchHit[]>([]);
+  const [stockMedia, setStockMedia] = useState<StockMedia>('photo');
+  const [stockProvider, setStockProvider] = useState<StockProvider | ''>(
+    () => preferredStockProvider(config.imageSources.stockProviders) ?? '',
+  );
   const input = useRef<HTMLInputElement>(null);
   const current = scene.image as Picture | undefined;
   const busy =
@@ -255,13 +270,19 @@ export default function SceneImage({
     }
     setError(null);
     setStockHits([]);
-    const preferred = config.imageSources.stockProviders?.find(
-      (id): id is 'pexels' | 'unsplash' | 'pixabay' | 'openverse' =>
-        id === 'unsplash' || id === 'pexels' || id === 'pixabay' || id === 'openverse',
-    );
+    const media: StockMedia = stockMedia === 'video' && stockVideos ? 'video' : 'photo';
+    let preferred: StockProvider | undefined;
+    if (media === 'video') {
+      preferred = 'pexels';
+    } else if (stockProvider && config.imageSources.stockProviders?.includes(stockProvider)) {
+      preferred = stockProvider;
+    } else {
+      preferred = preferredStockProvider(config.imageSources.stockProviders);
+    }
     stockMutation.mutate(
       {
         query: text,
+        media,
         ...(ratio ? { aspectRatio: ratio } : {}),
         ...(preferred ? { provider: preferred } : {}),
       },
@@ -277,16 +298,22 @@ export default function SceneImage({
       return;
     }
     setError(null);
+    const media = hit.media ?? stockMedia;
     stockPickMutation.mutate(
       {
         query: hit.query,
         id: hit.id,
         provider: hit.provider,
+        media,
         ...(ratio ? { aspectRatio: ratio } : {}),
       },
       {
         onSuccess: (result) => {
-          setPreview(`data:${result.mime};base64,${result.base64}`);
+          if (result.media === 'video' || result.mime.startsWith('video/')) {
+            setPreview(`data:${hit.thumbMime};base64,${hit.thumbBase64}`);
+          } else {
+            setPreview(`data:${result.mime};base64,${result.base64}`);
+          }
           onChange({ source: 'file', file_id: result.fileId });
         },
         onError: (err) => setError(clipWizardErrorCode(err)),
@@ -339,7 +366,11 @@ export default function SceneImage({
   };
 
   let kindCost: JSX.Element | null = (
-    <p className="text-text-secondary text-xs">{localize('com_clipwizard_img_stock_hint')}</p>
+    <p className="text-text-secondary text-xs">
+      {stockMedia === 'video' && stockVideos
+        ? localize('com_clipwizard_img_stock_hint_video')
+        : localize('com_clipwizard_img_stock_hint')}
+    </p>
   );
   if (kind === 'svg') {
     kindCost = (
@@ -362,6 +393,18 @@ export default function SceneImage({
 
   if (kinds.length === 0) {
     return null;
+  }
+
+  const useStockVideo = kind === 'stock' && stockMedia === 'video' && stockVideos;
+  let stockQueryLabel = localize('com_clipwizard_img_prompt');
+  let stockPlaceholder = localize('com_clipwizard_img_prompt_placeholder');
+  if (kind === 'stock') {
+    stockQueryLabel = useStockVideo
+      ? localize('com_clipwizard_img_stock_query_video')
+      : localize('com_clipwizard_img_stock_query');
+    stockPlaceholder = useStockVideo
+      ? localize('com_clipwizard_img_stock_placeholder_video')
+      : localize('com_clipwizard_img_stock_placeholder');
   }
 
   return (
@@ -454,19 +497,72 @@ export default function SceneImage({
         </div>
       ) : (
         <div className="flex flex-col gap-2">
+          {kind === 'stock' ? (
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label={localize('com_clipwizard_img_kind_stock')}
+            >
+              <Button
+                size="sm"
+                variant={stockMedia === 'photo' ? 'default' : 'outline'}
+                aria-pressed={stockMedia === 'photo'}
+                onClick={() => {
+                  setStockMedia('photo');
+                  setStockHits([]);
+                }}
+                data-testid={`clipwizard-sceneimage-stock-photo-${index}`}
+              >
+                {localize('com_clipwizard_img_stock_media_photo')}
+              </Button>
+              {stockVideos ? (
+                <Button
+                  size="sm"
+                  variant={stockMedia === 'video' ? 'default' : 'outline'}
+                  aria-pressed={stockMedia === 'video'}
+                  onClick={() => {
+                    setStockMedia('video');
+                    setStockHits([]);
+                  }}
+                  data-testid={`clipwizard-sceneimage-stock-video-${index}`}
+                >
+                  {localize('com_clipwizard_img_stock_media_video')}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {kind === 'stock' &&
+          stockMedia === 'photo' &&
+          (config.imageSources.stockProviders?.length ?? 0) > 1 ? (
+            <label className="flex flex-col gap-1 text-sm">
+              {localize('com_clipwizard_img_stock_provider')}
+              <Dropdown
+                value={
+                  stockProvider ||
+                  preferredStockProvider(config.imageSources.stockProviders) ||
+                  'unsplash'
+                }
+                onChange={(value) => {
+                  setStockProvider(value as StockProvider);
+                  setStockHits([]);
+                }}
+                options={(config.imageSources.stockProviders ?? [])
+                  .filter((id): id is StockProvider =>
+                    STOCK_PROVIDER_ORDER.includes(id as StockProvider),
+                  )
+                  .map((id) => ({ value: id, label: id }))}
+                testId={`clipwizard-sceneimage-stock-provider-${index}`}
+                variant="field"
+              />
+            </label>
+          ) : null}
           <label className="flex flex-col gap-1 text-sm">
-            {kind === 'stock'
-              ? localize('com_clipwizard_img_stock_query')
-              : localize('com_clipwizard_img_prompt')}
+            {stockQueryLabel}
             <Textarea
               value={prompt}
               rows={2}
               maxLength={kind === 'svg' ? 600 : 500}
-              placeholder={
-                kind === 'stock'
-                  ? localize('com_clipwizard_img_stock_placeholder')
-                  : localize('com_clipwizard_img_prompt_placeholder')
-              }
+              placeholder={stockPlaceholder}
               onChange={(event) => setPrompt(event.target.value)}
             />
           </label>
@@ -551,7 +647,9 @@ export default function SceneImage({
                 data-testid={`clipwizard-sceneimage-stock-${index}`}
               >
                 {stockMutation.isLoading ? <Spinner className="size-4" /> : null}
-                {localize('com_clipwizard_img_stock_search')}
+                {stockMedia === 'video' && stockVideos
+                  ? localize('com_clipwizard_img_stock_search_video')
+                  : localize('com_clipwizard_img_stock_search')}
               </Button>
             ) : null}
           </div>
