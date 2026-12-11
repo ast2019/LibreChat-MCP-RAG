@@ -12,6 +12,8 @@ import type {
   TClipWizardChatRequest,
   TClipWizardChatResponse,
   TClipWizardEditRequest,
+  TClipWizardEffectsPlanRequest,
+  TClipWizardEffectsPlanResponse,
   TClipWizardEditResponse,
   TClipWizardConfigResponse,
   TClipWizardDraftRequest,
@@ -147,6 +149,16 @@ export const useEditClipWizardMutation = (): UseMutationResult<
 > =>
   useMutation([MutationKeys.clipWizardEdit], (payload: TClipWizardEditRequest) =>
     dataService.editClipWizard(payload),
+  );
+
+/** Effects mode: the model picks a template and props for every scene; charged after a usable result. */
+export const usePlanClipEffectsMutation = (): UseMutationResult<
+  TClipWizardEffectsPlanResponse,
+  unknown,
+  TClipWizardEffectsPlanRequest
+> =>
+  useMutation([MutationKeys.clipWizardEffects], (payload: TClipWizardEffectsPlanRequest) =>
+    dataService.planClipWizardEffects(payload),
   );
 
 /** What the render would cost; nothing is charged or held. */

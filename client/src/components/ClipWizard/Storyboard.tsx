@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Button, Dropdown, Spinner, Textarea } from '@librechat/client';
+import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from 'lucide-react';
 import type {
   TClipWizardConfigResponse,
   TClipWizardErrorCode,
@@ -17,6 +17,7 @@ import {
   clipWizardStepAtom,
   clipWizardStoryboardAtom,
   clipWizardEstimateKey,
+  clipWizardVoiceSettings,
   clipWizardToneIdAtom,
   clipWizardVoiceIdAtom,
   clipWizardOwnVoiceAtom,
@@ -25,8 +26,10 @@ import { useEstimateClipWizardMutation, useValidateClipStoryboardMutation } from
 import SceneImage, { IMAGE_SCENES, sceneImagesOffered } from './SceneImage';
 import { AiEditBox, AiUndo, AskAiButton } from './AiEdit';
 import { clipWizardErrorCode } from './errors';
+import { useClipBuildMode } from './ModeCards';
 import StyleSamples from './StyleSamples';
 import { useLocalize } from '~/hooks';
+import Effects from './Effects';
 import Notice from './Notice';
 import Model from './Model';
 
@@ -127,6 +130,9 @@ export default function Storyboard({ config }: { config: TClipWizardConfigRespon
   const [estimated, setEstimated] = useAtom(clipWizardEstimateAtom);
   const [issues, setIssues] = useState<TClipWizardIssue[]>([]);
   const [error, setError] = useState<TClipWizardErrorCode | null>(null);
+  const buildMode = useClipBuildMode(config);
+  /** «افکت‌دار»: animations instead of pictures, so the picture pickers are not shown */
+  const effectsMode = buildMode === 'effects';
 
   if (!storyboard) {
     return (
@@ -152,6 +158,7 @@ export default function Storyboard({ config }: { config: TClipWizardConfigRespon
     ownVoice ? `own:${ownVoice.fileId}` : voiceId,
     toneId,
     images,
+    buildMode,
   );
   const shownEstimate =
     estimated?.storyboard === storyboard && estimated.key === estimateKey ? estimated.result : null;
@@ -198,17 +205,9 @@ export default function Storyboard({ config }: { config: TClipWizardConfigRespon
       {
         storyboard: target,
         settings: {
-          ...(ownVoice
-            ? {
-                ownVoice: {
-                  fileId: ownVoice.fileId,
-                  ...(ownVoice.markers?.length ? { markers: ownVoice.markers } : {}),
-                },
-              }
-            : voiceId
-              ? { voiceId, ...(toneId ? { toneId } : {}) }
-              : {}),
+          ...clipWizardVoiceSettings(ownVoice, voiceId, toneId),
           images,
+          ...(buildMode !== 'storyboard' ? { mode: buildMode } : {}),
         },
       },
       {
@@ -351,6 +350,7 @@ export default function Storyboard({ config }: { config: TClipWizardConfigRespon
           onSelect={setTheme}
         />
       ) : null}
+      {effectsMode ? <Effects config={config} /> : null}
       <ol className="flex flex-col gap-3">
         {storyboard.scenes.map((scene, index) => {
           const own = issues.filter((issue) => sceneOf(issue) === index);
@@ -398,7 +398,8 @@ export default function Storyboard({ config }: { config: TClipWizardConfigRespon
                   rows={2}
                 />
               </div>
-              {IMAGE_SCENES.has(String(scene.type)) &&
+              {!effectsMode &&
+              IMAGE_SCENES.has(String(scene.type)) &&
               !sceneImagesOffered(config) &&
               index === firstImageScene ? (
                 <p
@@ -408,7 +409,9 @@ export default function Storyboard({ config }: { config: TClipWizardConfigRespon
                   {localize('com_clipwizard_scene_images_off')}
                 </p>
               ) : null}
-              {IMAGE_SCENES.has(String(scene.type)) && sceneImagesOffered(config) ? (
+              {!effectsMode &&
+              IMAGE_SCENES.has(String(scene.type)) &&
+              sceneImagesOffered(config) ? (
                 <SceneImage
                   config={config}
                   index={index}

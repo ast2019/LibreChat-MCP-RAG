@@ -16,6 +16,7 @@ import {
 import { useClipWizardDraft } from './useDraft';
 import { useClipWizardModel } from './Model';
 import { useLocalize } from '~/hooks';
+import ModeCards from './ModeCards';
 import Notice from './Notice';
 import Model from './Model';
 
@@ -93,6 +94,7 @@ export default function Topic({ config }: { config: TClipWizardConfigResponse })
       <p className="text-text-secondary text-sm" data-testid="clipwizard-topic-start-hint">
         {localize('com_clipwizard_topic_start_hint')}
       </p>
+      <ModeCards config={config} />
       <div role="tablist" aria-label={localize('com_clipwizard_mode_label')} className="flex gap-2">
         {(['topic', 'script'] as const).map((tab) => (
           <Button

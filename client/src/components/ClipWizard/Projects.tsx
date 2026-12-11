@@ -15,6 +15,7 @@ import {
   clipWizardToneIdAtom,
   clipWizardVoiceIdAtom,
   loadClipWizardProjectAtom,
+  clipWizardBuildModeAtom,
   projectSettingsOf,
 } from '~/store/clipWizard';
 import {
@@ -47,6 +48,7 @@ export default function Projects({ config }: { config: TClipWizardConfigResponse
   const toneId = useAtomValue(clipWizardToneIdAtom);
   const music = useAtomValue(clipWizardMusicAtom);
   const images = useAtomValue(clipWizardImagesAtom);
+  const buildMode = useAtomValue(clipWizardBuildModeAtom);
   const storyboard = useAtomValue(clipWizardStoryboardAtom);
   const [modelId] = useClipWizardModel(config);
   const [count, setCount] = useState(3);
@@ -68,7 +70,17 @@ export default function Projects({ config }: { config: TClipWizardConfigResponse
     !!modelId &&
     !full &&
     !series.isLoading;
-  const shared = projectSettingsOf(settings, voiceId, music, modelId, images, toneId);
+  const shared = projectSettingsOf(
+    settings,
+    voiceId,
+    music,
+    modelId,
+    images,
+    toneId,
+    null,
+    null,
+    buildMode,
+  );
 
   const open = async (id: string, part?: number): Promise<void> => {
     setError(null);
