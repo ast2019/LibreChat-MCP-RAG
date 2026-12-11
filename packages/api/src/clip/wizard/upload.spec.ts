@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { Readable } from 'node:stream';
+import { logger } from '@librechat/data-schemas';
 import { clipToolsSchema } from 'librechat-data-provider';
 import type { TClipToolsConfig } from 'librechat-data-provider';
 import type { AddressInfo } from 'node:net';
@@ -290,7 +291,7 @@ describe('video upload service', () => {
   });
 
   it('removes a project’s files when the project is deleted', async () => {
-    const service = make(fakeRunners());
+    const service = make(fakeRunners(), { projectExists: async () => true });
     const limits = settings({ dir, maxUploadsPerUser: 5 });
     await service.ingest(limits, USER, small(), { projectId: 'proj1' });
     await service.ingest(limits, USER, small(), { projectId: 'proj1' });
@@ -298,6 +299,44 @@ describe('video upload service', () => {
     expect(await service.removeProject(limits, USER, 'proj1')).toEqual({ removed: 2 });
     expect(await service.removeProject(limits, 'someone_else', 'proj2')).toEqual({ removed: 0 });
     expect(other.ok && (await service.resolve(limits, USER, other.assetId))).not.toBeNull();
+  });
+
+  it('lets resolve use an expired file while its project exists, and not after', async () => {
+    const alive = new Set(['proj1']);
+    const service = make(fakeRunners(), {
+      projectExists: async (_user: string, project: string) => alive.has(project),
+    });
+    const limits = settings({ dir, ttlHours: 1 });
+    const held = await service.ingest(limits, USER, small(), { projectId: 'proj1' });
+    const assetId = held.ok ? held.assetId : '';
+    clock += 5 * 3_600_000;
+    expect(await service.resolve(limits, USER, assetId)).not.toBeNull();
+    alive.clear();
+    expect(await service.resolve(limits, USER, assetId)).toBeNull();
+  });
+
+  it('does not count expired unusable files against the per-user limit and removes them', async () => {
+    const service = make(fakeRunners(), { projectExists: async () => false });
+    const limits = settings({ dir, ttlHours: 1, maxUploadsPerUser: 1 });
+    const first = await service.ingest(limits, USER, small());
+    expect(first.ok).toBe(true);
+    expect((await service.ingest(limits, USER, small())).ok).toBe(false);
+    clock += 2 * 3_600_000;
+    const next = await service.ingest(limits, USER, small());
+    expect(next.ok).toBe(true);
+    expect(fs.readdirSync(path.join(dir, USER)).filter((n) => n.endsWith('.mp4'))).toHaveLength(1);
+  });
+
+  it('attaches an upload only to a project of the user that exists', async () => {
+    const service = make(fakeRunners(), {
+      projectExists: async (_user: string, project: string) => project === 'mine',
+    });
+    const limits = settings({ dir, ttlHours: 1, maxUploadsPerUser: 5 });
+    const theirs = await service.ingest(limits, USER, small(), { projectId: 'other' });
+    const mine = await service.ingest(limits, USER, small(), { projectId: 'mine' });
+    clock += 2 * 3_600_000;
+    expect(theirs.ok && (await service.resolve(limits, USER, theirs.assetId))).toBeNull();
+    expect(mine.ok && (await service.resolve(limits, USER, mine.assetId))).not.toBeNull();
   });
 
   it('cleanup removes temp files and sidecar-less leftovers an hour after they were written', async () => {
@@ -448,21 +487,25 @@ describe('POST upload (streamed multipart)', () => {
     expect(body.error.message).toContain('1 MB');
   });
 
-  it('cuts a stream past the limit when the size is not declared', async () => {
-    config = { maxUploadMb: 1 };
+  const chunked = (bytesPastLimit: number, abortAfter?: number) => {
     const boundary = '----t';
     const head = `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.mp4"\r\nContent-Type: video/mp4\r\n\r\n`;
+    let yielded = 0;
     const body = Readable.from(
       (async function* () {
         yield Buffer.from(head);
         yield Buffer.concat([MP4_HEAD, Buffer.alloc(1000)]);
-        for (let i = 0; i < 6; i += 1) {
+        for (let i = 0; i < bytesPastLimit; i += 1) {
+          yielded += 1;
           yield Buffer.alloc(MB, 1);
+          if (abortAfter != null && i + 1 >= abortAfter) {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          }
         }
         yield Buffer.from(`\r\n--${boundary}--\r\n`);
       })(),
     );
-    const res = await new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const outcome = new Promise<{ status: number; text: string }>((resolve) => {
       const req = http.request(
         base,
         {
@@ -475,12 +518,39 @@ describe('POST upload (streamed multipart)', () => {
           response.on('end', () => resolve({ status: response.statusCode ?? 0, text }));
         },
       );
-      req.on('error', reject);
+      req.on('error', () => resolve({ status: 0, text: '' }));
       body.pipe(req);
+      if (abortAfter != null) {
+        setTimeout(() => req.destroy(), 100);
+      }
     });
-    expect(res.status).toBe(413);
-    expect(JSON.parse(res.text).error.code).toBe('upload_too_large');
+    return { outcome, yielded: () => yielded };
+  };
+
+  it('cuts a stream past the limit when the size is not declared, and stops reading the rest', async () => {
+    config = { maxUploadMb: 1 };
+    const sent = chunked(40);
+    const res = await sent.outcome;
+    /** Either the refusal arrived or the socket was cut once the drain cap passed */
+    expect([413, 0]).toContain(res.status);
+    if (res.status === 413) {
+      expect(JSON.parse(res.text).error.code).toBe('upload_too_large');
+    }
+    expect(sent.yielded()).toBeLessThan(40);
     expect(walk(dir).filter((name) => /\.(upload|mp4|json)$/.test(name))).toEqual([]);
+  });
+
+  it('does not log a server error when the client disconnects mid-upload', async () => {
+    const errors = jest.spyOn(logger, 'error').mockImplementation(() => logger);
+    try {
+      const sent = chunked(30, 1);
+      await sent.outcome;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(errors).not.toHaveBeenCalled();
+      expect(walk(dir).filter((name) => /\.(upload|mp4|json)$/.test(name))).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
   });
 
   it('answers 400 for a request that is not multipart or has no file', async () => {

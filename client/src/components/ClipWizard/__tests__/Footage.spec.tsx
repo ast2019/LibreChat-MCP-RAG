@@ -124,6 +124,7 @@ describe('scene footage', () => {
       text: 'Jo / Wikimedia Commons',
       source: 'wikimedia',
       licence: 'CC BY-SA 4.0',
+      sig: 'signed-by-server',
     };
     mockSearch.mockImplementation((_body, opts) =>
       opts.onSuccess({ provider: 'wikimedia', media: 'video', results: [hit] }),

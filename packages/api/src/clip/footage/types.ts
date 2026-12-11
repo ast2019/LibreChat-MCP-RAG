@@ -30,6 +30,8 @@ export interface FootageQuery {
   count: number;
   /** Internet Archive collection ids that may be searched */
   collections?: readonly string[];
+  /** Largest Internet Archive video, in bytes */
+  maxVideoBytes?: number;
 }
 
 export type FootageErrorCode = 'timeout' | 'network' | 'http' | 'bad_response';

@@ -180,6 +180,10 @@ export const clipToolsSchema = z.object({
       maxCandidates: z.number().int().min(1).max(12).default(6),
       /** Contact (email or URL) added to the User-Agent these sources are called with */
       contact: z.string().max(200).default(''),
+      /** Largest Internet Archive video offered, in MB (the stock download itself stops at 25 MB) */
+      archiveMaxMb: z.number().int().min(1).max(25).default(25),
+      /** Largest search thumbnail the server accepts, in KB */
+      thumbMaxKb: z.number().int().min(1).max(5000).default(400),
       /** Seconds a footage source may take to answer */
       timeoutSec: z.number().int().min(3).max(60).default(15),
       /** Pause between two calls to the same source, in milliseconds (low request rate) */

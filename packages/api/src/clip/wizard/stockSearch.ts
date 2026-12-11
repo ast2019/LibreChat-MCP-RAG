@@ -33,6 +33,7 @@ import {
   footageHost,
   isFootageSource,
   searchFootage,
+  signCredit,
   toStockCandidate,
 } from '../footage';
 import { getSafeErrorMetadata } from '~/utils/errors';
@@ -40,8 +41,6 @@ import { failedUpload } from './uploadVideo';
 import { sniffImage } from './sceneImage';
 import { openWizard } from './access';
 import { fail } from './types';
-
-const MAX_THUMB_BYTES = 400_000;
 
 const isAspect = (value: unknown): value is ClipAspectRatio =>
   typeof value === 'string' && (clipWizardAspectRatios as readonly string[]).includes(value);
@@ -175,6 +174,7 @@ export async function searchWizardStock(
   const first = [asked, 'unsplash' as const].find((id) => id && active.includes(id)) ?? active[0];
   const sources = [first, ...active.filter((id) => id !== first)];
   const cap = gate.config.footage.maxCandidates;
+  const thumbMax = gate.config.footage.thumbMaxKb * 1000;
   const aspect = isAspect(body.data.aspectRatio) ? body.data.aspectRatio : '9:16';
   const answers = await Promise.all(
     sources.map((source) =>
@@ -199,11 +199,11 @@ export async function searchWizardStock(
         continue;
       }
       const declared = Number(image.headers.get('content-length') ?? 0);
-      if (declared > MAX_THUMB_BYTES) {
+      if (declared > thumbMax) {
         continue;
       }
       const buffer = Buffer.from(await image.arrayBuffer());
-      if (buffer.length < 32 || buffer.length > MAX_THUMB_BYTES) {
+      if (buffer.length < 32 || buffer.length > thumbMax) {
         continue;
       }
       const kind = sniffImage(buffer);
@@ -229,12 +229,20 @@ export async function searchWizardStock(
 }
 
 /** The credit a picked item carries on its scene. */
-const stockCredit = (candidate: StockCandidate, source: TClipWizardStockSource) => ({
-  text: candidate.credit.text,
-  ...(candidate.credit.url ? { url: candidate.credit.url } : {}),
-  source,
-  licence: candidate.credit.licence,
-});
+const stockCredit = (
+  candidate: StockCandidate,
+  source: TClipWizardStockSource,
+  env: Record<string, string | undefined>,
+) => {
+  const credit = {
+    text: candidate.credit.text,
+    ...(candidate.credit.url ? { url: candidate.credit.url } : {}),
+    source,
+    licence: candidate.credit.licence,
+  };
+  const sig = signCredit(env, credit);
+  return { ...credit, ...(sig ? { sig } : {}) };
+};
 
 /**
  * POST stock-pick: download the exact search hit (its source and position in that source's list)
@@ -313,7 +321,7 @@ export async function pickWizardStock(
             mime: 'video/mp4',
             base64: '',
             creditText: video.credit.text,
-            credit: stockCredit(candidate, provider),
+            credit: stockCredit(candidate, provider, env),
             media: 'video',
           },
         };
@@ -330,7 +338,7 @@ export async function pickWizardStock(
           mime: video.type,
           base64: '',
           creditText: video.credit.text,
-          credit: stockCredit(candidate, provider),
+          credit: stockCredit(candidate, provider, env),
           media: 'video',
         },
       };
@@ -352,7 +360,7 @@ export async function pickWizardStock(
         mime: kind.mime,
         base64: photo.buffer.toString('base64'),
         creditText: photo.credit.text,
-        credit: stockCredit(candidate, provider),
+        credit: stockCredit(candidate, provider, env),
         media: 'photo',
       },
     };

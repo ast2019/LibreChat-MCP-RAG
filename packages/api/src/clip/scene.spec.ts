@@ -254,6 +254,13 @@ describe('uploaded video scene source (assetRef)', () => {
     ]);
   });
 
+  it('keeps the signature of a credit so the job can verify it', () => {
+    const credit = { text: 'Jo', source: 'nasa', licence: 'CC0 1.0', sig: 'abc_-' };
+    expect(ok(board({ source: 'assetRef', asset_id: id, credit }), on).images).toEqual([
+      { id: 'img0', source: 'assetRef', assetId: id, credit },
+    ]);
+  });
+
   it('is refused while uploads are off (the default)', () => {
     expect(errors(board({ source: 'assetRef', asset_id: id })).join()).toMatch(/turned off/);
   });

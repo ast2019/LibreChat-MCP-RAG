@@ -44,7 +44,7 @@ export async function searchFootage(
   doFetch: MediaFetch,
   config: Pick<TClipToolsConfig, 'footage'>,
   source: FootageSource,
-  input: Omit<FootageQuery, 'collections'>,
+  input: Omit<FootageQuery, 'collections' | 'maxVideoBytes'>,
   extra: { sleep?: (ms: number) => Promise<void>; now?: () => number } = {},
 ): Promise<FootageResult> {
   const client = createFootageClient({
@@ -54,7 +54,11 @@ export async function searchFootage(
     minIntervalMs: config.footage.minIntervalMs,
     ...extra,
   });
-  const query: FootageQuery = { ...input, collections: config.footage.archiveCollections };
+  const query: FootageQuery = {
+    ...input,
+    collections: config.footage.archiveCollections,
+    maxVideoBytes: config.footage.archiveMaxMb * 1024 * 1024,
+  };
   if (source === 'wikimedia') {
     return searchWikimedia(client, query);
   }
@@ -79,3 +83,4 @@ export function toStockCandidate(candidate: FootageCandidate): StockCandidate {
     burnCredit: candidate.burnCredit,
   };
 }
+export { signCredit, verifyCredit } from './creditSig';

@@ -2,6 +2,7 @@ import { clipToolsSchema } from 'librechat-data-provider';
 import type { MediaFetch } from '~/media/types';
 import { allowedLicenceName, allowedLicenceUrl, creditLicence } from './licence';
 import { enabledFootageSources, searchFootage, toStockCandidate } from './index';
+import { signCredit, verifyCredit } from './creditSig';
 import { createFootageClient } from './http';
 
 const json = (body: unknown, status = 200) =>
@@ -86,6 +87,25 @@ describe('licence rules', () => {
     expect(creditLicence('Pexels License')).toEqual({ burnCredit: true });
     expect(creditLicence('CC BY-NC 4.0')).toBeNull();
     expect(creditLicence('Anything')).toBeNull();
+  });
+
+  it('does not take Object.prototype names for licences', () => {
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) {
+      expect(creditLicence(name)).toBeNull();
+    }
+  });
+
+  it('signs a credit so any change to it is detected', () => {
+    const env = { JWT_SECRET: 'k' };
+    const credit = { text: 'Jo', source: 'nasa', licence: 'CC0 1.0', url: 'https://x.org/a' };
+    const sig = signCredit(env, credit);
+    expect(verifyCredit(env, credit, sig)).toBe(true);
+    expect(verifyCredit(env, { ...credit, licence: 'CC BY 4.0' }, sig)).toBe(false);
+    expect(verifyCredit(env, { ...credit, text: 'Other' }, sig)).toBe(false);
+    expect(verifyCredit({ JWT_SECRET: 'other' }, credit, sig)).toBe(false);
+    expect(verifyCredit(env, credit, undefined)).toBe(false);
+    expect(signCredit({}, credit)).toBeUndefined();
+    expect(verifyCredit({}, credit, sig)).toBe(false);
   });
 });
 
@@ -287,6 +307,36 @@ describe('NASA', () => {
     expect(found[0].attribution).toContain('does not endorse');
   });
 
+  it('skips items that name a rights holder other than NASA', async () => {
+    const item = (id: string, extra: Record<string, unknown>) => ({
+      href: `https://images-assets.nasa.gov/image/${id}/collection.json`,
+      data: [{ nasa_id: id, title: id, media_type: 'image', ...extra }],
+    });
+    const { doFetch } = router({
+      'https://images-api.nasa.gov/search': {
+        collection: {
+          items: [
+            item('OK1', { description: 'The Moon seen from orbit.' }),
+            item('BAD1', { description: 'Photo (c) ©2020 Some Agency, used with permission' }),
+            item('BAD2', { secondary_creator: 'Getty Images' }),
+            item('BAD3', { description: 'Image credit: ESA/Hubble' }),
+          ],
+        },
+      },
+      'https://images-assets.nasa.gov/image/': ['https://images-assets.nasa.gov/x~large.jpg'],
+    });
+    const result = await searchFootage(doFetch, fast(), 'nasa', {
+      query: 'moon',
+      kind: 'photo',
+      count: 6,
+    });
+    const found = result.ok ? result.candidates : [];
+    expect(found.map((c) => c.pageUrl)).toEqual(['https://images.nasa.gov/details/OK1']);
+    expect(found[0].licence).toContain('usage guidelines');
+    expect(creditLicence(found[0].licence)).toEqual({ burnCredit: false });
+    expect(creditLicence('NASA media (public domain)')).toEqual({ burnCredit: false });
+  });
+
   it('picks a small mp4 for video', async () => {
     const video = {
       collection: {
@@ -403,6 +453,21 @@ describe('Internet Archive', () => {
     });
     expect(new URL(calls[0].url).searchParams.get('q')).toContain('collection:(prelinger)');
     expect(calls.some((c) => c.url.includes('/metadata/nc'))).toBe(false);
+  });
+
+  it('skips videos over footage.archiveMaxMb', async () => {
+    const { doFetch } = router(routes());
+    const config = fast({
+      sources: { archive: true },
+      archiveCollections: ['prelinger'],
+      archiveMaxMb: 4,
+    });
+    const result = await searchFootage(doFetch, config, 'archive', {
+      query: 'city',
+      kind: 'video',
+      count: 6,
+    });
+    expect(result).toEqual({ ok: true, candidates: [] });
   });
 
   it('serves no photos', async () => {

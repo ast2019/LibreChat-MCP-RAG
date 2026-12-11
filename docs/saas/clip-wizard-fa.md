@@ -460,7 +460,7 @@ Mongo، Docker، مسیر موفق Higgsfield، و تعامل واقعی منو�
 
 ### منبع‌های فوتیج بدون کلید (فاز 2)
 
-- **اهرم‌ها:** `clipTools.footage.sources.{wikimedia,nasa,archive}` (هر سه پیش‌فرض خاموش)، `footage.archiveCollections` (فهرست سفید شناسهٔ مجموعه‌های Internet Archive؛ خالی یعنی آرشیو خاموش)، `footage.maxCandidates` (پیش‌فرض 6)، `footage.contact` (ایمیل یا نشانی که به User-Agent اضافه می‌شود)، `footage.timeoutSec` و `footage.minIntervalMs` (فاصلهٔ دو فراخوانی به یک میزبان).
+- **اهرم‌ها:** `clipTools.footage.sources.{wikimedia,nasa,archive}` (هر سه پیش‌فرض خاموش)، `footage.archiveCollections` (فهرست سفید شناسهٔ مجموعه‌های Internet Archive؛ خالی یعنی آرشیو خاموش)، `footage.archiveMaxMb` (پیش‌فرض 25) و `footage.thumbMaxKb` (پیش‌فرض 400)، `footage.maxCandidates` (پیش‌فرض 6)، `footage.contact` (ایمیل یا نشانی که به User-Agent اضافه می‌شود)، `footage.timeoutSec` و `footage.minIntervalMs` (فاصلهٔ دو فراخوانی به یک میزبان).
 - **فعال بودن هر منبع فقط از محیط و yaml:** `PEXELS_API_KEY`، `UNSPLASH_ACCESS_KEY` و `PIXABAY_API_KEY` اگر ست باشند همان منبع روشن است (به شرط سوئیچ yaml)؛ Openverse، Wikimedia و NASA بدون کلید هستند. `GET /api/clip/wizard/config` در `imageSources.stockProviders` منبع‌های کلیددار و در `imageSources.footageSources` منبع‌های بدون کلید فعال را برمی‌گرداند.
 - **مجوز:** فقط CC0، Public Domain، CC BY و CC BY-SA. Wikimedia از `LicenseShortName` خوانده می‌شود و NC، ND، GFDL و Fair use رد می‌شوند. Archive از `licenseurl` خود آیتم خوانده می‌شود و باید در مجموعهٔ فهرست سفید باشد. NASA با اعتبار «Source: NASA» و یادداشت عدم تأیید از سوی NASA می‌آید؛ کتابخانهٔ NASA برای هر فایل مجوز جداگانه نمی‌دهد و مواد شخص ثالث را علامت نمی‌زند (تأیید نشده که هیچ آیتمی شخص ثالث نباشد).
 - **CC BY و CC BY-SA** اعتبار را روی خود ویدیو می‌گیرند (حداکثر 80 نویسه در رندر؛ متن کامل در `MediaJob.credits` می‌ماند). شرط Share-Alike برای ویدیوی ساخته‌شده بررسی حقوقی نشده است.
@@ -479,3 +479,9 @@ Mongo، Docker، مسیر موفق Higgsfield، و تعامل واقعی منو�
 - **وضعیت پیشرفت و نامزد‌ها** در اتم‌های Jotai (`clipWizardFootageHitsAtom`، `clipWizardFootageProgressAtom`) می‌مانند و با بازنشانی ویزارد پاک می‌شوند.
 - **آزموده نشده:** ظاهر صفحه در مرورگر دیده نشد؛ فقط Jest (`__tests__/Footage.spec.tsx`). آپلود واقعی ۲۰۰ مگابایتی روی production با `scripts/upload-probe.mjs` باید اجرا شود.
 
+
+### یادداشت بازبینی فاز ۲ (امضای اعتبار)
+
+- هنگام انتخاب فایل، سرور `credit` را با HMAC (کلید `CREDS_KEY` یا `JWT_SECRET`) امضا می‌کند و `sig` را همراه صحنه برمی‌گرداند. در ساخت ویدیو فقط اعتبار امضاشده می‌تواند بدون حک‌شدن روی ویدیو بماند؛ اعتبار بدون امضا یا دستکاری‌شده همیشه روی ویدیو حک می‌شود.
+- پروندهٔ آپلودی که به پروژه‌ای موجود وصل است بعد از TTL هم قابل استفاده می‌ماند؛ پروندهٔ منقضی بدون پروژه شمرده نمی‌شود و حذف می‌شود.
+- ویدیوی Wikimedia فقط `video/mp4` را می‌پذیرد؛ با شبکهٔ واقعی تأیید نشد (Commons به محدودیت نرخ خورد)، پس نتیجهٔ جست‌وجوی ویدیو در تولید باید دیده شود.

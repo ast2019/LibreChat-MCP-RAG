@@ -660,6 +660,8 @@ export type TClipWizardStockCredit = {
   url?: string;
   source: TClipWizardStockSource;
   licence: string;
+  /** Signed by the server at pick time; the scene sends it back unchanged */
+  sig?: string;
 };
 
 /** Search stock photo or video sources for a scene; free for the user, nothing is downloaded yet. */

@@ -11,6 +11,8 @@ import { fail } from './types';
 
 /** Room for the multipart boundary and the small fields around the file */
 const OVERHEAD_BYTES = 64 * 1024;
+/** After a refusal, at most this much of the rest of the body is read before the socket is cut */
+const DRAIN_CAP_BYTES = 1024 * 1024;
 const PROJECT_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
 export type UploadFailureBody = WizardErrorBody & {
@@ -57,9 +59,17 @@ function receive(
     let projectId: string | undefined;
     let started = false;
     let pending: Promise<UploadResult> | undefined;
+    let current: Readable | undefined;
     const finish = (value: Parsed): void => {
       req.unpipe(busboy);
-      /** What is left of the body is read and dropped, never kept */
+      /** What is left of the body is read and dropped, never kept, and only up to a cap */
+      let drained = 0;
+      req.on('data', (chunk: Buffer) => {
+        drained += chunk.length;
+        if (drained > DRAIN_CAP_BYTES) {
+          req.destroy();
+        }
+      });
       req.resume();
       resolve(value);
     };
@@ -74,10 +84,16 @@ function receive(
         return;
       }
       started = true;
+      current = file;
       pending = ingest(file, projectId);
       pending.then(
         (result) => finish({ ok: true, result }),
         (error: unknown) => {
+          if (req.destroyed && !req.complete) {
+            /** The client went away mid-upload; that is not a server fault */
+            finish({ ok: false, reply: fail('invalid_request') });
+            return;
+          }
           logger.error('[clip] video upload failed', getSafeErrorMetadata(error));
           finish({ ok: false, reply: fail('server_error') });
         },
@@ -88,6 +104,15 @@ function receive(
     busboy.on('close', () => {
       if (!started) {
         resolve({ ok: false, reply: fail('invalid_request') });
+      }
+    });
+    /** A client that leaves mid-upload would otherwise leave the file stream open for good */
+    req.on('close', () => {
+      if (!req.complete) {
+        current?.destroy(new Error('client aborted the upload'));
+        if (!started) {
+          resolve({ ok: false, reply: fail('invalid_request') });
+        }
       }
     });
     req.pipe(busboy);

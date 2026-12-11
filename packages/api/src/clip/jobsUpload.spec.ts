@@ -2,6 +2,7 @@ import type { MediaJobRecord, MediaJobUpdate } from '@librechat/data-schemas';
 import type { RemotionServiceClient, WorkerJobView } from './client';
 import type { AssetInfo } from './wizard/upload';
 import type { ClipJobPayload } from './jobs';
+import { signCredit } from './footage/creditSig';
 import { createClipJobRunner } from './jobs';
 
 const USER = '64b000000000000000000001';
@@ -57,7 +58,11 @@ const queued: WorkerJobView = {
   warnings: [],
 };
 
-function setup(resolve: () => Promise<AssetInfo | null>, clipTools: Record<string, unknown>) {
+function setup(
+  resolve: () => Promise<AssetInfo | null>,
+  clipTools: Record<string, unknown>,
+  env: Record<string, string> = {},
+) {
   const updates: MediaJobUpdate[] = [];
   const submit = jest.fn(async () => queued);
   const resolveSpy = jest.fn(resolve);
@@ -82,7 +87,7 @@ function setup(resolve: () => Promise<AssetInfo | null>, clipTools: Record<strin
         })),
         submit,
       }) as unknown as RemotionServiceClient,
-    env: {},
+    env,
     uploads: { resolve: resolveSpy },
   });
   return { runner, submit, updates, resolveSpy };
@@ -129,6 +134,39 @@ describe('clip job with an uploaded video (assetRef)', () => {
     const body = (submit.mock.calls[0] as unknown[])[0] as { assets: Record<string, unknown> };
     expect(body.assets.img0).toMatchObject({ ref: { assetId: ASSET }, credit: 'Jo / CC BY 4.0' });
     expect(JSON.stringify(updates)).toContain('CC BY 4.0');
+  });
+
+  describe('credit burn-in decided by the server', () => {
+    const env = { JWT_SECRET: 'test-secret' };
+    const run = async (credit: Record<string, unknown>) => {
+      const withCredit: ClipJobPayload = {
+        ...payload,
+        request: {
+          ...payload.request,
+          images: [{ id: 'img0', source: 'assetRef', assetId: ASSET, credit } as never],
+        },
+      };
+      const { runner, submit } = setup(async () => stored, { uploads: { enabled: true } }, env);
+      await runner.step({ ...job(), payload: withCredit as unknown as Record<string, unknown> });
+      const body = (submit.mock.calls[0] as unknown[])[0] as {
+        assets: Record<string, { credit?: string }>;
+      };
+      return body.assets.img0.credit;
+    };
+    const real = { text: 'Jo / CC BY 4.0', source: 'wikimedia', licence: 'CC BY 4.0' };
+
+    it('burns the credit of a client that relabels a CC BY file as CC0', async () => {
+      const sig = signCredit(env, real);
+      expect(await run({ ...real, sig })).toBe('Jo / CC BY 4.0');
+      expect(await run({ ...real, licence: 'CC0 1.0', sig })).toBe('Jo / CC BY 4.0');
+      expect(await run({ ...real, licence: 'CC0 1.0' })).toBe('Jo / CC BY 4.0');
+    });
+
+    it('skips the burn-in only for a signed credit whose licence does not ask for it', async () => {
+      const cc0 = { text: 'Jo / CC0', source: 'wikimedia', licence: 'CC0 1.0' };
+      expect(await run({ ...cc0, sig: signCredit(env, cc0) })).toBeUndefined();
+      expect(await run(cc0)).toBe('Jo / CC0');
+    });
   });
 
   it('an expired or missing upload fails the job with image_failed', async () => {

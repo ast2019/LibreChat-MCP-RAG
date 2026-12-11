@@ -15,7 +15,14 @@ LibreChat versions are tracked separately in `package.json`.
   are hidden when the server has no video source or `clipTools.uploads.enabled` is off. Strings are in `en` and `fa`.
 - `GET /api/clip/wizard/config` now reports `uploads: { enabled, maxUploadMb, maxSeconds }`.
 - Jest: `ClipWizard/__tests__/Footage.spec.tsx`, plus specs for the credit on `assetRef` scenes and the new config field.
+- `clipTools.footage.archiveMaxMb` (default 25) and `footage.thumbMaxKb` (default 400) replace two hard-coded limits.
 ### Fixed
+- Review fixes for phase 2: the credit of a picked file is signed by the server (HMAC with `CREDS_KEY` or `JWT_SECRET`) and the
+  licence the client sends back only skips the burn-in when the signature matches; `Object.prototype` names are no longer taken
+  for licences; project-held uploads stay usable past the TTL and expired ones no longer count against the upload limit; an
+  upload attaches only to an existing project of the user; a client abort is not logged as a server error and a refused
+  chunked upload is cut after 1 MB; NASA items naming another rights holder are skipped; `busboy` (already installed through
+  `multer`) is declared with a narrow local type instead of a new dependency.
 - A picked stock video converted to an upload proxy (`assetRef`) lost its licence credit. `credit` is now kept on `assetRef`
   scenes, stored in `MediaJob.credits` and burned into the video for CC BY and CC BY-SA.
 ### Changed

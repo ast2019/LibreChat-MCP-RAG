@@ -242,6 +242,13 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
     );
   };
 
+  /** Whether an existing project of the user still holds the asset (it then outlives the TTL) */
+  const held = async (userId: string, sidecar: Sidecar): Promise<boolean> =>
+    !!sidecar.projectId &&
+    !!deps.projectExists &&
+    /** A failed lookup keeps the file; nothing is deleted on a transient error */
+    (await deps.projectExists(userId, sidecar.projectId).catch(() => true));
+
   const removeAsset = async (settings: UploadSettings, userId: string, assetId: string) => {
     const dir = userDir(settings, userId);
     await Promise.all([
@@ -255,21 +262,41 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
       source.destroy();
       return refuse('invalid_video', 'The upload is not allowed.');
     }
+    /** A project id counts only when it is an existing project of this user */
+    const projectId =
+      options?.projectId &&
+      deps.projectExists &&
+      (await deps.projectExists(userId, options.projectId).catch(() => false))
+        ? options.projectId
+        : undefined;
     const maxBytes = settings.maxUploadMb * 1024 * 1024;
     const quotaBytes = settings.userQuotaMb * 1024 * 1024;
-    const existing = await listUser(settings, userId);
-    const held = inflight.get(userId) ?? 0;
+    const listed = await listUser(settings, userId);
+    /** Files past the TTL that no project holds are unusable; they are removed, not counted */
+    const existing: typeof listed = [];
+    for (const item of listed) {
+      if (
+        item.sidecar &&
+        now() - item.sidecar.createdAt > settings.ttlHours * HOUR_MS &&
+        !(await held(userId, item.sidecar))
+      ) {
+        await removeAsset(settings, userId, item.assetId);
+      } else {
+        existing.push(item);
+      }
+    }
+    const running = inflight.get(userId) ?? 0;
     const used = existing.reduce((sum, item) => sum + (item.sidecar?.bytes ?? 0), 0);
-    if (existing.length + held >= settings.maxUploadsPerUser || used >= quotaBytes) {
+    if (existing.length + running >= settings.maxUploadsPerUser || used >= quotaBytes) {
       source.destroy();
       return refuse(
         'upload_quota',
-        existing.length + held >= settings.maxUploadsPerUser
+        existing.length + running >= settings.maxUploadsPerUser
           ? `You already have ${settings.maxUploadsPerUser} uploaded videos. Delete one first.`
           : `Your upload space (${settings.userQuotaMb} MB) is full.`,
       );
     }
-    inflight.set(userId, held + 1);
+    inflight.set(userId, running + 1);
     const tmpDir = path.join(settings.dir, TMP);
     const base = randomId();
     const original = path.join(tmpDir, `${base}.upload`);
@@ -321,7 +348,7 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
         createdAt,
         bytes: size,
         durationSec: info.durationSec,
-        ...(options?.projectId ? { projectId: options.projectId } : {}),
+        ...(projectId ? { projectId } : {}),
       };
       await fs.promises.writeFile(path.join(dir, `${assetId}.json`), JSON.stringify(sidecar), {
         mode: 0o644,
@@ -359,7 +386,7 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
     if (!sidecar || !(await exists(file))) {
       return null;
     }
-    if (now() - sidecar.createdAt > settings.ttlHours * HOUR_MS) {
+    if (now() - sidecar.createdAt > settings.ttlHours * HOUR_MS && !(await held(userId, sidecar))) {
       return null;
     }
     return {
@@ -403,9 +430,7 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
             .catch(() => null);
           drop = !!stat && now() - stat.mtimeMs > HOUR_MS;
         } else if (now() - sidecar.createdAt > ttl) {
-          drop = sidecar.projectId
-            ? !!deps.projectExists && !(await deps.projectExists(userId, sidecar.projectId))
-            : true;
+          drop = !(await held(userId, sidecar));
         }
         if (drop) {
           await removeAsset(settings, userId, assetId);

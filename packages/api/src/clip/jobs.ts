@@ -17,6 +17,7 @@ import {
   stockKey,
 } from './stock';
 import { getSafeErrorMetadata } from '~/utils/errors';
+import { verifyCredit } from './footage/creditSig';
 import { creditLicence } from './footage/licence';
 import { RemotionServiceError } from './client';
 import { recordClipEvent } from './diagnostics';
@@ -606,7 +607,12 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
       source: credit.source,
       licence: credit.licence,
     });
-    return licence.burnCredit ? { credit: credit.text } : {};
+    /**
+     * The licence name came back from the client. Only a credit the server signed at pick time
+     * may skip the burn-in; any other credit is shown on the video.
+     */
+    const trusted = verifyCredit(deps.env ?? process.env, credit, credit.sig);
+    return !trusted || licence.burnCredit ? { credit: credit.text } : {};
   }
 
   async function buildAssets(

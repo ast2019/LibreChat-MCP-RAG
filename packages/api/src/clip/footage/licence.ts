@@ -71,7 +71,7 @@ export function allowedLicenceUrl(url: unknown): AllowedLicence | null {
 }
 
 export const NASA_LICENCE: AllowedLicence = {
-  label: 'NASA media (public domain)',
+  label: 'NASA media (see usage guidelines)',
   burnCredit: false,
 };
 
@@ -92,10 +92,11 @@ export function creditLicence(name: unknown): { burnCredit: boolean } | null {
   if (typeof name !== 'string') {
     return null;
   }
-  if (name === NASA_LICENCE.label) {
+  /** The earlier label stays valid for scenes saved before the wording changed */
+  if (name === NASA_LICENCE.label || name === 'NASA media (public domain)') {
     return { burnCredit: NASA_LICENCE.burnCredit };
   }
-  if (name in KEYED_LICENCES) {
+  if (Object.prototype.hasOwnProperty.call(KEYED_LICENCES, name)) {
     return { burnCredit: KEYED_LICENCES[name] };
   }
   const parsed = allowedLicenceName(name);

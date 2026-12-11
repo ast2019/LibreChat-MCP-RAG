@@ -32,6 +32,15 @@ function pickRendition(urls: string[], kind: 'photo' | 'video'): string | null {
   return null;
 }
 
+/** Wording in an item that points at a rights holder other than NASA */
+const THIRD_PARTY =
+  /©|\bcopyright|all rights reserved|used (with|by) permission|courtesy of (?!nasa)|credit:?\s*(?!nasa)\w|getty|shutterstock|reuters|\bap photo|\bafp\b/i;
+
+const hasThirdPartyRights = (data: Json): boolean =>
+  [data.description, data.description_508, data.title, data.secondary_creator, data.photographer]
+    .concat(Array.isArray(data.keywords) ? data.keywords : [])
+    .some((value) => typeof value === 'string' && THIRD_PARTY.test(value));
+
 /**
  * NASA Image and Video Library. NASA asks that the source is credited and that no endorsement is
  * implied; both go into the attribution text.
@@ -60,6 +69,10 @@ export async function searchNasa(
     const data = Array.isArray(item?.data) ? item.data[0] : null;
     const id = clean(data?.nasa_id, 100);
     if (!data || !id || data.media_type !== (input.kind === 'video' ? 'video' : 'image')) {
+      continue;
+    }
+    /** NASA's guidelines exempt items that carry someone else's copyright */
+    if (hasThirdPartyRights(data)) {
       continue;
     }
     const manifestUrl = https(item.href);

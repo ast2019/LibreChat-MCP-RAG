@@ -75,6 +75,8 @@ export interface ClipFileCredit {
   url?: string;
   source: string;
   licence: string;
+  /** Signature the server put on the credit at pick time; without it the credit is always burned in */
+  sig?: string;
 }
 
 /** Where a scene image comes from. */
@@ -337,6 +339,7 @@ function fileCredit(value: unknown): ClipFileCredit | undefined {
     ...(url ? { url } : {}),
     source: String(value.source),
     licence: value.licence,
+    ...(typeof value.sig === 'string' && value.sig.length <= 100 ? { sig: value.sig } : {}),
   };
 }
 

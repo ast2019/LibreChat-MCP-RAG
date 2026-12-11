@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { clipToolsSchema } from 'librechat-data-provider';
+import type { SignableCredit } from '../footage/creditSig';
 import type { MediaFetch } from '~/media/types';
 import type { ClipWizardDeps } from './types';
 import type { ServerRequest } from '~/types';
 import { pickWizardStock, searchWizardStock } from './stockSearch';
+import { verifyCredit } from '../footage/creditSig';
 import { createUploadService } from './upload';
 import { wizardConfigBody } from './config';
 
@@ -42,7 +44,7 @@ const commonsPage = (index: number, name: string, licence: string) => ({
 });
 
 /** Fake network: Pexels (3 photos), Commons (2 allowed + 1 NC), image bytes for every preview. */
-function network(options: { pexelsDown?: boolean } = {}) {
+function network(options: { pexelsDown?: boolean; bigThumbs?: boolean } = {}) {
   const calls: string[] = [];
   const doFetch = (async (url: string) => {
     calls.push(url);
@@ -77,7 +79,8 @@ function network(options: { pexelsDown?: boolean } = {}) {
       url.startsWith('https://upload.wikimedia.org/') ||
       url.startsWith('https://thumb.wikimedia.org/')
     ) {
-      return new Response(JPEG, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+      const bytes = options.bigThumbs ? Buffer.concat([JPEG, Buffer.alloc(3000)]) : JPEG;
+      return new Response(bytes, { status: 200, headers: { 'content-type': 'image/jpeg' } });
     }
     return new Response('no', { status: 404 });
   }) as MediaFetch;
@@ -178,6 +181,33 @@ describe('wizard stock search across sources', () => {
     expect(body.credit).toMatchObject({ licence: 'CC0 1.0', source: 'wikimedia' });
     expect(body.credit.text).toContain('B by Ann');
     expect(saved).toHaveLength(1);
+  });
+
+  it('signs the credit it picked so the job can trust the licence', async () => {
+    const { doFetch } = network();
+    const env = { PEXELS_API_KEY: 'k', JWT_SECRET: 'prod-secret' };
+    const reply = await pickWizardStock(
+      req(FOOTAGE, { query: 'sea', id: 3, provider: 'wikimedia', sourceIndex: 1 }),
+      deps(doFetch, env),
+    );
+    const { credit } = reply.body as { credit: { sig?: string; licence: string } & SignableCredit };
+    const { sig, ...plain } = credit;
+    expect(verifyCredit(env, plain, sig)).toBe(true);
+    expect(verifyCredit(env, { ...plain, licence: 'CC BY 4.0' }, sig)).toBe(false);
+  });
+
+  it('drops search thumbnails larger than footage.thumbMaxKb', async () => {
+    const { doFetch } = network({ bigThumbs: true });
+    const kept = await searchWizardStock(
+      req(FOOTAGE, { query: 'sea' }),
+      deps(doFetch, { PEXELS_API_KEY: 'k' }),
+    );
+    expect((kept.body as { results: unknown[] }).results.length).toBeGreaterThan(0);
+    const cut = await searchWizardStock(
+      req({ footage: { ...FOOTAGE.footage, thumbMaxKb: 1 } }, { query: 'sea' }),
+      deps(doFetch, { PEXELS_API_KEY: 'k' }),
+    );
+    expect((cut.body as { results: unknown[] }).results).toEqual([]);
   });
 });
 

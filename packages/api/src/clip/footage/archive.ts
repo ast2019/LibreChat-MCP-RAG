@@ -7,7 +7,7 @@ type Json = Record<string, any>;
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/;
 const COLLECTION = /^[A-Za-z0-9_.-]{1,80}$/;
-const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+const DEFAULT_MAX_VIDEO_BYTES = 25 * 1024 * 1024;
 
 const clean = (value: unknown, max: number): string => {
   const one = Array.isArray(value) ? value[0] : value;
@@ -81,7 +81,7 @@ export async function searchArchive(
           /\.mp4$/i.test(file.name) &&
           !file.name.includes('/') &&
           Number(file.size) > 0 &&
-          Number(file.size) <= MAX_VIDEO_BYTES,
+          Number(file.size) <= (input.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES),
       )
       .sort((a, b) => Number(b.size) - Number(a.size))[0];
     if (!mp4) {
