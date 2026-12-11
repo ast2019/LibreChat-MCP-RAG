@@ -55,7 +55,7 @@ export const EDGE_LINE_MAX = 300;
  * Splits a narration line into parts of at most `max` characters, at sentence ends where it can
  * and at spaces otherwise (a half-space never splits a word).
  */
-export function splitForSpeech(text: string, max = EDGE_LINE_MAX): string[] {
+export function splitForSpeech(text: string, max: number = EDGE_LINE_MAX): string[] {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (!clean) {
     return [];

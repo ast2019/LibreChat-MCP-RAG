@@ -2,7 +2,13 @@ import { logger } from '@librechat/data-schemas';
 import { CLIP_FILE_CONTEXT, MEDIA_TRANSACTION_CONTEXTS } from 'librechat-data-provider';
 import type { MediaJobKind, MediaJobRecord, MediaJobUpdate } from '@librechat/data-schemas';
 import type { TClipToolsConfig, TMediaCredit } from 'librechat-data-provider';
-import type { ClipFileCredit, ClipImageRef, ClipRequest, WorkerJobRequest } from './scene';
+import type {
+  ClipEngine,
+  ClipFileCredit,
+  ClipImageRef,
+  ClipRequest,
+  WorkerJobRequest,
+} from './scene';
 import type { ClipWorkerClient, RemotionServiceClient, WorkerJobView } from './client';
 import type { EffectsJobRequest, EffectsServiceClient } from './effects/client';
 import type { ClipImagePick, ClipImageService } from './images';
@@ -211,7 +217,7 @@ function terminalSubmitCode(error: RemotionServiceError): ClipJobErrorCode | nul
 }
 
 /** The engine a job renders on; jobs stored before the effects mode have none and are storyboard jobs. */
-export const engineOf = (payload: Pick<ClipJobPayload, 'request'> | undefined) =>
+export const engineOf = (payload: Pick<ClipJobPayload, 'request'> | undefined): ClipEngine =>
   payload?.request.engine === 'hyperframes' ? 'hyperframes' : 'remotion';
 
 /**
