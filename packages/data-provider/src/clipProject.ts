@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   clipWizardAspectRatios,
+  clipWizardBuildModes,
   clipWizardImagesSchema,
   clipWizardStoryboardSchema,
 } from './clipWizard';
@@ -25,6 +26,8 @@ export const clipProjectSettingsSchema = z.object({
   images: clipWizardImagesSchema.optional(),
   durationMode: z.enum(['auto', 'manual']).optional(),
   targetDurationSec: z.number().min(5).max(300).optional(),
+  /** How the clip is made; absent is `storyboard` */
+  mode: z.enum(clipWizardBuildModes).optional(),
 });
 
 export type TClipProjectSettings = z.infer<typeof clipProjectSettingsSchema>;

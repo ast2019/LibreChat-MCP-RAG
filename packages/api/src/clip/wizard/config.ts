@@ -7,11 +7,13 @@ import type {
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
 import { CLIP_ASPECT_RATIOS, CLIP_MUSIC_CATEGORIES, CLIP_MUSIC_TRACKS } from '../scene';
+import { allowedEffectTemplates } from '../effects/validate';
 import { CLIP_THEMES, CLIP_THEME_LABELS } from '../themes';
 import { enabledStockProviders, stockKey } from '../stock';
 import { listWizardModels, publicModels } from './models';
 import { enabledFootageSources } from '../footage';
 import { getMediaConfig } from '~/media/config';
+import { effectsAvailable } from '../config';
 import { wizardImagesOn } from './effect';
 import { openWizard } from './access';
 import { clipTones } from '../tones';
@@ -111,6 +113,19 @@ export function wizardConfigBody(
       maxSeconds: config.uploads.maxSeconds,
     },
     preview: config.preview,
+    /** No engine name here: the client only learns that the effects mode exists and what it offers */
+    effects: {
+      enabled: effectsAvailable(config, env),
+      templates: effectsAvailable(config, env)
+        ? allowedEffectTemplates(config, true).map((t) => ({
+            id: t.id,
+            family: t.family,
+            label: t.label,
+            description: t.description,
+            needsFootage: t.needsFootage,
+          }))
+        : [],
+    },
     music: config.music ? [...CLIP_MUSIC_TRACKS] : [],
     ...(config.music ? { musicCategories: { ...CLIP_MUSIC_CATEGORIES } } : {}),
     themes: CLIP_THEMES.map((id) => ({ id, label: CLIP_THEME_LABELS[id] })),

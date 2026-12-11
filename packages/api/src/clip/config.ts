@@ -2,9 +2,9 @@ import { ClipTools, clipToolsSchema } from 'librechat-data-provider';
 import type { TClipToolsConfig, TClipToolsStartupConfig } from 'librechat-data-provider';
 import type { AppConfig } from '@librechat/data-schemas';
 import { readConfigSection } from '~/app/config';
+import { enabledStockProviders } from './stock';
 import { describeClipVoices } from './voices';
 import { CLIP_MUSIC_TRACKS } from './scene';
-import { enabledStockProviders } from './stock';
 
 export function getClipConfig(appConfig: AppConfig | null | undefined): TClipToolsConfig {
   const parsed = clipToolsSchema.safeParse(readConfigSection(appConfig, 'clipTools') ?? {});
@@ -51,6 +51,30 @@ export function getRemotionServiceTarget(
   }
   return { url, token };
 }
+
+/**
+ * Effects worker URL + token from the environment (HYPERFRAMES_SERVICE_URL/TOKEN). Null keeps the
+ * effects mode hidden, whatever `clipTools.hyperframes.enabled` says.
+ */
+export function getEffectsServiceTarget(
+  env: Record<string, string | undefined> = process.env,
+): RemotionServiceTarget | null {
+  const url = env.HYPERFRAMES_SERVICE_URL?.trim().replace(/\/+$/, '');
+  const token = env.HYPERFRAMES_SERVICE_TOKEN?.trim();
+  if (!url || !/^https?:\/\//.test(url) || !token || token.length < 32) {
+    return null;
+  }
+  return { url, token };
+}
+
+/** The effects mode can run: switched on, at least one template allowed, and its worker set. */
+export const effectsAvailable = (
+  config: Pick<TClipToolsConfig, 'hyperframes'>,
+  env: Record<string, string | undefined> = process.env,
+): boolean =>
+  config.hyperframes.enabled &&
+  config.hyperframes.templates.length > 0 &&
+  getEffectsServiceTarget(env) != null;
 
 export function buildClipToolContext(
   toolNames: readonly string[],

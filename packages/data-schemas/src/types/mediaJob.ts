@@ -1,6 +1,6 @@
 import type { Document, Types } from 'mongoose';
 
-export type MediaJobProvider = 'openrouter' | 'higgsfield' | 'remotion';
+export type MediaJobProvider = 'openrouter' | 'higgsfield' | 'remotion' | 'hyperframes';
 export type MediaJobStatus = 'pending' | 'completed' | 'failed';
 /** `video`: a provider generation; `clip`: a storyboard render on the HiveGPT Remotion worker */
 export type MediaJobKind = 'video' | 'clip';
