@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { logger } from '@librechat/data-schemas';
 import {
   clipWizardAspectRatios,
@@ -35,6 +36,7 @@ import {
   toStockCandidate,
 } from '../footage';
 import { getSafeErrorMetadata } from '~/utils/errors';
+import { failedUpload } from './uploadVideo';
 import { sniffImage } from './sceneImage';
 import { openWizard } from './access';
 import { fail } from './types';
@@ -291,6 +293,31 @@ export async function pickWizardStock(
     }
     if (media === 'video') {
       const video = await fetchStockVideo(doFetch, candidate);
+      const uploadSettings = gate.config.uploads;
+      if (uploadSettings.enabled && deps.uploads) {
+        /** The same ffprobe check and 720p proxy as an own upload; the original is not kept */
+        const userId = String((req.user as { id?: string } | undefined)?.id ?? '');
+        const stored = await deps.uploads.ingest(
+          uploadSettings,
+          userId,
+          Readable.from([video.buffer]),
+        );
+        if (!stored.ok) {
+          return failedUpload(stored);
+        }
+        return {
+          status: 200,
+          body: {
+            fileId: '',
+            assetId: stored.assetId,
+            mime: 'video/mp4',
+            base64: '',
+            creditText: video.credit.text,
+            credit: stockCredit(candidate, provider),
+            media: 'video',
+          },
+        };
+      }
       const saved = await deps.saveUpload(req, {
         buffer: video.buffer,
         type: video.type,

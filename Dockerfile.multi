@@ -115,6 +115,10 @@ FROM base-min AS api-build
 ARG NPM_CI_TIMEOUT_SECONDS=1500
 ARG NPM_CI_ATTEMPTS=2
 RUN mkdir -p /app/data && chmod 1777 /app/data
+# Shared volume of uploaded clip videos (docker-compose mounts `clip-assets` here)
+RUN mkdir -p /data/clip-assets && chmod 1777 /data/clip-assets
+# ffmpeg and ffprobe for the clip builder's video uploads (proxy conversion)
+RUN apk add --no-cache ffmpeg
 # Add `uv` for extended MCP support
 COPY --from=ghcr.io/astral-sh/uv:0.6.13 /uv /uvx /bin/
 RUN uv --version

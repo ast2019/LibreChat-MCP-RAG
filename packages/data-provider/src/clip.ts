@@ -186,6 +186,32 @@ export const clipToolsSchema = z.object({
       minIntervalMs: z.number().int().min(0).max(5000).default(300),
     })
     .default({}),
+  /**
+   * The user's own video, sent as a streamed multipart upload (not base64), checked with ffprobe,
+   * converted to a 720p proxy and kept on the shared `clip-assets` volume. Off by default. The
+   * ffmpeg and ffprobe paths come from CLIP_FFMPEG_PATH and CLIP_FFPROBE_PATH (default: on PATH).
+   */
+  uploads: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** Largest upload in MB; the stream is cut as soon as it passes this */
+      maxUploadMb: z.number().int().min(1).max(500).default(200),
+      /** Longest video in seconds */
+      maxSeconds: z.number().int().min(1).max(600).default(180),
+      /** All of one user's converted files together, in MB */
+      userQuotaMb: z.number().int().min(1).max(100000).default(2000),
+      /** Files one user may keep at once */
+      maxUploadsPerUser: z.number().int().min(1).max(200).default(20),
+      /** Hours a file is kept before cleanup removes it (unless its project still exists) */
+      ttlHours: z.number().int().min(1).max(8760).default(72),
+      /** Shared volume the api writes and the render worker reads */
+      dir: z.string().min(1).max(300).default('/data/clip-assets'),
+      /** Conversions (ffmpeg) running at once; more wait their turn */
+      maxConversions: z.number().int().min(1).max(8).default(2),
+      /** Seconds one ffprobe or ffmpeg run may take */
+      timeoutSec: z.number().int().min(10).max(3600).default(600),
+    })
+    .default({}),
   /** Remotion renders the worker runs at once (informational; the worker reads REMOTION_MAX_CONCURRENT) */
   maxConcurrent: z.number().int().min(1).max(4).default(1),
   /** The dedicated clip builder page (a step-by-step wizard) */

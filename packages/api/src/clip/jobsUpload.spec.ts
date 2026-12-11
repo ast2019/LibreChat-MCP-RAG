@@ -1,0 +1,133 @@
+import type { MediaJobRecord, MediaJobUpdate } from '@librechat/data-schemas';
+import type { RemotionServiceClient, WorkerJobView } from './client';
+import type { AssetInfo } from './wizard/upload';
+import type { ClipJobPayload } from './jobs';
+import { createClipJobRunner } from './jobs';
+
+const USER = '64b000000000000000000001';
+const ASSET = 'a'.repeat(32);
+
+const payload: ClipJobPayload = {
+  request: {
+    storyboard: {
+      title: 'Trip',
+      aspectRatio: '9:16',
+      theme: 'midnight',
+      brandName: 'HiveGPT',
+      captions: true,
+      scenes: [{ type: 'image', durationSec: 3, image: 'img0' }],
+    },
+    images: [{ id: 'img0', source: 'assetRef', assetId: ASSET }],
+    audio: { mode: 'none' },
+    durationSec: 3,
+    preview: false,
+    version: 1,
+    notes: [],
+  },
+  shortSide: 720,
+  maxDurationSec: 90,
+  renderTimeoutMs: 600_000,
+  filename: 'Trip.mp4',
+};
+
+const job = (): MediaJobRecord =>
+  ({
+    id: '65c000000000000000000001',
+    user: USER,
+    kind: 'clip',
+    provider: 'remotion',
+    providerJobId: 'pending',
+    providerModel: 'remotion',
+    endpoint: 'remotion',
+    context: 'clip_generation',
+    status: 'pending',
+    fallbackUsd: 0,
+    priceMultiplier: 1,
+    pollIntervalMs: 3000,
+    nextPollAt: new Date(),
+    deadline: new Date(Date.now() + 60_000),
+    payload: payload as unknown as Record<string, unknown>,
+  }) as MediaJobRecord;
+
+const queued: WorkerJobView = {
+  jobId: 'w1',
+  state: 'queued',
+  stage: 'queued',
+  progress: 0,
+  warnings: [],
+};
+
+function setup(resolve: () => Promise<AssetInfo | null>, clipTools: Record<string, unknown>) {
+  const updates: MediaJobUpdate[] = [];
+  const submit = jest.fn(async () => queued);
+  const resolveSpy = jest.fn(resolve);
+  const runner = createClipJobRunner({
+    claimDueMediaJobs: jest.fn(async () => []),
+    updateMediaJob: jest.fn(async (_id: string, update: MediaJobUpdate) => {
+      updates.push(update);
+      return null;
+    }),
+    loadOwnerRequest: jest.fn(async () => ({ user: { id: USER }, config: { clipTools } }) as never),
+    saveMedia: jest.fn(),
+    loadImage: jest.fn(async () => null),
+    loadAudio: jest.fn(async () => null),
+    client: () =>
+      ({
+        health: jest.fn(async () => ({
+          ok: true,
+          active: 0,
+          waiting: 0,
+          maxConcurrent: 1,
+          maxQueue: 10,
+        })),
+        submit,
+      }) as unknown as RemotionServiceClient,
+    env: {},
+    uploads: { resolve: resolveSpy },
+  });
+  return { runner, submit, updates, resolveSpy };
+}
+
+const stored: AssetInfo = {
+  file: '/data/clip-assets/x.mp4',
+  bytes: 300 * 1024 * 1024,
+  durationSec: 180,
+  createdAt: 0,
+};
+
+describe('clip job with an uploaded video (assetRef)', () => {
+  it('sends a reference, not bytes, so a large proxy is not counted by maxAssetMb', async () => {
+    const { runner, submit, resolveSpy } = setup(async () => stored, {
+      uploads: { enabled: true },
+      maxAssetMb: 1,
+    });
+    await runner.step(job());
+    const body = (submit.mock.calls[0] as unknown[])[0] as { assets: Record<string, unknown> };
+    expect(body.assets.img0).toEqual({
+      kind: 'video',
+      mime: 'video/mp4',
+      ref: { userId: USER, assetId: ASSET },
+    });
+    expect(resolveSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true }),
+      USER,
+      ASSET,
+    );
+  });
+
+  it('an expired or missing upload fails the job with image_failed', async () => {
+    const { runner, submit, updates } = setup(async () => null, { uploads: { enabled: true } });
+    await runner.step(job());
+    expect(submit).not.toHaveBeenCalled();
+    expect(updates[updates.length - 1]).toMatchObject({
+      status: 'failed',
+      errorCode: 'image_failed',
+    });
+  });
+
+  it('fails when uploads were turned off after the job was made', async () => {
+    const { runner, submit } = setup(async () => stored, {});
+    await runner.step(job());
+    expect(submit).not.toHaveBeenCalled();
+  });
+});

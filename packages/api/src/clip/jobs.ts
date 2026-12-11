@@ -6,6 +6,7 @@ import type { ClipImageRef, ClipRequest, WorkerJobRequest } from './scene';
 import type { RemotionServiceClient, WorkerJobView } from './client';
 import type { ClipImagePick, ClipImageService } from './images';
 import type { ClipNarrationService } from './narration';
+import type { UploadService } from './wizard/upload';
 import type { MediaFetch } from '~/media/types';
 import type { ServerRequest } from '~/types';
 import {
@@ -89,6 +90,8 @@ export interface ClipJobRunnerDeps {
   fetch?: MediaFetch;
   env?: Record<string, string | undefined>;
   now?: () => Date;
+  /** Uploaded videos (`assetRef` scenes); the worker reads the files from the shared volume */
+  uploads?: Pick<UploadService, 'resolve'>;
 }
 
 /** What a clip job stores in `payload`: the validated request plus render settings. */
@@ -203,7 +206,10 @@ function terminalSubmitCode(error: RemotionServiceError): ClipJobErrorCode | nul
 }
 
 const assetBytes = (assets: WorkerJobRequest['assets']): number =>
-  Object.values(assets).reduce((sum, asset) => sum + Math.floor((asset.base64.length * 3) / 4), 0);
+  Object.values(assets).reduce(
+    (sum, asset) => sum + ('base64' in asset ? Math.floor((asset.base64.length * 3) / 4) : 0),
+    0,
+  );
 
 /**
  * Drives clip jobs: makes the AI images once (saved as the owner's files), resolves the other
@@ -640,6 +646,19 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
       } else if (ref.source === 'ai') {
         /** Made after every other asset loaded, so a missing file costs no AI charge. */
         continue;
+      } else if (ref.source === 'assetRef') {
+        const userId = String((req.user as { id?: string } | undefined)?.id ?? '');
+        const found = deps.uploads
+          ? await deps.uploads.resolve(config.uploads, userId, ref.assetId)
+          : null;
+        if (!config.uploads.enabled || !found) {
+          throw new ClipJobError('image_failed', 'file_missing');
+        }
+        assets[ref.id] = {
+          kind: 'video',
+          mime: 'video/mp4',
+          ref: { userId, assetId: ref.assetId },
+        };
       } else if (ref.source === 'svg') {
         /** Sanitized again: the payload is stored, and the worker shows it as an image file only. */
         const cleaned = sanitizeSvg(ref.svg, {

@@ -224,3 +224,34 @@ describe('picked stock credit on a scene file', () => {
     expect(ok(scene({ text: 'x', source: 'evil', licence: 'CC0 1.0' })).images).toEqual(plain);
   });
 });
+
+describe('uploaded video scene source (assetRef)', () => {
+  const on = clipToolsSchema.parse({ uploads: { enabled: true } });
+  const board = (image: unknown) => ({
+    title: 'T',
+    audio: { mode: 'none' },
+    scenes: [{ type: 'image', duration_sec: 3, image }],
+  });
+  const id = 'a'.repeat(32);
+
+  it('takes an upload id when uploads are on', () => {
+    expect(ok(board({ source: 'assetRef', asset_id: id }), on).images).toEqual([
+      { id: 'img0', source: 'assetRef', assetId: id },
+    ]);
+    expect(ok(board({ source: 'assetRef', assetId: id }), on).images).toEqual([
+      { id: 'img0', source: 'assetRef', assetId: id },
+    ]);
+  });
+
+  it('is refused while uploads are off (the default)', () => {
+    expect(errors(board({ source: 'assetRef', asset_id: id })).join()).toMatch(/turned off/);
+  });
+
+  it('refuses ids that could name another path', () => {
+    for (const bad of ['../../etc/passwd', 'a/b/c/d/e/f', 'short', `${id}.mp4`]) {
+      expect(errors(board({ source: 'assetRef', asset_id: bad }), on).join()).toMatch(
+        /not a valid upload id/,
+      );
+    }
+  });
+});

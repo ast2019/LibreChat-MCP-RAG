@@ -172,7 +172,7 @@ function icon(p, path, value, icons) {
   return resolved.name;
 }
 
-function asset(p, path, value, assets, kind = 'image') {
+function asset(p, path, value, assets, kind = 'image', { video = false } = {}) {
   if (value == null || value === '') {
     return undefined;
   }
@@ -185,8 +185,8 @@ function asset(p, path, value, assets, kind = 'image') {
     p.error(path, `asset "${value}" was not sent with the job`);
     return undefined;
   }
-  if (entry.kind !== kind) {
-    p.error(path, `asset "${value}" is not an ${kind}`);
+  if (entry.kind !== kind && !(video && entry.kind === 'video')) {
+    p.error(path, `asset "${value}" is not an ${kind}${video ? ' or a video' : ''}`);
     return undefined;
   }
   return value;
@@ -341,14 +341,16 @@ const PARSERS = {
   },
   image(p, at, s, ctx) {
     return {
-      image: asset(p, `${at}.image`, s.image, ctx.assets) ?? requiredAsset(p, `${at}.image`, s.image),
+      image:
+        asset(p, `${at}.image`, s.image, ctx.assets, 'image', { video: true }) ??
+        requiredAsset(p, `${at}.image`, s.image),
       headline: text(p, `${at}.headline`, s.headline, { max: 90 }),
       caption: text(p, `${at}.caption`, s.caption, { max: 160 }),
       motion: oneOf(p, `${at}.motion`, s.motion, IMAGE_MOTIONS, 'zoom-in'),
     };
   },
   split(p, at, s, ctx) {
-    const image = asset(p, `${at}.image`, s.image, ctx.assets);
+    const image = asset(p, `${at}.image`, s.image, ctx.assets, 'image', { video: true });
     return {
       headline: text(p, `${at}.headline`, s.headline, { max: 90, required: true }),
       body: text(p, `${at}.body`, s.body, { max: 220 }),

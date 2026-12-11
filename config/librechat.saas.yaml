@@ -622,6 +622,18 @@ clipTools:
     archiveCollections: []
     maxCandidates: 6
     # contact: ops@example.com   # added to the User-Agent of these calls
+  # The user's own videos (streamed upload, not base64): checked with ffprobe, converted to a 720p
+  # 30 fps proxy without the original sound, kept on the `clip-assets` volume (docker-compose.yml).
+  # Off by default; a picked stock video also becomes a proxy while this is on.
+  uploads:
+    enabled: false
+    maxUploadMb: 200
+    maxSeconds: 180
+    userQuotaMb: 2000
+    maxUploadsPerUser: 20
+    ttlHours: 72
+    dir: /data/clip-assets
+    maxConversions: 2
   maxConcurrent: 2
   # The «کلیپ‌ساز» wizard page (docs/saas/clip-wizard-fa.md). `access: pack` asks the same media
   # access rule as the image tools (mediaGeneration.paidOnly and pack grants.media); `everyone`

@@ -2,15 +2,16 @@ import { logger } from '@librechat/data-schemas';
 import { CLIP_FILE_CONTEXT } from 'librechat-data-provider';
 import type { MediaJobCreateData, MediaJobKind, MediaJobRecord } from '@librechat/data-schemas';
 import type { TClipToolsConfig } from 'librechat-data-provider';
-import type { ClipNarrationHold, ClipNarrationService } from './narration';
 import type { ClipImageHold, ClipImagePick, ClipImageRefusal, ClipImageService } from './images';
+import type { ClipNarrationHold, ClipNarrationService } from './narration';
+import type { UploadService } from './wizard/upload';
 import type { ClipJobPayload } from './jobs';
 import type { ServerRequest } from '~/types';
 import type { ClipRequest } from './scene';
 import { CLIP_JOB_KIND, CLIP_POLL_MS } from './jobs';
 import { recordClipEvent } from './diagnostics';
-import { debugTrace } from '~/debug/recorder';
 import { enabledStockProviders } from './stock';
+import { debugTrace } from '~/debug/recorder';
 
 const FILE_ID = /^[A-Za-z0-9_-]{6,100}$/;
 /** Audio the worker can decode (its AUDIO_EXT table in deploy/remotion/src/server.mjs). */
@@ -54,6 +55,8 @@ export interface ClipStartDeps {
   images?: ClipImageService;
   /** Narration by a billed speech model (voices with provider `openrouter`); absent when not wired */
   narration?: ClipNarrationService;
+  /** Uploaded videos (`assetRef` scenes); absent when not wired */
+  uploads?: Pick<UploadService, 'resolve'>;
 }
 
 /** Why a clip job was not started. Nothing is charged or held after any of these. */
@@ -107,7 +110,7 @@ export function clipFilename(title: string, version: number): string {
 /** Files exist, audio is a format the worker reads, and the assets fit the worker's limit. */
 export async function checkClipFiles(
   req: ServerRequest,
-  deps: Pick<ClipStartDeps, 'loadImage' | 'loadAudio'>,
+  deps: Pick<ClipStartDeps, 'loadImage' | 'loadAudio' | 'uploads'>,
   request: ClipRequest,
   config: TClipToolsConfig,
 ): Promise<string | null> {
@@ -123,6 +126,16 @@ export async function checkClipFiles(
     }
     if (ref.source === 'svg') {
       bytes += Buffer.byteLength(ref.svg, 'utf8');
+      continue;
+    }
+    if (ref.source === 'assetRef') {
+      const userId = String((req.user as { id?: string } | undefined)?.id ?? '');
+      const found = deps.uploads
+        ? await deps.uploads.resolve(config.uploads, userId, ref.assetId)
+        : null;
+      if (!found) {
+        return `the uploaded video ${ref.assetId} was not found or has expired. Upload it again.`;
+      }
       continue;
     }
     const file = await deps.loadImage(req, ref.fileId);

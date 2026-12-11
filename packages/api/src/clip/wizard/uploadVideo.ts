@@ -1,0 +1,134 @@
+import Busboy from 'busboy';
+import { logger } from '@librechat/data-schemas';
+import type { TClipWizardUploadResponse } from 'librechat-data-provider';
+import type { Readable } from 'node:stream';
+import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
+import type { UploadResult, UploadService, UploadSettings } from './upload';
+import type { ServerRequest } from '~/types';
+import { getSafeErrorMetadata } from '~/utils/errors';
+import { openWizard } from './access';
+import { fail } from './types';
+
+/** Room for the multipart boundary and the small fields around the file */
+const OVERHEAD_BYTES = 64 * 1024;
+const PROJECT_ID = /^[A-Za-z0-9_-]{1,40}$/;
+
+export type UploadFailureBody = WizardErrorBody & {
+  error: WizardErrorBody['error'] & { message?: string };
+};
+export type UploadReply = WizardReply<TClipWizardUploadResponse | UploadFailureBody>;
+
+/** The failure as a reply: a stable code for the UI and a plain message with the numbers. */
+export function failedUpload(
+  result: Extract<UploadResult, { ok: false }>,
+): WizardReply<UploadFailureBody> {
+  const reply = fail(result.code);
+  return {
+    status: reply.status,
+    body: { error: { code: result.code, message: result.message } },
+  };
+}
+
+type Parsed =
+  | { ok: true; result: UploadResult }
+  | { ok: false; reply: WizardReply<WizardErrorBody> };
+
+/**
+ * Reads the first file of a multipart request as a stream into `ingest`; nothing is buffered.
+ * Fields before the file (`projectId`) are read; the file's own name is dropped unread.
+ */
+function receive(
+  req: ServerRequest,
+  settings: UploadSettings,
+  ingest: (source: Readable, projectId?: string) => Promise<UploadResult>,
+): Promise<Parsed> {
+  const limit = settings.maxUploadMb * 1024 * 1024;
+  return new Promise((resolve) => {
+    let busboy: ReturnType<typeof Busboy>;
+    try {
+      busboy = Busboy({
+        headers: req.headers,
+        limits: { files: 1, fields: 4, parts: 6, fileSize: limit + 1, fieldSize: 256 },
+      });
+    } catch {
+      resolve({ ok: false, reply: fail('invalid_request') });
+      return;
+    }
+    let projectId: string | undefined;
+    let started = false;
+    let pending: Promise<UploadResult> | undefined;
+    const finish = (value: Parsed): void => {
+      req.unpipe(busboy);
+      /** What is left of the body is read and dropped, never kept */
+      req.resume();
+      resolve(value);
+    };
+    busboy.on('field', (name, value) => {
+      if (name === 'projectId' && PROJECT_ID.test(value)) {
+        projectId = value;
+      }
+    });
+    busboy.on('file', (name, file) => {
+      if (name !== 'file' || started) {
+        file.resume();
+        return;
+      }
+      started = true;
+      pending = ingest(file, projectId);
+      pending.then(
+        (result) => finish({ ok: true, result }),
+        (error: unknown) => {
+          logger.error('[clip] video upload failed', getSafeErrorMetadata(error));
+          finish({ ok: false, reply: fail('server_error') });
+        },
+      );
+    });
+    busboy.on('filesLimit', () => finish({ ok: false, reply: fail('invalid_request') }));
+    busboy.on('error', () => finish({ ok: false, reply: fail('invalid_request') }));
+    busboy.on('close', () => {
+      if (!started) {
+        resolve({ ok: false, reply: fail('invalid_request') });
+      }
+    });
+    req.pipe(busboy);
+  });
+}
+
+/** POST upload: a user's own video, streamed to disk, checked, converted and stored. */
+export async function uploadWizardVideo(
+  req: ServerRequest,
+  deps: ClipWizardDeps & { uploads: UploadService },
+): Promise<UploadReply> {
+  const gate = await openWizard(req, deps);
+  if (!gate.ok) {
+    return gate.reply;
+  }
+  const settings = gate.config.uploads;
+  if (!settings.enabled) {
+    return fail('unavailable');
+  }
+  const userId = (req.user as { id?: string } | undefined)?.id;
+  if (!userId) {
+    return fail('not_allowed');
+  }
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > settings.maxUploadMb * 1024 * 1024 + OVERHEAD_BYTES) {
+    req.resume();
+    return failedUpload({
+      ok: false,
+      code: 'upload_too_large',
+      message: `The video is larger than the ${settings.maxUploadMb} MB upload limit.`,
+    });
+  }
+  const parsed = await receive(req, settings, (source, projectId) =>
+    deps.uploads.ingest(settings, userId, source, projectId ? { projectId } : undefined),
+  );
+  if (!parsed.ok) {
+    return parsed.reply;
+  }
+  if (!parsed.result.ok) {
+    return failedUpload(parsed.result);
+  }
+  const { assetId, durationSec, bytes, width, height, expiresAt } = parsed.result;
+  return { status: 200, body: { assetId, durationSec, bytes, width, height, expiresAt } };
+}

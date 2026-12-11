@@ -1,8 +1,12 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { clipToolsSchema } from 'librechat-data-provider';
 import type { MediaFetch } from '~/media/types';
 import type { ClipWizardDeps } from './types';
 import type { ServerRequest } from '~/types';
 import { pickWizardStock, searchWizardStock } from './stockSearch';
+import { createUploadService } from './upload';
 import { wizardConfigBody } from './config';
 
 const u16 = (n: number): Buffer => {
@@ -173,6 +177,74 @@ describe('wizard stock search across sources', () => {
     /** Index 1 of Commons' own allowed list is `B` (the NC file is never in it) */
     expect(body.credit).toMatchObject({ licence: 'CC0 1.0', source: 'wikimedia' });
     expect(body.credit.text).toContain('B by Ann');
+    expect(saved).toHaveLength(1);
+  });
+});
+
+describe('a picked stock video goes through the upload pipeline when uploads are on', () => {
+  const MP4 = Buffer.concat([
+    Buffer.from([0, 0, 0, 0x18]),
+    Buffer.from('ftypisom'),
+    Buffer.alloc(64),
+  ]);
+  const videoNet = (async (url: string) => {
+    if (url.startsWith('https://api.pexels.com/videos/search')) {
+      return json({
+        videos: [
+          {
+            user: { name: 'Vee' },
+            url: 'https://www.pexels.com/video/1',
+            image: 'https://images.pexels.com/v1.jpg',
+            video_files: [
+              { link: 'https://videos.pexels.com/v1.mp4', file_type: 'video/mp4', quality: 'hd' },
+            ],
+          },
+        ],
+      });
+    }
+    if (url === 'https://videos.pexels.com/v1.mp4') {
+      return new Response(MP4, { status: 200, headers: { 'content-type': 'video/mp4' } });
+    }
+    return new Response('no', { status: 404 });
+  }) as MediaFetch;
+
+  it('is probed and converted to a proxy; the original is never saved as a file', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stock-proxy-'));
+    const probe = jest.fn(async () => ({
+      durationSec: 12,
+      codec: 'h264',
+      width: 1920,
+      height: 1080,
+    }));
+    const convert = jest.fn(async (_in: string, out: string) => fs.writeFileSync(out, 'proxy'));
+    const uploads = createUploadService({ runners: { probe, convert } });
+    const saved: Array<{ filename: string }> = [];
+    try {
+      const reply = await pickWizardStock(
+        req({ uploads: { enabled: true, dir } }, { query: 'sea', id: 0, media: 'video' }),
+        { ...deps(videoNet, { PEXELS_API_KEY: 'k' }, saved), uploads } as ClipWizardDeps,
+      );
+      expect(reply.status).toBe(200);
+      const body = reply.body as { assetId?: string; fileId: string; credit?: { source: string } };
+      expect(body.assetId).toMatch(/^[a-f0-9]{32}$/);
+      expect(body.fileId).toBe('');
+      expect(body.credit?.source).toBe('pexels');
+      expect(saved).toHaveLength(0);
+      expect(convert).toHaveBeenCalledTimes(1);
+      expect(fs.existsSync(path.join(dir, 'u1', `${body.assetId}.mp4`))).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps the saved-file path while uploads are off (the default)', async () => {
+    const saved: Array<{ filename: string }> = [];
+    const reply = await pickWizardStock(
+      req({}, { query: 'sea', id: 0, media: 'video' }),
+      deps(videoNet, { PEXELS_API_KEY: 'k' }, saved),
+    );
+    expect(reply.status).toBe(200);
+    expect((reply.body as { fileId: string }).fileId).toBe('file_abcdef');
     expect(saved).toHaveLength(1);
   });
 });

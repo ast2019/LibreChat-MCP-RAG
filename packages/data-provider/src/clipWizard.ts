@@ -17,6 +17,10 @@ export const CLIP_WIZARD_ERROR_CODES = [
   'topic_too_long',
   'invalid_image',
   'invalid_audio',
+  'invalid_video',
+  'upload_too_large',
+  'upload_too_long',
+  'upload_quota',
   'not_found',
   'project_limit',
   'version_conflict',
@@ -706,7 +710,10 @@ export const clipWizardStockPickRequestSchema = z.object({
 export type TClipWizardStockPickRequest = z.infer<typeof clipWizardStockPickRequestSchema>;
 
 export type TClipWizardStockPickResponse = {
+  /** Empty when the video was converted to a proxy: use `assetId` */
   fileId: string;
+  /** The proxy of a picked stock video, when uploads are on (`{ source: 'assetRef' }`) */
+  assetId?: string;
   mime: string;
   /** Raster preview bytes for photos; empty for videos (the UI keeps the search thumb) */
   base64: string;
@@ -723,6 +730,19 @@ export const clipWizardVoiceUploadRequestSchema = z.object({
 });
 
 export type TClipWizardVoiceUploadRequest = z.infer<typeof clipWizardVoiceUploadRequestSchema>;
+
+export type TClipWizardUploadResponse = {
+  /** Random id of the converted file; a scene uses it as `{ source: 'assetRef', assetId }` */
+  assetId: string;
+  /** Length read by ffprobe, in seconds */
+  durationSec: number;
+  /** Size of the converted file */
+  bytes: number;
+  width: number;
+  height: number;
+  /** When cleanup removes the file unless a project still holds it (ms since epoch) */
+  expiresAt: number;
+};
 
 export type TClipWizardVoiceUploadResponse = {
   /** The owner's file id, sent back as `settings.ownVoice.fileId` */

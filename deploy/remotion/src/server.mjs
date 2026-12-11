@@ -23,6 +23,7 @@ import {
   validateStoryboard,
 } from './storyboard.mjs';
 import { iconNodesFor } from './icons.mjs';
+import { resolveAssetRef, validRef } from './assetRef.mjs';
 import { parseSceneLines, proportionalWords } from './narration.mjs';
 import { pickVoice, probeAudioSec, synthesizeScenes } from './tts.mjs';
 
@@ -218,6 +219,8 @@ const MEDIA_TYPES = {
   '.mp4': 'video/mp4',
 };
 const ASSET_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** Shared read-only volume of uploaded video proxies (the api writes it). */
+const ASSETS_DIR = process.env.CLIP_ASSETS_DIR || '/data/clip-assets';
 
 /**
  * A second check of an SVG asset (the api sanitizes it first): anything that could run or fetch
@@ -248,6 +251,13 @@ function inspectAssets(raw) {
       asset.kind === 'image' ? IMAGE_EXT : asset.kind === 'audio' ? AUDIO_EXT : asset.kind === 'video' ? VIDEO_EXT : null;
     if (!table || !table[asset.mime]) {
       return `assets.${id}: kind must be image, audio or video with a supported mime type`;
+    }
+    if (asset.ref !== undefined) {
+      if (asset.kind !== 'video' || asset.base64 !== undefined || !validRef(asset.ref)) {
+        return `assets.${id}.ref: must be { userId, assetId } on a video asset without base64`;
+      }
+      kinds[id] = { kind: 'video' };
+      continue;
     }
     if (typeof asset.base64 !== 'string' || asset.base64.length < 16) {
       return `assets.${id}.base64: missing`;
@@ -410,6 +420,24 @@ function prepareInput(body) {
 async function writeAssets(ctx, job, assets) {
   const refs = {};
   for (const [id, asset] of Object.entries(assets ?? {})) {
+    if (asset.ref !== undefined) {
+      /** Read in place from the read-only volume: no copy, no base64 */
+      const file = await resolveAssetRef(ctx.assetsDir, asset.ref);
+      if (!file) {
+        throw makeError('invalid_input', `assets.${id}: the uploaded video was not found`, 400);
+      }
+      const name = `${id}.mp4`;
+      const mediaId = crypto.randomUUID();
+      ctx.media.set(mediaId, { file, name });
+      job.mediaIds.push(mediaId);
+      refs[id] = {
+        src: `http://127.0.0.1:${ctx.getPort()}/media/${mediaId}/${name}`,
+        file,
+        kind: 'video',
+        ...(typeof asset.credit === 'string' && asset.credit ? { credit: asset.credit.slice(0, 80) } : {}),
+      };
+      continue;
+    }
     const table = asset.kind === 'image' ? IMAGE_EXT : asset.kind === 'video' ? VIDEO_EXT : AUDIO_EXT;
     const name = `${id}.${table[asset.mime]}`;
     const file = path.join(job.workDir, name);
@@ -782,6 +810,7 @@ export function createServer({
   renderConcurrency = RENDER_CONCURRENCY,
   stillsTimeoutMs = STILLS_TIMEOUT_MS,
   bodyLimit = BODY_LIMIT,
+  assetsDir = ASSETS_DIR,
   browserOptions = process.env.REMOTION_BROWSER_EXECUTABLE ? { browserExecutable: process.env.REMOTION_BROWSER_EXECUTABLE } : {},
 } = {}) {
   const diag = diagnostics;
@@ -796,6 +825,7 @@ export function createServer({
     diag,
     bundles,
     media: new Map(),
+    assetsDir,
     selectImpl,
     renderImpl,
     ttsImpl,

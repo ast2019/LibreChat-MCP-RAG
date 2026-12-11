@@ -101,6 +101,12 @@ router.post(
   clipWizardStyleLimiter,
   handle('scene-upload', (req) => clipWizard.sceneUpload(req)),
 );
+/** Streamed multipart video upload: the body is read as a stream in `@librechat/api`, not parsed here. */
+router.post(
+  '/wizard/upload',
+  clipWizardStyleLimiter,
+  handle('upload', (req) => clipWizard.upload(req)),
+);
 router.post(
   '/wizard/voice-upload',
   clipWizardStyleLimiter,

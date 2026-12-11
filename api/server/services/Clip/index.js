@@ -126,6 +126,8 @@ const loadOwnerRequest = async (job) => {
 };
 
 const POLL_EVERY_MS = 3_000;
+/** Expired uploaded clip videos are removed once an hour (clipTools.uploads.ttlHours) */
+const UPLOAD_SWEEP_MS = 60 * 60_000;
 let worker;
 
 /** Drives background clip jobs on the Remotion worker (its own loop, apart from videos). */
@@ -142,6 +144,7 @@ const startClipJobWorker = () => {
     loadAudio,
     images,
     narration,
+    uploads: clipWizard.uploads,
     client: () => {
       const target = getRemotionServiceTarget();
       return target ? createRemotionServiceClient(target) : null;
@@ -162,6 +165,12 @@ const startClipJobWorker = () => {
     }
   }, POLL_EVERY_MS);
   worker.unref?.();
+  const sweeper = setInterval(() => {
+    getAppConfig()
+      .then((config) => clipWizard.sweepUploads(config))
+      .catch((error) => logger.error('[clip] upload cleanup failed', error));
+  }, UPLOAD_SWEEP_MS);
+  sweeper.unref?.();
   return worker;
 };
 

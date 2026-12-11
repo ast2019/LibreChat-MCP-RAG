@@ -577,6 +577,7 @@ export const clipWizardEdit = () => `${BASE_URL}/api/clip/wizard/edit`;
 export const clipWizardSceneSvg = () => `${BASE_URL}/api/clip/wizard/scene-svg`;
 export const clipWizardSceneAi = () => `${BASE_URL}/api/clip/wizard/scene-ai`;
 export const clipWizardScenePrompt = () => `${BASE_URL}/api/clip/wizard/scene-prompt`;
+export const clipWizardUpload = () => `${BASE_URL}/api/clip/wizard/upload`;
 export const clipWizardSceneUpload = () => `${BASE_URL}/api/clip/wizard/scene-upload`;
 export const clipWizardStockSearch = () => `${BASE_URL}/api/clip/wizard/stock-search`;
 export const clipWizardStockPick = () => `${BASE_URL}/api/clip/wizard/stock-pick`;

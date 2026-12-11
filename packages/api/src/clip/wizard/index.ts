@@ -13,6 +13,7 @@ import type {
   TClipWizardScenePromptResponse,
   TClipWizardSceneSvgResponse,
   TClipWizardSceneUploadResponse,
+  TClipWizardUploadResponse,
   TClipWizardStockPickResponse,
   TClipWizardStockSearchResponse,
   TClipWizardVoiceUploadResponse,
@@ -22,7 +23,9 @@ import type {
   TClipWizardVoiceSampleResponse,
   TClipWizardTextPreviewResponse,
 } from 'librechat-data-provider';
+import type { AppConfig } from '@librechat/data-schemas';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
+import type { UploadService } from './upload';
 import type { ServerRequest } from '~/types';
 import {
   createProject,
@@ -39,22 +42,29 @@ import {
   generateScenePrompt,
   uploadSceneImage,
 } from './sceneImage';
+import { createFfmpegRunners, ffmpegPathsFromEnv } from './uploadRunners';
 import { pickWizardStock, searchWizardStock } from './stockSearch';
 import { draftStoryboard, chatStoryboard } from './draft';
 import { validateWizardStoryboard } from './validate';
 import { previewWizardStoryboard } from './preview';
 import { createStyleSampler } from './styleSample';
 import { createModelSampler } from './modelSample';
+import { uploadWizardVideo } from './uploadVideo';
 import { estimateStoryboard } from './estimate';
+import { createUploadService } from './upload';
 import { createVoiceSampler } from './sample';
 import { startWizardRender } from './render';
 import { uploadOwnVoice } from './ownVoice';
 import { previewTtsText } from './ttsText';
 import { getWizardConfig } from './config';
+import { getClipConfig } from '../config';
 import { editStoryboard } from './edit';
 
 export type { ClipWizardDeps, ClipProjectStore, WizardReply, WizardErrorBody } from './types';
 export { createWizardLlm } from './llm';
+export type { UploadService, UploadSettings, UploadRunners, VideoProbe } from './upload';
+export { createUploadService } from './upload';
+export { createFfmpegRunners, ffmpegPathsFromEnv } from './uploadRunners';
 export type { WizardLlm, WizardLlmDeps } from './llm';
 
 /** The clip wizard's endpoint handlers, bound to the host's storage, jobs and billing. */
@@ -103,6 +113,11 @@ export interface ClipWizard {
   voiceUpload: (
     req: ServerRequest,
   ) => Promise<WizardReply<TClipWizardVoiceUploadResponse | WizardErrorBody>>;
+  /** Streamed multipart video upload; also the store the jobs and cleanup use */
+  upload: (req: ServerRequest) => Promise<WizardReply<TClipWizardUploadResponse | WizardErrorBody>>;
+  uploads: UploadService;
+  /** Removes expired uploads (run it periodically); a no-op while uploads are off */
+  sweepUploads: (appConfig: AppConfig | null | undefined) => Promise<{ removed: number }>;
   projects: {
     list: (req: ServerRequest) => Promise<WizardReply<TClipProjectListResponse | WizardErrorBody>>;
     create: (req: ServerRequest) => Promise<WizardReply<TClipProjectResponse | WizardErrorBody>>;
@@ -118,7 +133,15 @@ export interface ClipWizard {
   };
 }
 
-export function createClipWizard(deps: ClipWizardDeps): ClipWizard {
+export function createClipWizard(base: ClipWizardDeps): ClipWizard {
+  const uploads =
+    base.uploads ??
+    createUploadService({
+      runners: createFfmpegRunners(ffmpegPathsFromEnv(base.env ?? process.env)),
+      projectExists: async (userId, projectId) =>
+        base.projects ? !!(await base.projects.findClipProjectForUser(projectId, userId)) : false,
+    });
+  const deps: ClipWizardDeps & { uploads: UploadService } = { ...base, uploads };
   const sampler = createVoiceSampler();
   const models = createModelSampler();
   const styles = createStyleSampler(models);
@@ -171,6 +194,12 @@ export function createClipWizard(deps: ClipWizardDeps): ClipWizard {
     stockSearch: (req: ServerRequest) => searchWizardStock(req, deps),
     stockPick: (req: ServerRequest) => pickWizardStock(req, deps),
     voiceUpload: (req: ServerRequest) => uploadOwnVoice(req, deps),
+    upload: (req: ServerRequest) => uploadWizardVideo(req, deps),
+    uploads,
+    sweepUploads: async (appConfig) => {
+      const settings = getClipConfig(appConfig).uploads;
+      return settings.enabled ? uploads.cleanup(settings) : { removed: 0 };
+    },
     projects: {
       list: (req: ServerRequest) => listProjects(req, deps),
       create: (req: ServerRequest) => createProject(req, deps),

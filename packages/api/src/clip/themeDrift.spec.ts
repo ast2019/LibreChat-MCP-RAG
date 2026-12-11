@@ -1,6 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { CLIP_HARD_MAX_DURATION_SEC, clipWizardMusicTracks } from 'librechat-data-provider';
+import {
+  CLIP_HARD_MAX_DURATION_SEC,
+  clipToolsSchema,
+  clipWizardMusicTracks,
+} from 'librechat-data-provider';
 import {
   CLIP_CHARTS,
   CLIP_BACKDROPS,
@@ -12,6 +16,7 @@ import {
   CLIP_IMAGE_MOTIONS,
 } from './scene';
 import { CLIP_THEMES, CLIP_THEME_ALIASES } from './themes';
+import { ASSET_PATH_ID } from './wizard/upload';
 
 const root = path.resolve(__dirname, '../../../..');
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -62,7 +67,9 @@ describe('storyboard contract matches the Remotion worker (drift guard)', () => 
 
   it('the bundled music tracks exist', () => {
     for (const track of CLIP_MUSIC_TRACKS) {
-      expect(fs.existsSync(path.join(root, `deploy/remotion/public/music/${track}.mp3`))).toBe(true);
+      expect(fs.existsSync(path.join(root, `deploy/remotion/public/music/${track}.mp3`))).toBe(
+        true,
+      );
     }
   });
 
@@ -86,5 +93,35 @@ describe('storyboard contract matches the Remotion worker (drift guard)', () => 
 
   it('the wizard and the api list the same music tracks', () => {
     expect([...clipWizardMusicTracks]).toEqual([...CLIP_MUSIC_TRACKS]);
+  });
+
+  describe('uploaded video references (assetRef)', () => {
+    const ref = read('deploy/remotion/src/assetRef.mjs');
+    const server = read('deploy/remotion/src/server.mjs');
+
+    it('the api and the worker accept the same id characters', () => {
+      const worker = /export const REF_ID = (\/.*\/);/.exec(ref)?.[1];
+      expect(worker).toBe(String(ASSET_PATH_ID));
+    });
+
+    it('the worker reads the volume the api writes by default', () => {
+      const uploads = clipToolsSchema.parse({}).uploads;
+      expect(server).toContain(`process.env.CLIP_ASSETS_DIR || '${uploads.dir}'`);
+    });
+
+    it('uploads stay off by default, and the legacy base64 limits are unchanged', () => {
+      const config = clipToolsSchema.parse({});
+      expect(config.uploads.enabled).toBe(false);
+      expect(config.maxAssetMb).toBe(55);
+      expect(server).toContain("intEnv('REMOTION_BODY_LIMIT_MB', 80, 5, 200)");
+    });
+
+    it('compose mounts clip-assets read-write for the api and read-only for the worker', () => {
+      const compose = read('docker-compose.yml');
+      const uploads = clipToolsSchema.parse({}).uploads;
+      expect(compose).toMatch(new RegExp(`- clip-assets:${uploads.dir}\\n`));
+      expect(compose).toContain(`- clip-assets:${uploads.dir}:ro`);
+      expect(compose).toMatch(/^ {2}clip-assets:$/m);
+    });
   });
 });

@@ -8,6 +8,7 @@ import type { ClipNarrationService } from '../narration';
 import type { WorkerJobRequest } from '../scene';
 import type { MediaFetch } from '~/media/types';
 import type { ClipStartDeps } from '../start';
+import type { UploadService } from './upload';
 import type { ServerRequest } from '~/types';
 import type { WorkerStill } from '../client';
 import type { WizardLlm } from './llm';
@@ -75,6 +76,8 @@ export interface ClipWizardDeps extends ClipStartDeps {
     req: ServerRequest,
     file: { buffer: Buffer; type: string; filename: string },
   ) => Promise<{ file_id: string }>;
+  /** The user video store (streamed upload, proxy, quota, TTL); built from the environment when absent */
+  uploads?: UploadService;
   /** The persisted image model sample store; process memory only when absent */
   modelSamples?: ClipModelSampleStore;
   /** Renders key frames on the render worker (`POST /stills`); the worker client when absent */
@@ -103,6 +106,10 @@ export const STATUS: Record<TClipWizardErrorCode, number> = {
   topic_too_long: 422,
   invalid_image: 422,
   invalid_audio: 422,
+  invalid_video: 422,
+  upload_too_large: 413,
+  upload_too_long: 422,
+  upload_quota: 422,
   not_found: 404,
   project_limit: 409,
   version_conflict: 409,
