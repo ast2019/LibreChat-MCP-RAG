@@ -10,6 +10,7 @@ import { CLIP_ASPECT_RATIOS, CLIP_MUSIC_CATEGORIES, CLIP_MUSIC_TRACKS } from '..
 import { CLIP_THEMES, CLIP_THEME_LABELS } from '../themes';
 import { enabledStockProviders, stockKey } from '../stock';
 import { listWizardModels, publicModels } from './models';
+import { enabledFootageSources } from '../footage';
 import { getMediaConfig } from '~/media/config';
 import { wizardImagesOn } from './effect';
 import { openWizard } from './access';
@@ -116,8 +117,10 @@ export function wizardConfigBody(
     },
     imageSources: {
       builtin: true,
-      stock: enabledStockProviders(config, env).length > 0,
+      stock:
+        enabledStockProviders(config, env).length > 0 || enabledFootageSources(config).length > 0,
       stockProviders: enabledStockProviders(config, env),
+      footageSources: enabledFootageSources(config),
       /** Same Pexels key as photos; Coverr-like footage via the Pexels Videos API */
       stockVideos:
         config.stockImages && config.stockSources.pexels && stockKey('pexels', env) != null,

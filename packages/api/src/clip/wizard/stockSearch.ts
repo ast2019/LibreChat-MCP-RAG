@@ -5,12 +5,16 @@ import {
   clipWizardStockSearchRequestSchema,
 } from 'librechat-data-provider';
 import type {
+  TClipToolsConfig,
+  TClipWizardStockSource,
   TClipWizardStockPickResponse,
   TClipWizardStockSearchHit,
   TClipWizardStockSearchResponse,
 } from 'librechat-data-provider';
 import type { ClipWizardDeps, WizardErrorBody, WizardReply } from './types';
 import type { ClipAspectRatio } from '../scene';
+import type { MediaFetch } from '~/media/types';
+import type { StockCandidate } from '../stock';
 import type { ServerRequest } from '~/types';
 import {
   enabledStockProviders,
@@ -22,22 +26,128 @@ import {
   searchStockVideos,
   stockKey,
 } from '../stock';
+import {
+  enabledFootageSources,
+  footageKinds,
+  footageHost,
+  isFootageSource,
+  searchFootage,
+  toStockCandidate,
+} from '../footage';
 import { getSafeErrorMetadata } from '~/utils/errors';
 import { sniffImage } from './sceneImage';
 import { openWizard } from './access';
 import { fail } from './types';
 
 const MAX_THUMB_BYTES = 400_000;
-const MAX_RESULTS = 6;
 
 const isAspect = (value: unknown): value is ClipAspectRatio =>
   typeof value === 'string' && (clipWizardAspectRatios as readonly string[]).includes(value);
 
 const RASTER = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
+type Media = 'photo' | 'video';
+
+/** The sources a scene search asks: keyed stock providers and the switched-on footage sources. */
+function activeSources(
+  config: TClipToolsConfig,
+  env: Record<string, string | undefined>,
+  media: Media,
+): TClipWizardStockSource[] {
+  const keyed = enabledStockProviders(config, env).filter(
+    (id) => media === 'photo' || id === 'pexels',
+  );
+  const footage = enabledFootageSources(config).filter((id) => footageKinds(id).includes(media));
+  return [...keyed, ...footage];
+}
+
+/** The asked source when it is active; with none asked, the wizard's usual preference. */
+function pickProvider(
+  asked: TClipWizardStockSource | undefined,
+  active: TClipWizardStockSource[],
+  config: TClipToolsConfig,
+  env: Record<string, string | undefined>,
+): TClipWizardStockSource | null {
+  if (asked) {
+    return active.includes(asked) ? asked : null;
+  }
+  return (
+    preferWizardStockProvider(undefined, enabledStockProviders(config, env)) ?? active[0] ?? null
+  );
+}
+
+/** Searches one source; `null` when the source failed (so the others can still answer). */
+async function searchSource(
+  doFetch: MediaFetch,
+  config: TClipToolsConfig,
+  env: Record<string, string | undefined>,
+  source: TClipWizardStockSource,
+  query: string,
+  aspect: ClipAspectRatio,
+  media: Media,
+  count: number,
+): Promise<StockCandidate[] | null> {
+  try {
+    if (isFootageSource(source)) {
+      const found = await searchFootage(doFetch, config, source, { query, kind: media, count });
+      if (!found.ok) {
+        logger.warn(`[clip] footage ${source} failed code=${found.error.code}`);
+        return null;
+      }
+      return found.candidates.map(toStockCandidate);
+    }
+    if (!isStockProvider(source)) {
+      return null;
+    }
+    const key = stockKey(source, env);
+    if (key == null) {
+      return null;
+    }
+    return media === 'video'
+      ? await searchStockVideos(doFetch, source, key, query, aspect, count)
+      : await searchStock(doFetch, source, key, query, aspect, count);
+  } catch (error) {
+    logger.warn('[clip] stock search failed', getSafeErrorMetadata(error));
+    return null;
+  }
+}
+
+/** Takes one from each source in turn so the first results come from several sources. */
+function interleave<T extends { candidate: StockCandidate }>(lists: T[][]): T[] {
+  const out: T[] = [];
+  const seen = new Set<string>();
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  for (let i = 0; i < longest; i++) {
+    for (const list of lists) {
+      const item = list[i];
+      if (item && !seen.has(item.candidate.downloadUrl)) {
+        seen.add(item.candidate.downloadUrl);
+        out.push(item);
+      }
+    }
+  }
+  return out;
+}
+
+/** Downloads a small preview. Archive previews redirect once, within the footage hosts. */
+async function fetchThumb(doFetch: MediaFetch, url: string): Promise<Response> {
+  const first = await doFetch(url, { signal: AbortSignal.timeout(15_000), redirect: 'manual' });
+  if (![301, 302, 303, 307, 308].includes(first.status)) {
+    return first;
+  }
+  const next = first.headers.get('location');
+  const absolute = next ? new URL(next, url).toString() : '';
+  if (!footageHost(absolute)) {
+    throw new Error('stock preview redirect refused');
+  }
+  return doFetch(absolute, { signal: AbortSignal.timeout(15_000), redirect: 'error' });
+}
+
 /**
- * POST stock-search: look up archive photos or videos for a scene. Returns CSP-safe raster thumbs
- * so the user can pick one before the clip is rendered. Free for the user; nothing is charged.
+ * POST stock-search: one call asks every active source for a scene (keyed stock providers and the
+ * open-licence footage sources), merges the answers (up to `footage.maxCandidates`, from several
+ * sources when they have matches) and returns CSP-safe raster thumbs. A candidate is never listed
+ * unless its source reported an allowed licence. Free for the user; nothing is charged.
  */
 export async function searchWizardStock(
   req: ServerRequest,
@@ -51,88 +161,82 @@ export async function searchWizardStock(
   if (!body.success) {
     return fail('invalid_request');
   }
-  const media = body.data.media ?? 'photo';
+  const media: Media = body.data.media ?? 'photo';
   const env = deps.env ?? process.env;
-  const enabled = enabledStockProviders(gate.config, env);
-  if (enabled.length === 0) {
+  const doFetch: MediaFetch = deps.fetch ?? fetch;
+  const active = activeSources(gate.config, env, media);
+  if (active.length === 0) {
     return fail('unavailable');
   }
-  if (media === 'video') {
-    if (
-      !gate.config.stockImages ||
-      !gate.config.stockSources.pexels ||
-      stockKey('pexels', env) == null
-    ) {
-      return fail('unavailable');
-    }
-  }
-  const provider =
-    media === 'video'
-      ? 'pexels'
-      : preferWizardStockProvider(
-          isStockProvider(body.data.provider) ? body.data.provider : undefined,
-          enabled,
-        );
-  if (!provider) {
-    return fail('unavailable');
-  }
-  const key = stockKey(provider, env);
-  if (key == null) {
-    return fail('unavailable');
-  }
+  /** The asked source goes first, else Unsplash (the wizard's preference), then the rest */
+  const asked = body.data.provider;
+  const first = [asked, 'unsplash' as const].find((id) => id && active.includes(id)) ?? active[0];
+  const sources = [first, ...active.filter((id) => id !== first)];
+  const cap = gate.config.footage.maxCandidates;
   const aspect = isAspect(body.data.aspectRatio) ? body.data.aspectRatio : '9:16';
-  try {
-    const found =
-      media === 'video'
-        ? await searchStockVideos(fetch, provider, key, body.data.query, aspect, MAX_RESULTS)
-        : await searchStock(fetch, provider, key, body.data.query, aspect, MAX_RESULTS);
-    const results: TClipWizardStockSearchHit[] = [];
-    for (let i = 0; i < found.length && results.length < MAX_RESULTS; i++) {
-      const candidate = found[i];
-      const url = candidate.previewUrl ?? candidate.downloadUrl;
-      try {
-        const image = await fetch(url, {
-          signal: AbortSignal.timeout(15_000),
-          redirect: 'error',
-        });
-        if (!image.ok) {
-          continue;
-        }
-        const declared = Number(image.headers.get('content-length') ?? 0);
-        if (declared > MAX_THUMB_BYTES) {
-          continue;
-        }
-        const buffer = Buffer.from(await image.arrayBuffer());
-        if (buffer.length < 32 || buffer.length > MAX_THUMB_BYTES) {
-          continue;
-        }
-        const kind = sniffImage(buffer);
-        if (!kind || !RASTER.has(kind.mime)) {
-          continue;
-        }
-        results.push({
-          id: results.length,
-          provider,
-          query: body.data.query,
-          thumbBase64: buffer.toString('base64'),
-          thumbMime: kind.mime,
-          creditText: candidate.credit.text,
-          media,
-        });
-      } catch (error) {
-        logger.warn('[clip] stock thumb failed', getSafeErrorMetadata(error));
-      }
-    }
-    return { status: 200, body: { provider, media, results } };
-  } catch (error) {
-    logger.warn('[clip] stock search failed', getSafeErrorMetadata(error));
+  const answers = await Promise.all(
+    sources.map((source) =>
+      searchSource(doFetch, gate.config, env, source, body.data.query, aspect, media, cap),
+    ),
+  );
+  if (answers.every((answer) => answer === null)) {
     return fail('provider_failed');
   }
+  const lists = sources.map((source, s) =>
+    (answers[s] ?? []).map((candidate, sourceIndex) => ({ source, sourceIndex, candidate })),
+  );
+  const results: TClipWizardStockSearchHit[] = [];
+  for (const item of interleave(lists)) {
+    if (results.length >= cap) {
+      break;
+    }
+    const { candidate } = item;
+    try {
+      const image = await fetchThumb(doFetch, candidate.previewUrl ?? candidate.downloadUrl);
+      if (!image.ok) {
+        continue;
+      }
+      const declared = Number(image.headers.get('content-length') ?? 0);
+      if (declared > MAX_THUMB_BYTES) {
+        continue;
+      }
+      const buffer = Buffer.from(await image.arrayBuffer());
+      if (buffer.length < 32 || buffer.length > MAX_THUMB_BYTES) {
+        continue;
+      }
+      const kind = sniffImage(buffer);
+      if (!kind || !RASTER.has(kind.mime)) {
+        continue;
+      }
+      results.push({
+        id: results.length,
+        provider: item.source,
+        query: body.data.query,
+        thumbBase64: buffer.toString('base64'),
+        thumbMime: kind.mime,
+        creditText: candidate.credit.text,
+        licence: candidate.credit.licence,
+        sourceIndex: item.sourceIndex,
+        media,
+      });
+    } catch (error) {
+      logger.warn('[clip] stock thumb failed', getSafeErrorMetadata(error));
+    }
+  }
+  return { status: 200, body: { provider: results[0]?.provider ?? first, media, results } };
 }
 
+/** The credit a picked item carries on its scene. */
+const stockCredit = (candidate: StockCandidate, source: TClipWizardStockSource) => ({
+  text: candidate.credit.text,
+  ...(candidate.credit.url ? { url: candidate.credit.url } : {}),
+  source,
+  licence: candidate.credit.licence,
+});
+
 /**
- * POST stock-pick: download the Nth search hit and save it as the user's file so the clip uses
- * the exact picture or video they approved.
+ * POST stock-pick: download the exact search hit (its source and position in that source's list)
+ * and save it as the user's file so the clip uses the picture or video they approved.
  */
 export async function pickWizardStock(
   req: ServerRequest,
@@ -149,61 +253,44 @@ export async function pickWizardStock(
   if (!body.success) {
     return fail('invalid_request');
   }
-  const media = body.data.media ?? 'photo';
+  const media: Media = body.data.media ?? 'photo';
   const env = deps.env ?? process.env;
-  const enabled = enabledStockProviders(gate.config, env);
-  if (enabled.length === 0) {
+  const doFetch: MediaFetch = deps.fetch ?? fetch;
+  const active = activeSources(gate.config, env, media);
+  if (active.length === 0) {
     return fail('unavailable');
   }
-  if (media === 'video') {
-    if (
-      !gate.config.stockImages ||
-      !gate.config.stockSources.pexels ||
-      stockKey('pexels', env) == null
-    ) {
-      return fail('unavailable');
-    }
-  }
-  const provider =
-    media === 'video'
-      ? 'pexels'
-      : preferWizardStockProvider(
-          isStockProvider(body.data.provider) ? body.data.provider : undefined,
-          enabled,
-        );
+  const asked = body.data.provider;
+  const provider = pickProvider(asked, active, gate.config, env);
   if (!provider) {
     return fail('unavailable');
   }
-  const key = stockKey(provider, env);
+  const key = isStockProvider(provider) ? stockKey(provider, env) : '';
   if (key == null) {
     return fail('unavailable');
   }
   const aspect = isAspect(body.data.aspectRatio) ? body.data.aspectRatio : '9:16';
+  const index = body.data.sourceIndex ?? body.data.id;
   try {
-    const found =
-      media === 'video'
-        ? await searchStockVideos(
-            fetch,
-            provider,
-            key,
-            body.data.query,
-            aspect,
-            Math.max(body.data.id + 1, MAX_RESULTS),
-          )
-        : await searchStock(
-            fetch,
-            provider,
-            key,
-            body.data.query,
-            aspect,
-            Math.max(body.data.id + 1, MAX_RESULTS),
-          );
-    const candidate = found[body.data.id];
+    const found = await searchSource(
+      doFetch,
+      gate.config,
+      env,
+      provider,
+      body.data.query,
+      aspect,
+      media,
+      Math.max(index + 1, gate.config.footage.maxCandidates),
+    );
+    if (found === null) {
+      return fail('provider_failed');
+    }
+    const candidate = found[index];
     if (!candidate) {
       return fail('not_found');
     }
     if (media === 'video') {
-      const video = await fetchStockVideo(fetch, candidate);
+      const video = await fetchStockVideo(doFetch, candidate);
       const saved = await deps.saveUpload(req, {
         buffer: video.buffer,
         type: video.type,
@@ -216,11 +303,12 @@ export async function pickWizardStock(
           mime: video.type,
           base64: '',
           creditText: video.credit.text,
+          credit: stockCredit(candidate, provider),
           media: 'video',
         },
       };
     }
-    const photo = await fetchStockPhoto(fetch, candidate, key);
+    const photo = await fetchStockPhoto(doFetch, candidate, key);
     const kind = sniffImage(photo.buffer);
     if (!kind || !RASTER.has(kind.mime)) {
       return fail('invalid_image');
@@ -237,6 +325,7 @@ export async function pickWizardStock(
         mime: kind.mime,
         base64: photo.buffer.toString('base64'),
         creditText: photo.credit.text,
+        credit: stockCredit(candidate, provider),
         media: 'photo',
       },
     };

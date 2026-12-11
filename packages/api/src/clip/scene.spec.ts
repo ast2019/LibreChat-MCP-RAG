@@ -1,6 +1,6 @@
 import { clipToolsSchema } from 'librechat-data-provider';
-import { dimensionsFor, parseClipInput } from './scene';
 import type { ClipRequest } from './scene';
+import { dimensionsFor, parseClipInput } from './scene';
 
 const config = clipToolsSchema.parse({});
 const ok = (input: Record<string, unknown>, cfg = config): ClipRequest => {
@@ -24,12 +24,38 @@ describe('parseClipInput (storyboard v2)', () => {
       music: 'ambient',
       audio: { mode: 'tts', voice: 'fa-IR-FaridNeural' },
       scenes: [
-        { type: 'hook', duration_sec: 4, headline: 'انرژی خورشیدی', emphasis: ['خورشیدی'], narration: 'سلام' },
-        { type: 'chart', duration_sec: 5, chart: 'donut', data: [{ label: 'a', value: 60 }, { label: 'b', value: 40 }], highlight: 0 },
-        { type: 'image', duration_sec: 3, image: { source: 'file', file_id: 'file-123456' }, motion: 'pan-left' },
+        {
+          type: 'hook',
+          duration_sec: 4,
+          headline: 'انرژی خورشیدی',
+          emphasis: ['خورشیدی'],
+          narration: 'سلام',
+        },
+        {
+          type: 'chart',
+          duration_sec: 5,
+          chart: 'donut',
+          data: [
+            { label: 'a', value: 60 },
+            { label: 'b', value: 40 },
+          ],
+          highlight: 0,
+        },
+        {
+          type: 'image',
+          duration_sec: 3,
+          image: { source: 'file', file_id: 'file-123456' },
+          motion: 'pan-left',
+        },
       ],
     });
-    expect(request.storyboard).toMatchObject({ lang: 'fa', theme: 'aurora', aspectRatio: '9:16', captions: true, music: { track: 'ambient', volume: 0.22 } });
+    expect(request.storyboard).toMatchObject({
+      lang: 'fa',
+      theme: 'aurora',
+      aspectRatio: '9:16',
+      captions: true,
+      music: { track: 'ambient', volume: 0.22 },
+    });
     expect(request.storyboard.scenes[0]).toEqual({
       type: 'hook',
       durationSec: 4,
@@ -48,7 +74,15 @@ describe('parseClipInput (storyboard v2)', () => {
     const list = errors({
       title: 'x',
       scenes: [
-        { type: 'chart', duration_sec: 3, chart: 'pie', data: [{ label: 'a', value: 'ten' }, { label: 'b', value: -2 }] },
+        {
+          type: 'chart',
+          duration_sec: 3,
+          chart: 'pie',
+          data: [
+            { label: 'a', value: 'ten' },
+            { label: 'b', value: -2 },
+          ],
+        },
         { type: 'stat', duration_sec: 40, label: 'x' },
         { type: 'title', duration_sec: 3 },
         { type: 'compare', duration_sec: 3, left: { label: 'A', points: [] } },
@@ -64,44 +98,92 @@ describe('parseClipInput (storyboard v2)', () => {
   });
 
   it('enforces the configured length, scene count and narration fit', () => {
-    const long = Array.from({ length: 4 }, () => ({ type: 'hook', duration_sec: 30, headline: 'a' }));
-    expect(errors({ title: 't', scenes: long }).join()).toContain('add up to 120s; the limit is 90s');
-    expect(ok({ title: 't', scenes: long }, { ...config, maxDurationSec: 180 }).durationSec).toBe(120);
-    const many = Array.from({ length: 21 }, () => ({ type: 'hook', duration_sec: 1, headline: 'a' }));
+    const long = Array.from({ length: 4 }, () => ({
+      type: 'hook',
+      duration_sec: 30,
+      headline: 'a',
+    }));
+    expect(errors({ title: 't', scenes: long }).join()).toContain(
+      'add up to 120s; the limit is 90s',
+    );
+    expect(ok({ title: 't', scenes: long }, { ...config, maxDurationSec: 180 }).durationSec).toBe(
+      120,
+    );
+    const many = Array.from({ length: 21 }, () => ({
+      type: 'hook',
+      duration_sec: 1,
+      headline: 'a',
+    }));
     expect(errors({ title: 't', scenes: many }).join()).toContain('scenes: must have 1-20 items');
     const wordy = {
       title: 't',
       audio: { mode: 'tts' },
-      scenes: [{ type: 'hook', duration_sec: 5, headline: 'a', narration: 'word '.repeat(119) + 'end' }],
+      scenes: [
+        { type: 'hook', duration_sec: 5, headline: 'a', narration: 'word '.repeat(119) + 'end' },
+      ],
     };
-    expect(errors(wordy, { ...config, maxDurationSec: 30 }).join()).toContain('shorten the narration');
-    expect(errors({ title: 't', audio: { mode: 'tts' }, scenes: [{ type: 'hook', duration_sec: 2, headline: 'a' }] }).join()).toContain(
-      'needs a narration line',
+    expect(errors(wordy, { ...config, maxDurationSec: 30 }).join()).toContain(
+      'shorten the narration',
     );
+    expect(
+      errors({
+        title: 't',
+        audio: { mode: 'tts' },
+        scenes: [{ type: 'hook', duration_sec: 2, headline: 'a' }],
+      }).join(),
+    ).toContain('needs a narration line');
   });
 
   it('keeps AI images opt-in and capped, and stock photos capped', () => {
-    const scene = (i: number) => ({ type: 'image', duration_sec: 2, image: { source: 'ai', prompt: `p${i}` } });
+    const scene = (i: number) => ({
+      type: 'image',
+      duration_sec: 2,
+      image: { source: 'ai', prompt: `p${i}` },
+    });
     expect(errors({ title: 't', scenes: [scene(0)] }).join()).toContain('AI images are turned off');
     const on = { ...config, aiImages: true, maxAiImages: 2 };
-    expect(ok({ title: 't', scenes: [scene(0), scene(1)] }, on).images.map((i) => i.source)).toEqual(['ai', 'ai']);
-    expect(errors({ title: 't', scenes: [scene(0), scene(1), scene(2)] }, on).join()).toContain('at most 2 AI images');
-    const stock = { type: 'image', duration_sec: 2, image: { source: 'stock', query: 'wind farm' } };
-    expect(ok({ title: 't', scenes: [stock] }).images[0]).toEqual({ id: 'img0', source: 'stock', query: 'wind farm' });
+    expect(
+      ok({ title: 't', scenes: [scene(0), scene(1)] }, on).images.map((i) => i.source),
+    ).toEqual(['ai', 'ai']);
+    expect(errors({ title: 't', scenes: [scene(0), scene(1), scene(2)] }, on).join()).toContain(
+      'at most 2 AI images',
+    );
+    const stock = {
+      type: 'image',
+      duration_sec: 2,
+      image: { source: 'stock', query: 'wind farm' },
+    };
+    expect(ok({ title: 't', scenes: [stock] }).images[0]).toEqual({
+      id: 'img0',
+      source: 'stock',
+      query: 'wind farm',
+    });
   });
 
   it('maps legacy theme ids with a note and detects the language', () => {
-    const request = ok({ title: 'Clip', theme: 'claymation', scenes: [{ type: 'hook', duration_sec: 2, headline: 'Hello' }] });
+    const request = ok({
+      title: 'Clip',
+      theme: 'claymation',
+      scenes: [{ type: 'hook', duration_sec: 2, headline: 'Hello' }],
+    });
     expect(request.storyboard.theme).toBe('sunset');
     expect(request.notes[0]).toContain('not offered any more');
     expect(request.storyboard.lang).toBe('en');
-    expect(ok({ title: 'Clip', theme: 'brand-dark', scenes: [{ type: 'hook', duration_sec: 2, headline: 'a' }] }).storyboard.theme).toBe('midnight');
+    expect(
+      ok({
+        title: 'Clip',
+        theme: 'brand-dark',
+        scenes: [{ type: 'hook', duration_sec: 2, headline: 'a' }],
+      }).storyboard.theme,
+    ).toBe('midnight');
   });
 
   it('rejects bad audio, voices and colours', () => {
     const base = { title: 't', scenes: [{ type: 'hook', duration_sec: 2, headline: 'a' }] };
     expect(errors({ ...base, audio: { mode: 'upload' } }).join()).toContain('audio.file_id');
-    expect(errors({ ...base, audio: { mode: 'none', voice: 'robot' } }).join()).toContain('audio.voice');
+    expect(errors({ ...base, audio: { mode: 'none', voice: 'robot' } }).join()).toContain(
+      'audio.voice',
+    );
     expect(errors({ ...base, brand_color: 'green' }).join()).toContain('brand_color');
   });
 });
@@ -112,5 +194,33 @@ describe('dimensionsFor', () => {
     expect(dimensionsFor('16:9', 720)).toEqual({ width: 1280, height: 720 });
     expect(dimensionsFor('1:1', 720)).toEqual({ width: 720, height: 720 });
     expect(dimensionsFor('4:5', 720)).toEqual({ width: 720, height: 900 });
+  });
+});
+
+describe('picked stock credit on a scene file', () => {
+  const scene = (credit: unknown) => ({
+    title: 'T',
+    audio: { mode: 'none' },
+    scenes: [
+      { type: 'image', duration_sec: 3, image: { source: 'file', file_id: 'file-123456', credit } },
+    ],
+  });
+  const plain = [{ id: 'img0', source: 'file', fileId: 'file-123456' }];
+
+  it('keeps an allowed licence and source', () => {
+    const credit = {
+      text: 'A by B, CC BY 4.0 (Wikimedia Commons)',
+      url: 'https://commons.wikimedia.org/wiki/File:A.jpg',
+      source: 'wikimedia',
+      licence: 'CC BY 4.0',
+    };
+    expect(ok(scene(credit)).images).toEqual([{ ...plain[0], credit }]);
+  });
+
+  it('drops a credit with a disallowed licence or unknown source', () => {
+    expect(ok(scene({ text: 'x', source: 'wikimedia', licence: 'CC BY-NC 4.0' })).images).toEqual(
+      plain,
+    );
+    expect(ok(scene({ text: 'x', source: 'evil', licence: 'CC0 1.0' })).images).toEqual(plain);
   });
 });

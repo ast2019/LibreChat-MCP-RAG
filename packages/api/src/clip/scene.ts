@@ -1,6 +1,7 @@
 import type { TClipToolsConfig } from 'librechat-data-provider';
 import type { ClipOpenRouterVoice } from './voices';
 import type { ClipTheme } from './themes';
+import { creditLicence } from './footage/licence';
 import { resolveClipTheme } from './themes';
 import { resolveClipVoice } from './voices';
 import { isStockProvider } from './stock';
@@ -68,9 +69,17 @@ export const CLIP_MUSIC_CATEGORIES: Record<ClipMusicTrack, string> = {
 };
 export type ClipAudioMode = 'none' | 'tts' | 'upload';
 
+/** Who made a picked stock file and under which licence; it is shown or stored with the clip. */
+export interface ClipFileCredit {
+  text: string;
+  url?: string;
+  source: string;
+  licence: string;
+}
+
 /** Where a scene image comes from. */
 export type ClipImageSource =
-  | { source: 'file'; fileId: string }
+  | { source: 'file'; fileId: string; credit?: ClipFileCredit }
   | { source: 'ai'; prompt: string }
   | { source: 'stock'; query: string; provider?: 'pexels' | 'unsplash' | 'pixabay' | 'openverse' }
   /** Sanitized SVG markup (see `svg.ts`), sent to the worker as an image file */
@@ -277,6 +286,47 @@ function strs(
 const icon = (ctx: Ctx, path: string, value: unknown): string | undefined =>
   str(ctx, path, value, 48);
 
+const CREDIT_SOURCES = [
+  'pexels',
+  'unsplash',
+  'pixabay',
+  'openverse',
+  'wikimedia',
+  'nasa',
+  'archive',
+];
+
+/** The credit of a picked stock file, kept only when its source and licence are allowed ones. */
+function fileCredit(value: unknown): ClipFileCredit | undefined {
+  if (!isObj(value) || typeof value.text !== 'string' || typeof value.licence !== 'string') {
+    return undefined;
+  }
+  if (!CREDIT_SOURCES.includes(String(value.source)) || !creditLicence(value.licence)) {
+    return undefined;
+  }
+  const text = [...value.text]
+    .map((ch) => (ch.charCodeAt(0) < 32 ? ' ' : ch))
+    .join('')
+    .trim()
+    .slice(0, 300);
+  if (!text) {
+    return undefined;
+  }
+  let url: string | undefined;
+  try {
+    const parsed = new URL(String(value.url));
+    url = parsed.protocol === 'https:' ? parsed.toString().slice(0, 500) : undefined;
+  } catch {
+    url = undefined;
+  }
+  return {
+    text,
+    ...(url ? { url } : {}),
+    source: String(value.source),
+    licence: value.licence,
+  };
+}
+
 /** `{ source: 'file'|'ai'|'stock', ... }` -> an asset id the worker receives bytes for. */
 function image(ctx: Ctx, path: string, value: unknown, required: boolean): string | undefined {
   if (value == null || value === '') {
@@ -300,7 +350,8 @@ function image(ctx: Ctx, path: string, value: unknown, required: boolean): strin
       return undefined;
     }
     if (fileId) {
-      ctx.images.push({ id, source: 'file', fileId });
+      const credit = fileCredit(value.credit);
+      ctx.images.push({ id, source: 'file', fileId, ...(credit ? { credit } : {}) });
       return id;
     }
     return undefined;

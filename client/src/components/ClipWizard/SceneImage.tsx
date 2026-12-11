@@ -304,6 +304,7 @@ export default function SceneImage({
         query: hit.query,
         id: hit.id,
         provider: hit.provider,
+        ...(hit.sourceIndex != null ? { sourceIndex: hit.sourceIndex } : {}),
         media,
         ...(ratio ? { aspectRatio: ratio } : {}),
       },
@@ -314,7 +315,11 @@ export default function SceneImage({
           } else {
             setPreview(`data:${result.mime};base64,${result.base64}`);
           }
-          onChange({ source: 'file', file_id: result.fileId });
+          onChange({
+            source: 'file',
+            file_id: result.fileId,
+            ...(result.credit ? { credit: result.credit } : {}),
+          });
         },
         onError: (err) => setError(clipWizardErrorCode(err)),
       },

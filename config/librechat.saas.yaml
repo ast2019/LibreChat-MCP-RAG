@@ -612,6 +612,16 @@ clipTools:
     unsplash: true
     pixabay: true
     openverse: false
+  # Open-licence footage that needs no key (CC0, public domain, CC BY, CC BY-SA only). All off by
+  # default; the Internet Archive also needs collection ids. Docs: docs/saas/clip-wizard-fa.md
+  footage:
+    sources:
+      wikimedia: false
+      nasa: false
+      archive: false
+    archiveCollections: []
+    maxCandidates: 6
+    # contact: ops@example.com   # added to the User-Agent of these calls
   maxConcurrent: 2
   # The «کلیپ‌ساز» wizard page (docs/saas/clip-wizard-fa.md). `access: pack` asks the same media
   # access rule as the image tools (mediaGeneration.paidOnly and pack grants.media); `everyone`

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { clipWizardConfigSchema } from './clipWizard';
 import { clipToneSchema, DEFAULT_CLIP_TONES } from './clipTone';
+import { clipWizardConfigSchema } from './clipWizard';
 
 /** In-chat tool that builds a storyboard motion clip on the HiveGPT Remotion worker. */
 export enum ClipTools {
@@ -153,6 +153,37 @@ export const clipToolsSchema = z.object({
       unsplash: z.boolean().default(true),
       pixabay: z.boolean().default(true),
       openverse: z.boolean().default(false),
+    })
+    .default({}),
+  /**
+   * Open-licence footage and photo sources that need no key. Each is off until switched on here
+   * (and `stockImages` stays on). Only CC0, public domain, CC BY and CC BY-SA results are used.
+   */
+  footage: z
+    .object({
+      sources: z
+        .object({
+          /** Wikimedia Commons, filtered by the licence name Commons reports */
+          wikimedia: z.boolean().default(false),
+          /** NASA image and video library (credit the source; no endorsement is implied) */
+          nasa: z.boolean().default(false),
+          /** Internet Archive, only the collections listed in `archiveCollections` */
+          archive: z.boolean().default(false),
+        })
+        .default({}),
+      /** Internet Archive collection ids that may be searched; empty keeps the archive off */
+      archiveCollections: z
+        .array(z.string().regex(/^[A-Za-z0-9_.-]{1,80}$/))
+        .max(20)
+        .default([]),
+      /** Candidates one scene search returns, across all active sources */
+      maxCandidates: z.number().int().min(1).max(12).default(6),
+      /** Contact (email or URL) added to the User-Agent these sources are called with */
+      contact: z.string().max(200).default(''),
+      /** Seconds a footage source may take to answer */
+      timeoutSec: z.number().int().min(3).max(60).default(15),
+      /** Pause between two calls to the same source, in milliseconds (low request rate) */
+      minIntervalMs: z.number().int().min(0).max(5000).default(300),
     })
     .default({}),
   /** Remotion renders the worker runs at once (informational; the worker reads REMOTION_MAX_CONCURRENT) */

@@ -16,6 +16,7 @@ import {
   stockKey,
 } from './stock';
 import { getSafeErrorMetadata } from '~/utils/errors';
+import { creditLicence } from './footage/licence';
 import { RemotionServiceError } from './client';
 import { recordClipEvent } from './diagnostics';
 import { getClipConfig } from './config';
@@ -608,17 +609,30 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
         if (!file) {
           throw new ClipJobError('image_failed', 'file_missing');
         }
+        /** A picked stock file keeps its licence credit; the licence decides if it is burned in */
+        const licence = ref.credit ? creditLicence(ref.credit.licence) : null;
+        const burned = ref.credit && licence?.burnCredit ? { credit: ref.credit.text } : {};
+        if (ref.credit && licence) {
+          credits.push({
+            text: ref.credit.text,
+            ...(ref.credit.url ? { url: ref.credit.url } : {}),
+            source: ref.credit.source,
+            licence: ref.credit.licence,
+          });
+        }
         if (IMAGE_TYPES.has(file.type)) {
           assets[ref.id] = {
             kind: 'image',
             mime: file.type,
             base64: file.buffer.toString('base64'),
+            ...burned,
           };
         } else if (VIDEO_TYPES.has(file.type)) {
           assets[ref.id] = {
             kind: 'video',
             mime: file.type,
             base64: file.buffer.toString('base64'),
+            ...burned,
           };
         } else {
           throw new ClipJobError('image_failed', 'file_missing');

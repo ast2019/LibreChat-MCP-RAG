@@ -3,11 +3,12 @@ import type {
   TClipWizardIssue,
   TClipWizardScriptLimits,
 } from 'librechat-data-provider';
+import type { ClipProjectMethods, MediaJobRecord } from '@librechat/data-schemas';
 import type { ClipNarrationService } from '../narration';
 import type { WorkerJobRequest } from '../scene';
-import type { ClipProjectMethods, MediaJobRecord } from '@librechat/data-schemas';
-import type { ServerRequest } from '~/types';
+import type { MediaFetch } from '~/media/types';
 import type { ClipStartDeps } from '../start';
+import type { ServerRequest } from '~/types';
 import type { WorkerStill } from '../client';
 import type { WizardLlm } from './llm';
 
@@ -65,6 +66,8 @@ export interface ClipWizardDeps extends ClipStartDeps {
   llm?: WizardLlm;
   findBalanceByUser: (userId: string) => Promise<{ packId?: string | null } | null>;
   env?: Record<string, string | undefined>;
+  /** The HTTP client for stock and footage sources; the global `fetch` when absent */
+  fetch?: MediaFetch;
   /** The persisted voice sample store; samples live in process memory only when absent */
   voiceSamples?: ClipVoiceSampleStore;
   /** Saves a user's uploaded picture as their own file (owner-scoped); absent when not wired */

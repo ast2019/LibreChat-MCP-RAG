@@ -457,3 +457,14 @@ Mongo، Docker، مسیر موفق Higgsfield، و تعامل واقعی منو�
 | LottieFiles | باندل نشد | [Lottie Simple License](https://lottiefiles.com/page/license): استفادهٔ تجاری آزاد است ولی بازتوزیع باید با همان مجوز باشد و جمعآوری برای سرویس رقیب ممنوع است؛ نیاز به تأیید مالک |
 | Open Peeps | باندل نشد | [CC0](https://www.openpeeps.com/)؛ بستهٔ SVG دانلود و بررسی نشده است |
 | Phosphor، Lucide، Tabler | باندل با npm | MIT، ISC، MIT؛ در `LICENSES.md` |
+
+### منبع‌های فوتیج بدون کلید (فاز 2)
+
+- **اهرم‌ها:** `clipTools.footage.sources.{wikimedia,nasa,archive}` (هر سه پیش‌فرض خاموش)، `footage.archiveCollections` (فهرست سفید شناسهٔ مجموعه‌های Internet Archive؛ خالی یعنی آرشیو خاموش)، `footage.maxCandidates` (پیش‌فرض 6)، `footage.contact` (ایمیل یا نشانی که به User-Agent اضافه می‌شود)، `footage.timeoutSec` و `footage.minIntervalMs` (فاصلهٔ دو فراخوانی به یک میزبان).
+- **فعال بودن هر منبع فقط از محیط و yaml:** `PEXELS_API_KEY`، `UNSPLASH_ACCESS_KEY` و `PIXABAY_API_KEY` اگر ست باشند همان منبع روشن است (به شرط سوئیچ yaml)؛ Openverse، Wikimedia و NASA بدون کلید هستند. `GET /api/clip/wizard/config` در `imageSources.stockProviders` منبع‌های کلیددار و در `imageSources.footageSources` منبع‌های بدون کلید فعال را برمی‌گرداند.
+- **مجوز:** فقط CC0، Public Domain، CC BY و CC BY-SA. Wikimedia از `LicenseShortName` خوانده می‌شود و NC، ND، GFDL و Fair use رد می‌شوند. Archive از `licenseurl` خود آیتم خوانده می‌شود و باید در مجموعهٔ فهرست سفید باشد. NASA با اعتبار «Source: NASA» و یادداشت عدم تأیید از سوی NASA می‌آید؛ کتابخانهٔ NASA برای هر فایل مجوز جداگانه نمی‌دهد و مواد شخص ثالث را علامت نمی‌زند (تأیید نشده که هیچ آیتمی شخص ثالث نباشد).
+- **CC BY و CC BY-SA** اعتبار را روی خود ویدیو می‌گیرند (حداکثر 80 نویسه در رندر؛ متن کامل در `MediaJob.credits` می‌ماند). شرط Share-Alike برای ویدیوی ساخته‌شده بررسی حقوقی نشده است.
+- **جستجو:** یک فراخوانی `stock-search` همهٔ منبع‌های فعال را می‌پرسد، یکی‌یکی از هر منبع برمی‌دارد و تا `maxCandidates` نامزد برمی‌گرداند. هر نامزد `licence` و اعتبار دارد. `stock-pick` همان آیتم را با `provider` و `sourceIndex` از سمت سرور دانلود می‌کند و اعتبار و مجوز را روی صحنه (`image.credit`) نگه می‌دارد.
+- **Wikimedia ویدیو:** فقط `video/mp4` پذیرفته می‌شود؛ بیشتر ویدیوهای Commons webm هستند و کنار گذاشته می‌شوند. دانلود فقط از `upload.wikimedia.org`، `thumb.wikimedia.org`، `images-assets.nasa.gov` و `archive.org`.
+- **آزمون روی production:** `PEXELS_API_KEY=... UNSPLASH_ACCESS_KEY=... PIXABAY_API_KEY=... FOOTAGE_ARCHIVE_COLLECTIONS=id1,id2 FOOTAGE_CONTACT=ops@example.com node scripts/footage-probe.mjs "sea waves"` (با `--json` خروجی ماشینی). منبعی که کلیدش ست نیست رد می‌شود؛ تعداد نتیجه و مجوزها چاپ می‌شود؛ هیچ فایلی دانلود نمی‌شود.
+
