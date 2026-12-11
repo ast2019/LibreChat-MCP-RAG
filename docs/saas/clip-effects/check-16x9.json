@@ -1,0 +1,192 @@
+[
+  {
+    "id": "bar-chart",
+    "family": "data-charts",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.3,
+    "ok": true,
+    "sheet": "bar-chart-16x9.png"
+  },
+  {
+    "id": "bar-race",
+    "family": "data-charts",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.4,
+    "ok": true,
+    "sheet": "bar-race-16x9.png"
+  },
+  {
+    "id": "counter",
+    "family": "data-charts",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.3,
+    "ok": true,
+    "sheet": "counter-16x9.png"
+  },
+  {
+    "id": "donut-chart",
+    "family": "data-charts",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.2,
+    "ok": true,
+    "sheet": "donut-chart-16x9.png"
+  },
+  {
+    "id": "end-card",
+    "family": "titlecards",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.4,
+    "ok": true,
+    "sheet": "end-card-16x9.png"
+  },
+  {
+    "id": "fact-sheet",
+    "family": "examples",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.2,
+    "ok": true,
+    "sheet": "fact-sheet-16x9.png"
+  },
+  {
+    "id": "gradient-message",
+    "family": "backgrounds",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 6.1,
+    "ok": true,
+    "sheet": "gradient-message-16x9.png"
+  },
+  {
+    "id": "keywords",
+    "family": "motion-atoms",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.2,
+    "ok": true,
+    "sheet": "keywords-16x9.png"
+  },
+  {
+    "id": "kinetic-captions",
+    "family": "captions-text",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 3.9,
+    "ok": true,
+    "sheet": "kinetic-captions-16x9.png"
+  },
+  {
+    "id": "kinetic-title",
+    "family": "typography",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.4,
+    "ok": true,
+    "sheet": "kinetic-title-16x9.png"
+  },
+  {
+    "id": "line-chart",
+    "family": "data-charts",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.2,
+    "ok": true,
+    "sheet": "line-chart-16x9.png"
+  },
+  {
+    "id": "lower-third",
+    "family": "lower-thirds",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 3.9,
+    "ok": true,
+    "sheet": "lower-third-16x9.png"
+  },
+  {
+    "id": "marker-note",
+    "family": "handdrawn",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.3,
+    "ok": true,
+    "sheet": "marker-note-16x9.png"
+  },
+  {
+    "id": "quote",
+    "family": "typography",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4,
+    "ok": true,
+    "sheet": "quote-16x9.png"
+  },
+  {
+    "id": "steps",
+    "family": "steps-timeline",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.3,
+    "ok": true,
+    "sheet": "steps-16x9.png"
+  },
+  {
+    "id": "timeline",
+    "family": "steps-timeline",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.2,
+    "ok": true,
+    "sheet": "timeline-16x9.png"
+  },
+  {
+    "id": "title-card",
+    "family": "titlecards",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4,
+    "ok": true,
+    "sheet": "title-card-16x9.png"
+  },
+  {
+    "id": "wipe",
+    "family": "transitions",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 4,
+    "renderSec": 3.6,
+    "ok": true,
+    "sheet": "wipe-16x9.png"
+  },
+  {
+    "id": "world-map",
+    "family": "maps",
+    "needsFootage": "none",
+    "aspect": "16:9",
+    "sec": 8,
+    "renderSec": 4.7,
+    "ok": true,
+    "sheet": "world-map-16x9.png"
+  }
+]
