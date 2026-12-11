@@ -1,0 +1,10 @@
+{
+  "family": "data-charts",
+  "needsFootage": "none",
+  "label": "شمارندهٔ عدد",
+  "description": "یک عدد بزرگ که با ارقام فارسی از صفر بالا می‌رود، با عنوان، واحد و توضیح.",
+  "use": "One headline number: a total, a percentage, a price or a growth figure.",
+  "minSec": 3,
+  "maxSec": 12,
+  "upstream": ["count-up", "mk-progress-stat"]
+}

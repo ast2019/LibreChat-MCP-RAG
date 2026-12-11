@@ -1,0 +1,155 @@
+{
+  "source": "https://github.com/heygen-com/hyperframes.git",
+  "commit": "2c9e16fa2e295215b667d5fb57f4bb8151823089",
+  "note": "needsFootage of the upstream registry ids the templates adapt, from scripts/hyperframes-audit.mjs",
+  "rows": {
+    "animated-bar-chart": {
+      "family": "hf-data-charts",
+      "needsFootage": "none"
+    },
+    "aurora": {
+      "family": "hf-backgrounds",
+      "needsFootage": "none"
+    },
+    "badge-pop": {
+      "family": "hf-motion-atoms",
+      "needsFootage": "none"
+    },
+    "bar-chart-race": {
+      "family": "hf-data-charts",
+      "needsFootage": "none"
+    },
+    "beat-timeline": {
+      "family": "hf-steps-timeline",
+      "needsFootage": "none"
+    },
+    "blob": {
+      "family": "hf-backgrounds",
+      "needsFootage": "none"
+    },
+    "caption-pill-karaoke": {
+      "family": "hf-captions-text",
+      "needsFootage": "none"
+    },
+    "caption-weight-shift": {
+      "family": "hf-captions-text",
+      "needsFootage": "none"
+    },
+    "chart-story": {
+      "family": "hf-data-charts",
+      "needsFootage": "none"
+    },
+    "conic-progress-ring": {
+      "family": "hf-data-charts",
+      "needsFootage": "none"
+    },
+    "count-up": {
+      "family": "hf-data-charts",
+      "needsFootage": "none"
+    },
+    "cta-close": {
+      "family": "hf-titlecards",
+      "needsFootage": "none"
+    },
+    "cta-lockup": {
+      "family": "hf-titlecards",
+      "needsFootage": "none"
+    },
+    "data-chart": {
+      "family": "hf-data-charts",
+      "needsFootage": "none"
+    },
+    "directional-wipe": {
+      "family": "hf-transitions",
+      "needsFootage": "none"
+    },
+    "flowchart-vertical": {
+      "family": "hf-steps-timeline",
+      "needsFootage": "none"
+    },
+    "flowing-gradient": {
+      "family": "hf-backgrounds",
+      "needsFootage": "none"
+    },
+    "hw-box-label": {
+      "family": "hf-handdrawn",
+      "needsFootage": "none"
+    },
+    "hw-callout-circle": {
+      "family": "hf-handdrawn",
+      "needsFootage": "none"
+    },
+    "hw-underline": {
+      "family": "hf-handdrawn",
+      "needsFootage": "none"
+    },
+    "line-by-line-slide": {
+      "family": "hf-kinetic-type-parts",
+      "needsFootage": "none"
+    },
+    "lt-clean-bar": {
+      "family": "hf-lower-thirds",
+      "needsFootage": "none"
+    },
+    "lt-side-rule": {
+      "family": "hf-lower-thirds",
+      "needsFootage": "none"
+    },
+    "marker-checklist-card": {
+      "family": "hf-steps-timeline",
+      "needsFootage": "none"
+    },
+    "mesh-gradient": {
+      "family": "hf-backgrounds",
+      "needsFootage": "none"
+    },
+    "mk-line-graph": {
+      "family": "hf-data-charts",
+      "needsFootage": "none"
+    },
+    "mk-progress-stat": {
+      "family": "hf-data-charts",
+      "needsFootage": "none"
+    },
+    "nyt-graph": {
+      "family": "hf-examples",
+      "needsFootage": "none"
+    },
+    "onboarding-stepper-flow": {
+      "family": "hf-steps-timeline",
+      "needsFootage": "none"
+    },
+    "per-word-rise": {
+      "family": "hf-kinetic-type-parts",
+      "needsFootage": "none"
+    },
+    "spring-pop": {
+      "family": "hf-motion-atoms",
+      "needsFootage": "none"
+    },
+    "staggered-fade-up": {
+      "family": "hf-kinetic-type-parts",
+      "needsFootage": "none"
+    },
+    "state-chip-rail": {
+      "family": "hf-steps-timeline",
+      "needsFootage": "none"
+    },
+    "success-check": {
+      "family": "hf-motion-atoms",
+      "needsFootage": "none"
+    },
+    "titlecard-calm": {
+      "family": "hf-titlecards",
+      "needsFootage": "none"
+    },
+    "transitions-push": {
+      "family": "hf-transitions",
+      "needsFootage": "none"
+    },
+    "world-map": {
+      "family": "hf-maps",
+      "needsFootage": "none"
+    }
+  }
+}

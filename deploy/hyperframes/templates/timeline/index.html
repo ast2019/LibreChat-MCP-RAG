@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "title", "label": "What the timeline shows", "type": "string", "default": "از ایده تا یک میلیون کاربر", "maxLength": 100}, {"id": "dates", "label": "Dates or periods in order separated by |", "type": "string", "default": "۱۳۹۸|۱۴۰۰|۱۴۰۲|۱۴۰۴", "maxLength": 200, "maxItems": 6}, {"id": "events", "label": "What happened at each date, same order, separated by |", "type": "string", "default": "شروع با سه نفر|اولین نسخهٔ عمومی|صد هزار کاربر|یک میلیون کاربر", "maxLength": 500, "maxItems": 6}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #title { font-size: 6.8vmin; line-height: 1.5; font-weight: 900; }
+      #tline { position: relative; display: flex; flex-direction: column; gap: 4vmin; padding-right: 8vmin; }
+      #axis { position: absolute; right: 2.6vmin; top: 1vmin; bottom: 1vmin; width: 0.6vmin; background: var(--bg2); }
+      #axisfill { position: absolute; inset: 0; background: var(--accent); transform-origin: center top; }
+      .ev { position: relative; }
+      .ev .dot { position: absolute; right: -7.2vmin; top: 1.6vmin; width: 3.6vmin; height: 3.6vmin; border-radius: 50%; background: var(--bg); border: 0.7vmin solid var(--accent); }
+      .ev .date { font-size: 5.8vmin; font-weight: 900; color: var(--accent); line-height: 1.4; }
+      .ev .what { font-size: 4.6vmin; line-height: 1.6; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="title"></div>
+        <div id="tline"><div id="axis"><div id="axisfill"></div></div></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const dates = HF.list(HF.v.dates, 6);
+      const events = HF.list(HF.v.events, 6);
+      const count = Math.min(dates.length, events.length) || events.length;
+      HF.rise(HF.words(document.getElementById('title'), HF.v.title), 0.1, 0.07, { y: 20 });
+      const box = document.getElementById('tline');
+      const start = 0.9;
+      const step = Math.max(0.6, (HF.at(0.85) - start) / Math.max(1, count));
+      tl.fromTo('#axisfill', { scaleY: 0 }, { scaleY: 1, duration: step * count, ease: 'none' }, start);
+      for (let i = 0; i < count; i++) {
+        const ev = HF.el('div', 'ev', box);
+        const dot = HF.el('div', 'dot', ev);
+        HF.text(HF.el('div', 'date', ev), dates[i] || '');
+        HF.text(HF.el('div', 'what', ev), events[i] || '');
+        const at = start + i * step;
+        tl.fromTo(dot, { scale: 0 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' }, at);
+        HF.enter(ev.children[1], at + 0.1, { x: 50 });
+        HF.enter(ev.children[2], at + 0.25, { x: 50 });
+      }
+      HF.done();
+    </script>
+  </body>
+</html>

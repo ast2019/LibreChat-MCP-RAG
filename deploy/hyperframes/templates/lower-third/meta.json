@@ -1,0 +1,10 @@
+{
+  "family": "lower-thirds",
+  "needsFootage": "none",
+  "label": "زیرنویس نام",
+  "description": "یک جملهٔ اصلی و نوار نام و سمت گوینده که از راست باز می‌شود (بدون ویدیو، روی پس‌زمینه).",
+  "use": "Introduce a person, expert or source together with their key statement.",
+  "minSec": 4,
+  "maxSec": 12,
+  "upstream": ["lt-clean-bar", "lt-side-rule"]
+}

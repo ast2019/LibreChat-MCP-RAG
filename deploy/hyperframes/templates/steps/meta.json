@@ -1,0 +1,10 @@
+{
+  "family": "steps-timeline",
+  "needsFootage": "none",
+  "label": "مرحله‌ها",
+  "description": "فهرست گام‌ها با شمارهٔ فارسی که یکی‌یکی از راست می‌آیند و خطی که مسیر را پر می‌کند.",
+  "use": "A process, a how-to or a checklist of 2-6 short steps in order.",
+  "minSec": 4,
+  "maxSec": 18,
+  "upstream": ["onboarding-stepper-flow", "flowchart-vertical", "marker-checklist-card"]
+}

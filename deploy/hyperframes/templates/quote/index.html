@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "quote", "label": "The quote or key sentence, 1 to 5 lines separated by |", "type": "string", "default": "یادگیری هیچ\u200cوقت تمام نمی\u200cشود|هر روز یک قدم کوچک|کافی است تا راه را عوض کنیم", "maxLength": 300, "maxItems": 5}, {"id": "author", "label": "Who said it, or a source line", "type": "string", "default": "از گفت\u200cوگوی تیم آموزش", "maxLength": 60}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #mark { font-size: 30vmin; line-height: 0.8; font-weight: 900; color: var(--accent); opacity: 0.9; height: 16vmin; }
+      #lines { display: flex; flex-direction: column; gap: 1.5vmin; }
+      .line { font-size: 7.4vmin; line-height: 1.6; font-weight: 700; }
+      #author { font-size: 4.2vmin; color: var(--muted); margin-top: 2vmin; }
+      #author::before { content: ''; display: inline-block; width: 6vmin; height: 0.6vmin; background: var(--accent); vertical-align: middle; margin-left: 2vmin; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="mark">«</div>
+        <div id="lines"></div>
+        <div id="author"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const lines = HF.list(HF.v.quote, 5);
+      const box = document.getElementById('lines');
+      const step = Math.min(0.9, (HF.at(0.6) - 0.6) / Math.max(1, lines.length));
+      lines.forEach((line, i) => {
+        const node = HF.text(HF.el('div', 'line', box), line);
+        HF.enter(node, 0.6 + i * step, { x: 80, duration: 0.7 });
+      });
+      HF.text(document.getElementById('author'), HF.v.author);
+      HF.enter(document.getElementById('mark'), 0.15, { x: 0, y: -30 });
+      HF.enter(document.getElementById('author'), Math.min(HF.at(0.7), 0.8 + lines.length * step), { x: 40 });
+      HF.done();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "family": "data-charts",
+  "needsFootage": "none",
+  "label": "مسابقهٔ نمودار",
+  "description": "میله‌هایی که در هر دوره جابه‌جا می‌شوند تا نشان دهند چه کسی جلو می‌افتد؛ نام دوره درشت دیده می‌شود.",
+  "use": "Rankings that change over 2-10 periods (years, months) for 2-8 competitors.",
+  "minSec": 5,
+  "maxSec": 20,
+  "upstream": ["bar-chart-race"]
+}

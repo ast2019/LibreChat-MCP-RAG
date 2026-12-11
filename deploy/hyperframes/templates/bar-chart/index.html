@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "title", "label": "Chart title", "type": "string", "default": "سهم هر شهر از فروش", "maxLength": 100}, {"id": "labels", "label": "Bar labels separated by |", "type": "string", "default": "تهران|مشهد|اصفهان|شیراز|تبریز", "maxLength": 300, "maxItems": 8}, {"id": "values", "label": "Numbers separated by |, same count as labels", "type": "string", "default": "42|23|15|12|8", "maxLength": 200, "maxItems": 8}, {"id": "unit", "label": "Unit after each number, e.g. ٪", "type": "string", "default": "٪", "maxLength": 20}, {"id": "note", "label": "Source or footnote", "type": "string", "default": "منبع: گزارش فروش ۱۴۰۳", "maxLength": 100}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #title { font-size: 7vmin; line-height: 1.5; font-weight: 900; }
+      #rows { display: flex; flex-direction: column; gap: 2.6vmin; }
+      .row { display: grid; grid-template-columns: 22vmin 1fr; align-items: center; gap: 2vmin; }
+      .lbl { font-size: 4.4vmin; font-weight: 700; }
+      .track { height: 6.4vmin; background: var(--bg2); border-radius: 1.2vmin; position: relative; overflow: hidden; }
+      .bar { position: absolute; top: 0; bottom: 0; right: 0; background: var(--accent); border-radius: 1.2vmin; transform-origin: right center; }
+      .val { position: absolute; top: 0; bottom: 0; left: 2vmin; display: flex; align-items: center; font-size: 4vmin; font-weight: 700; direction: rtl; unicode-bidi: isolate; }
+      #note { font-size: 3.4vmin; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="title"></div>
+        <div id="rows"></div>
+        <div id="note"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      const labels = HF.list(V.labels, 8);
+      const values = HF.nums(V.values, 8).slice(0, labels.length);
+      const max = Math.max(1, ...values.map(Math.abs));
+      const unit = HF.digits(V.unit || '');
+      const words = HF.words(document.getElementById('title'), V.title);
+      HF.rise(words, 0.1, 0.08, { y: 20 });
+      HF.text(document.getElementById('note'), V.note);
+      const rows = document.getElementById('rows');
+      const step = Math.min(0.5, (HF.at(0.5) - 0.8) / Math.max(1, values.length));
+      values.forEach((value, i) => {
+        const row = HF.el('div', 'row', rows);
+        HF.text(HF.el('div', 'lbl', row), labels[i]);
+        const track = HF.el('div', 'track', row);
+        const bar = HF.el('div', 'bar', track);
+        bar.style.width = (Math.abs(value) / max) * 78 + '%';
+        bar.style.opacity = String(1 - i * 0.08);
+        const val = HF.el('div', 'val', track);
+        const state = { v: 0 };
+        const show = () => { val.textContent = HF.num(state.v) + (unit ? ' ' + unit : ''); };
+        show();
+        const at = 0.8 + i * step;
+        HF.enter(row, at - 0.2, { x: 40, duration: 0.4 });
+        tl.fromTo(bar, { scaleX: 0 }, { scaleX: 1, duration: 1.2, ease: 'power3.out' }, at);
+        tl.to(state, { v: value, duration: 1.2, ease: 'power3.out', onUpdate: show }, at);
+      });
+      HF.enter(document.getElementById('note'), Math.min(HF.at(0.75), 1.2 + values.length * step), { x: 0 });
+      HF.done();
+    </script>
+  </body>
+</html>

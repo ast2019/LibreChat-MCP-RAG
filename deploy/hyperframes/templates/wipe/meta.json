@@ -1,0 +1,10 @@
+{
+  "family": "transitions",
+  "needsFootage": "none",
+  "label": "گذار پرده‌ای",
+  "description": "دو پردهٔ رنگی که از راست به چپ رد می‌شوند و نام بخش بعدی را لحظه‌ای نشان می‌دهند.",
+  "use": "A short break between two sections (1.5-3 s), naming the next section.",
+  "minSec": 1.5,
+  "maxSec": 4,
+  "upstream": ["transitions-push", "directional-wipe"]
+}

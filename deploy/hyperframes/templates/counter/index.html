@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "label", "label": "What the number counts, above it", "type": "string", "default": "کاربران فعال در ماه", "maxLength": 80}, {"id": "value", "label": "The final number", "type": "number", "default": 12500, "min": -1000000000000.0, "max": 1000000000000.0}, {"id": "decimals", "label": "Decimal places, 0 to 2", "type": "number", "default": 0, "min": 0, "max": 2}, {"id": "prefix", "label": "Text before the number, e.g. +", "type": "string", "default": "+", "maxLength": 20}, {"id": "suffix", "label": "Unit after the number", "type": "string", "default": "نفر", "maxLength": 30}, {"id": "note", "label": "Context line under the number", "type": "string", "default": "سه برابر سال گذشته", "maxLength": 100}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #stage { align-items: center; text-align: center; }
+      #label { font-size: 5.4vmin; color: var(--muted); font-weight: 700; text-align: center; }
+      #num { font-size: 22vmin; line-height: 1.2; font-weight: 900; color: var(--accent); direction: rtl; unicode-bidi: isolate; white-space: nowrap; }
+      #suffix { font-size: 6vmin; font-weight: 700; text-align: center; }
+      #note { font-size: 4.6vmin; line-height: 1.6; text-align: center; }
+      #ring { width: 60vmin; height: 1vmin; background: var(--bg2); border-radius: 1vmin; overflow: hidden; }
+      #fill { height: 100%; width: 100%; background: var(--accent); transform-origin: right center; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="label"></div>
+        <div id="num"></div>
+        <div id="suffix"></div>
+        <div id="ring"><div id="fill"></div></div>
+        <div id="note"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      HF.text(document.getElementById('label'), V.label);
+      HF.text(document.getElementById('suffix'), V.suffix);
+      HF.text(document.getElementById('note'), V.note);
+      const num = document.getElementById('num');
+      const prefix = HF.digits(V.prefix || '');
+      const show = (n) => { num.textContent = prefix + HF.num(n, V.decimals); };
+      const state = { v: 0 };
+      show(0);
+      const run = Math.max(1, Math.min(4, HF.at(0.55) - 0.5));
+      HF.enter(document.getElementById('label'), 0.1, { x: 0, y: 20 });
+      tl.fromTo(num, { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: 'back.out(2)' }, 0.3);
+      tl.to(state, { v: V.value, duration: run, ease: 'power2.out', onUpdate: () => show(state.v) }, 0.5);
+      tl.fromTo('#fill', { scaleX: 0 }, { scaleX: 1, duration: run, ease: 'power2.out' }, 0.5);
+      HF.enter(document.getElementById('suffix'), 0.6, { x: 0, y: 20 });
+      HF.enter(document.getElementById('note'), 0.5 + run, { x: 0, y: 20 });
+      HF.done();
+    </script>
+  </body>
+</html>

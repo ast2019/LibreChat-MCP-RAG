@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "text", "label": "Short message on top of the moving background", "type": "string", "default": "آینده را با هم می\u200cسازیم", "maxLength": 100}, {"id": "sub", "label": "Optional second line", "type": "string", "default": "هر روز، کمی بهتر", "maxLength": 120}, {"id": "color1", "label": "Blob colour 1", "type": "color", "default": "#ff7a59"}, {"id": "color2", "label": "Blob colour 2", "type": "color", "default": "#3fc1c9"}, {"id": "color3", "label": "Blob colour 3", "type": "color", "default": "#7b5cff"}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #bgfx { position: absolute; inset: 0; overflow: hidden; filter: blur(9vmin); }
+      .blob { position: absolute; width: 70vmin; height: 70vmin; border-radius: 50%; opacity: 0.75; }
+      #grain { position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px); background-size: 0.8vmin 0.8vmin; }
+      #stage { align-items: center; text-align: center; }
+      #text { font-size: 10vmin; line-height: 1.5; font-weight: 900; text-align: center; text-shadow: 0 0.6vmin 3vmin rgba(0, 0, 0, 0.35); }
+      #sub { font-size: 5vmin; line-height: 1.6; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="text"></div>
+        <div id="sub"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      const root = document.getElementById('root');
+      const fx = HF.el('div', '', null); fx.id = 'bgfx';
+      root.insertBefore(fx, root.firstChild);
+      const grain = HF.el('div', '', null); grain.id = 'grain';
+      root.insertBefore(grain, document.getElementById('stage'));
+      const W = root.clientWidth, H = root.clientHeight;
+      [V.color1, V.color2, V.color3].forEach((c, i) => {
+        const b = HF.el('div', 'blob', fx);
+        b.style.background = c;
+        const sx = [0.1, 0.6, 0.3][i] * W, sy = [0.1, 0.4, 0.7][i] * H;
+        tl.fromTo(b, { x: sx, y: sy, scale: 0.9 }, { x: sx + [0.35, -0.4, 0.25][i] * W, y: sy + [0.3, 0.2, -0.35][i] * H, scale: 1.25, duration: HF.dur, ease: 'sine.inOut' }, 0);
+      });
+      const words = HF.words(document.getElementById('text'), V.text);
+      const end = HF.rise(words, 0.4, 0.15, { y: 30, duration: 0.7, ease: 'power2.out' });
+      HF.rise(HF.words(document.getElementById('sub'), V.sub), end + 0.1, 0.08, { y: 16 });
+      HF.done();
+    </script>
+  </body>
+</html>
