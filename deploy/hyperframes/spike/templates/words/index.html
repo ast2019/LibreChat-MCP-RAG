@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id":"text","label":"Text","type":"string","default":"امروز می\u200cخواهیم نشان دهیم که کلیپ\u200cهای کوتاه با متن فارسی چگونه ساخته می\u200cشوند. هر کلمه در زمان خودش ظاهر می\u200cشود و حروف به هم وصل می\u200cمانند. اعداد مثل ۱۲۰ ثانیه و 45 درصد درست خوانده می\u200cشوند و واژه\u200cهایی مثل HiveGPT و API جای خود را حفظ می\u200cکنند. اگر اتصال حروف خراب شود، این قالب برای فارسی کنار گذاشته می\u200cشود."},{"id":"wordSec","label":"Seconds per word","type":"number","default":0.5},{"id":"pageSize","label":"Words per page","type":"number","default":5},{"id":"accent","label":"Accent","type":"color","default":"#ffb703"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=720, height=1280" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: 'Vazirmatn';
+        font-weight: 400;
+        src: url('fonts/Vazirmatn-Regular.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Vazirmatn';
+        font-weight: 700;
+        src: url('fonts/Vazirmatn-Bold.ttf') format('truetype');
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 720px; height: 1280px; overflow: hidden;
+        background: #0b1220; color: #f4f6fb;
+        font-family: 'Vazirmatn', sans-serif;
+        direction: rtl;
+      }
+      /* Latin runs and numbers inside Persian text keep their own order. */
+      .t { unicode-bidi: plaintext; text-align: start; }
+      #pages { position: absolute; inset: 0; }
+      .page { position: absolute; left: 56px; right: 56px; top: 0; bottom: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; direction: rtl; gap: 8px 22px; opacity: 0; }
+      .w { display: inline-block; unicode-bidi: isolate; font-size: 92px; line-height: 1.6; font-weight: 700; color: #5d6b8a; }
+      .w.latin { direction: ltr; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="720" data-height="1280">
+      <div id="pages" class="clip" data-start="0" data-duration="30" data-track-index="0"></div>
+    </div>
+    <script>
+      const V = window.__hyperframes.getVariables();
+      const FA = '\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9';
+      const toFa = (s) => String(s).replace(/[0-9]/g, (d) => FA[d]);
+      const faNum = (n) => toFa(Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u066c'));
+      const words = String(V.text).split(/\s+/).filter(Boolean);
+      const size = Math.max(1, Math.round(V.pageSize));
+      const root = document.getElementById('pages');
+      const tl = gsap.timeline({ paused: true });
+      const t0 = 0.6;
+      for (let p = 0; p * size < words.length; p++) {
+        const page = document.createElement('div');
+        page.className = 'page';
+        const slice = words.slice(p * size, p * size + size);
+        slice.forEach((word) => {
+          const span = document.createElement('span');
+          span.className = 'w' + (/^[\x00-\x7f]+$/.test(word) ? ' latin' : '');
+          span.textContent = toFa(word);
+          page.appendChild(span);
+        });
+        root.appendChild(page);
+        const first = t0 + p * size * V.wordSec;
+        const last = first + slice.length * V.wordSec;
+        tl.set(page, { opacity: 1 }, first).set(page, { opacity: 0 }, last);
+        // Word-level only: the span is one unit, so no letter is ever split from its neighbours.
+        [...page.children].forEach((span, i) => {
+          const at = first + i * V.wordSec;
+          tl.fromTo(span, { y: 40, scale: 0.8, color: '#5d6b8a' }, { y: 0, scale: 1, color: V.accent, duration: 0.25, ease: 'back.out(2)' }, at)
+            .to(span, { color: '#f4f6fb', duration: 0.2 }, at + V.wordSec);
+        });
+      }
+      tl.to({}, { duration: 0.001 }, 29.99);
+      window.__timelines = window.__timelines || {};
+      window.__timelines['main'] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
