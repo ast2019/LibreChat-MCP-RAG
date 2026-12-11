@@ -2,7 +2,7 @@ import { clipToolsSchema } from 'librechat-data-provider';
 import type { MediaFetch } from '~/media/types';
 import { allowedLicenceName, allowedLicenceUrl, creditLicence } from './licence';
 import { enabledFootageSources, searchFootage, toStockCandidate } from './index';
-import { signCredit, verifyCredit } from './creditSig';
+import { creditFile, signCredit, verifyCredit } from './creditSig';
 import { createFootageClient } from './http';
 
 const json = (body: unknown, status = 200) =>
@@ -95,17 +95,20 @@ describe('licence rules', () => {
     }
   });
 
-  it('signs a credit so any change to it is detected', () => {
+  it('signs a credit so any change to it, or to its file, is detected', () => {
     const env = { JWT_SECRET: 'k' };
     const credit = { text: 'Jo', source: 'nasa', licence: 'CC0 1.0', url: 'https://x.org/a' };
-    const sig = signCredit(env, credit);
-    expect(verifyCredit(env, credit, sig)).toBe(true);
-    expect(verifyCredit(env, { ...credit, licence: 'CC BY 4.0' }, sig)).toBe(false);
-    expect(verifyCredit(env, { ...credit, text: 'Other' }, sig)).toBe(false);
-    expect(verifyCredit({ JWT_SECRET: 'other' }, credit, sig)).toBe(false);
-    expect(verifyCredit(env, credit, undefined)).toBe(false);
-    expect(signCredit({}, credit)).toBeUndefined();
-    expect(verifyCredit({}, credit, sig)).toBe(false);
+    const file = creditFile.file('f1');
+    const sig = signCredit(env, credit, file);
+    expect(verifyCredit(env, credit, sig, file)).toBe(true);
+    expect(verifyCredit(env, { ...credit, licence: 'CC BY 4.0' }, sig, file)).toBe(false);
+    expect(verifyCredit(env, { ...credit, text: 'Other' }, sig, file)).toBe(false);
+    expect(verifyCredit(env, credit, sig, creditFile.file('f2'))).toBe(false);
+    expect(verifyCredit(env, credit, sig, creditFile.asset('f1'))).toBe(false);
+    expect(verifyCredit({ JWT_SECRET: 'other' }, credit, sig, file)).toBe(false);
+    expect(verifyCredit(env, credit, undefined, file)).toBe(false);
+    expect(signCredit({}, credit, file)).toBeUndefined();
+    expect(verifyCredit({}, credit, sig, file)).toBe(false);
   });
 });
 

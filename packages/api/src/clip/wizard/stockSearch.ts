@@ -33,6 +33,7 @@ import {
   footageHost,
   isFootageSource,
   searchFootage,
+  creditFile,
   signCredit,
   toStockCandidate,
 } from '../footage';
@@ -233,6 +234,7 @@ const stockCredit = (
   candidate: StockCandidate,
   source: TClipWizardStockSource,
   env: Record<string, string | undefined>,
+  file: string,
 ) => {
   const credit = {
     text: candidate.credit.text,
@@ -240,7 +242,7 @@ const stockCredit = (
     source,
     licence: candidate.credit.licence,
   };
-  const sig = signCredit(env, credit);
+  const sig = signCredit(env, credit, file);
   return { ...credit, ...(sig ? { sig } : {}) };
 };
 
@@ -321,7 +323,7 @@ export async function pickWizardStock(
             mime: 'video/mp4',
             base64: '',
             creditText: video.credit.text,
-            credit: stockCredit(candidate, provider, env),
+            credit: stockCredit(candidate, provider, env, creditFile.asset(stored.assetId)),
             media: 'video',
           },
         };
@@ -338,7 +340,7 @@ export async function pickWizardStock(
           mime: video.type,
           base64: '',
           creditText: video.credit.text,
-          credit: stockCredit(candidate, provider, env),
+          credit: stockCredit(candidate, provider, env, creditFile.file(saved.file_id)),
           media: 'video',
         },
       };
@@ -360,7 +362,7 @@ export async function pickWizardStock(
         mime: kind.mime,
         base64: photo.buffer.toString('base64'),
         creditText: photo.credit.text,
-        credit: stockCredit(candidate, provider, env),
+        credit: stockCredit(candidate, provider, env, creditFile.file(saved.file_id)),
         media: 'photo',
       },
     };

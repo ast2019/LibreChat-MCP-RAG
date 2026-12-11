@@ -26,6 +26,18 @@ export function footageHost(url: unknown): url is string {
   }
 }
 
+/** Which source's hosts a URL belongs to; a redirect may stay in its family but not cross to another. */
+export function footageFamily(url: unknown): 'wikimedia' | 'nasa' | 'archive' | null {
+  if (!footageHost(url)) {
+    return null;
+  }
+  const host = new URL(url).hostname;
+  if (host.endsWith('wikimedia.org')) {
+    return 'wikimedia';
+  }
+  return host === 'images-assets.nasa.gov' ? 'nasa' : 'archive';
+}
+
 export function createFootageClient(options: FootageClientOptions): FootageClient {
   const timeoutMs = options.timeoutMs ?? 15_000;
   const interval = options.minIntervalMs ?? 300;

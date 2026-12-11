@@ -1,7 +1,7 @@
 import { clipWizardAspectRatios } from 'librechat-data-provider';
 import type { TClipToolsConfig, TMediaCredit } from 'librechat-data-provider';
 import type { MediaFetch } from '~/media/types';
-import { footageHost } from './footage/http';
+import { footageFamily } from './footage/http';
 
 /** Same ratios as the clip storyboard; kept here so stock does not import `scene` (cycle). */
 type ClipAspectRatio = (typeof clipWizardAspectRatios)[number];
@@ -466,7 +466,12 @@ export async function fetchStockVideo(
         return null;
       }
     })();
-    if (!absolute || !(pexelsVideoHost(absolute) || footageHost(absolute))) {
+    /** A redirect stays within the hosts of the source that was asked, not any allowed host */
+    const sameSource = pexelsVideoHost(candidate.downloadUrl)
+      ? pexelsVideoHost(absolute)
+      : footageFamily(absolute) !== null &&
+        footageFamily(absolute) === footageFamily(candidate.downloadUrl);
+    if (!absolute || !sameSource) {
       throw new Error('stock video redirect host refused');
     }
     response = await doFetch(absolute, {

@@ -2,7 +2,7 @@ import type { MediaJobRecord, MediaJobUpdate } from '@librechat/data-schemas';
 import type { RemotionServiceClient, WorkerJobView } from './client';
 import type { AssetInfo } from './wizard/upload';
 import type { ClipJobPayload } from './jobs';
-import { signCredit } from './footage/creditSig';
+import { creditFile, signCredit } from './footage/creditSig';
 import { createClipJobRunner } from './jobs';
 
 const USER = '64b000000000000000000001';
@@ -156,15 +156,27 @@ describe('clip job with an uploaded video (assetRef)', () => {
     const real = { text: 'Jo / CC BY 4.0', source: 'wikimedia', licence: 'CC BY 4.0' };
 
     it('burns the credit of a client that relabels a CC BY file as CC0', async () => {
-      const sig = signCredit(env, real);
+      const sig = signCredit(env, real, creditFile.asset(ASSET));
       expect(await run({ ...real, sig })).toBe('Jo / CC BY 4.0');
       expect(await run({ ...real, licence: 'CC0 1.0', sig })).toBe('Jo / CC BY 4.0');
       expect(await run({ ...real, licence: 'CC0 1.0' })).toBe('Jo / CC BY 4.0');
     });
 
+    it('burns the credit of a CC BY file that carries a signed CC0 credit of another file', async () => {
+      const cc0 = { text: 'Jo / CC0', source: 'wikimedia', licence: 'CC0 1.0' };
+      const other = signCredit(env, cc0, creditFile.asset('otherAsset1'));
+      expect(await run({ ...cc0, sig: other })).toBe('Jo / CC0');
+      /** the same credit signed for a saved file does not carry over to an asset either */
+      expect(await run({ ...cc0, sig: signCredit(env, cc0, creditFile.file(ASSET)) })).toBe(
+        'Jo / CC0',
+      );
+    });
+
     it('skips the burn-in only for a signed credit whose licence does not ask for it', async () => {
       const cc0 = { text: 'Jo / CC0', source: 'wikimedia', licence: 'CC0 1.0' };
-      expect(await run({ ...cc0, sig: signCredit(env, cc0) })).toBeUndefined();
+      expect(
+        await run({ ...cc0, sig: signCredit(env, cc0, creditFile.asset(ASSET)) }),
+      ).toBeUndefined();
       expect(await run(cc0)).toBe('Jo / CC0');
     });
   });

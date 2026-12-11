@@ -30,6 +30,8 @@ export interface UploadServiceDeps {
   randomId?: () => string;
   /** Whether a project still exists; assets held by an existing project outlive the TTL */
   projectExists?: (userId: string, projectId: string) => Promise<boolean>;
+  /** Whether a queued or running job still uses the asset; such a file is not removed at its TTL */
+  assetInUse?: (userId: string, assetId: string) => Promise<boolean>;
 }
 
 export type UploadFailureCode =
@@ -242,12 +244,21 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
     );
   };
 
-  /** Whether an existing project of the user still holds the asset (it then outlives the TTL) */
-  const held = async (userId: string, sidecar: Sidecar): Promise<boolean> =>
-    !!sidecar.projectId &&
-    !!deps.projectExists &&
+  /**
+   * Whether an existing project of the user, or a job that has not finished, still holds the
+   * asset (it then outlives the TTL).
+   */
+  const held = async (userId: string, assetId: string, sidecar: Sidecar): Promise<boolean> => {
     /** A failed lookup keeps the file; nothing is deleted on a transient error */
-    (await deps.projectExists(userId, sidecar.projectId).catch(() => true));
+    if (
+      sidecar.projectId &&
+      deps.projectExists &&
+      (await deps.projectExists(userId, sidecar.projectId).catch(() => true))
+    ) {
+      return true;
+    }
+    return !!deps.assetInUse && (await deps.assetInUse(userId, assetId).catch(() => true));
+  };
 
   const removeAsset = async (settings: UploadSettings, userId: string, assetId: string) => {
     const dir = userDir(settings, userId);
@@ -278,7 +289,7 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
       if (
         item.sidecar &&
         now() - item.sidecar.createdAt > settings.ttlHours * HOUR_MS &&
-        !(await held(userId, item.sidecar))
+        !(await held(userId, item.assetId, item.sidecar))
       ) {
         await removeAsset(settings, userId, item.assetId);
       } else {
@@ -317,6 +328,9 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
         }
         throw error;
       }
+      /** Probes and the conversion share the slots: ffprobe is a child process like ffmpeg */
+      await acquire(settings.maxConversions);
+      slot = true;
       const info = await deps.runners.probe(original, settings.timeoutSec).catch(() => null);
       if (!info) {
         return refuse('invalid_video', 'The file is not a video that can be read.');
@@ -327,8 +341,6 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
           `The video is ${Math.ceil(info.durationSec)} seconds long; the limit is ${settings.maxSeconds} seconds.`,
         );
       }
-      await acquire(settings.maxConversions);
-      slot = true;
       try {
         await deps.runners.convert(original, proxy, settings.maxSeconds, settings.timeoutSec);
       } catch {
@@ -371,7 +383,13 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
       if (slot) {
         release();
       }
-      inflight.set(userId, Math.max(0, (inflight.get(userId) ?? 1) - 1));
+      const left = (inflight.get(userId) ?? 1) - 1;
+      /** An entry is kept only while the user has an upload in progress */
+      if (left > 0) {
+        inflight.set(userId, left);
+      } else {
+        inflight.delete(userId);
+      }
       await Promise.all([remove(original), remove(proxy)]);
     }
   };
@@ -386,7 +404,10 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
     if (!sidecar || !(await exists(file))) {
       return null;
     }
-    if (now() - sidecar.createdAt > settings.ttlHours * HOUR_MS && !(await held(userId, sidecar))) {
+    if (
+      now() - sidecar.createdAt > settings.ttlHours * HOUR_MS &&
+      !(await held(userId, assetId, sidecar))
+    ) {
       return null;
     }
     return {
@@ -430,7 +451,7 @@ export function createUploadService(deps: UploadServiceDeps): UploadService {
             .catch(() => null);
           drop = !!stat && now() - stat.mtimeMs > HOUR_MS;
         } else if (now() - sidecar.createdAt > ttl) {
-          drop = !(await held(userId, sidecar));
+          drop = !(await held(userId, assetId, sidecar));
         }
         if (drop) {
           await removeAsset(settings, userId, assetId);

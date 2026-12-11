@@ -160,4 +160,49 @@ describe('stock sources', () => {
     expect(video.buffer.toString('ascii', 4, 8)).toBe('ftyp');
     expect(await searchStockVideos(doFetch, 'unsplash', 'k', 'city', '9:16', 2)).toEqual([]);
   });
+
+  describe('video download redirects', () => {
+    const ftyp = Buffer.alloc(64);
+    ftyp.write('ftyp', 4);
+    const candidate = (downloadUrl: string) => ({
+      downloadUrl,
+      credit: { text: 'x', source: 'test', licence: 'CC0 1.0' },
+      burnCredit: false,
+    });
+    const fetchVia = (target: string) =>
+      (async (url: string) =>
+        url === target
+          ? new Response(ftyp, { headers: { 'content-type': 'video/mp4' } })
+          : new Response(null, {
+              status: 302,
+              headers: { location: target },
+            })) as unknown as MediaFetch;
+
+    it('follows a redirect that stays within the source it was asked of', async () => {
+      const cases: Array<[string, string]> = [
+        ['https://videos.pexels.com/a.mp4', 'https://player.vimeo.com/b.mp4'],
+        ['https://archive.org/download/x/a.mp4', 'https://ia800.us.archive.org/b.mp4'],
+        ['https://upload.wikimedia.org/a.mp4', 'https://upload.wikimedia.org/b.mp4'],
+      ];
+      for (const [from, to] of cases) {
+        const video = await fetchStockVideo(fetchVia(to), candidate(from) as never);
+        expect(video.type).toBe('video/mp4');
+      }
+    });
+
+    it('refuses a redirect to another source, even one that is allow-listed', async () => {
+      const cases: Array<[string, string]> = [
+        ['https://videos.pexels.com/a.mp4', 'https://upload.wikimedia.org/b.mp4'],
+        ['https://archive.org/download/x/a.mp4', 'https://upload.wikimedia.org/b.mp4'],
+        ['https://archive.org/download/x/a.mp4', 'https://videos.pexels.com/b.mp4'],
+        ['https://upload.wikimedia.org/a.mp4', 'https://images-assets.nasa.gov/b.mp4'],
+        ['https://images-assets.nasa.gov/a.mp4', 'https://evil.example/b.mp4'],
+      ];
+      for (const [from, to] of cases) {
+        await expect(fetchStockVideo(fetchVia(to), candidate(from) as never)).rejects.toThrow(
+          'redirect host refused',
+        );
+      }
+    });
+  });
 });

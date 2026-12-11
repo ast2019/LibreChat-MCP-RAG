@@ -92,6 +92,7 @@ const clipWizard = createClipWizard({
     deleteClipProject: db.deleteClipProject,
   },
   findMediaJob: db.findMediaJobForUser,
+  hasPendingClipJobWithAsset: db.hasPendingClipJobWithAsset,
   /**
    * A user's own scene picture or voice is saved as their file; loadImage and loadAudio only read
    * files they own. Audio takes the speech context, as narration audio does, so it is never taken

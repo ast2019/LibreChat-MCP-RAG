@@ -1,6 +1,7 @@
 import Busboy from 'busboy';
 import { logger } from '@librechat/data-schemas';
 import type { TClipWizardUploadResponse } from 'librechat-data-provider';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Readable } from 'node:stream';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { UploadResult, UploadService, UploadSettings } from './upload';
@@ -11,8 +12,10 @@ import { fail } from './types';
 
 /** Room for the multipart boundary and the small fields around the file */
 const OVERHEAD_BYTES = 64 * 1024;
-/** After a refusal, at most this much of the rest of the body is read before the socket is cut */
+/** After a refusal, at most this much of the rest of the body is read before reading pauses */
 const DRAIN_CAP_BYTES = 1024 * 1024;
+/** After the reply is sent, how long the client may keep sending before the socket is cut */
+const CLOSE_GRACE_MS = 2000;
 const PROJECT_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
 export type UploadFailureBody = WizardErrorBody & {
@@ -67,7 +70,8 @@ function receive(
       req.on('data', (chunk: Buffer) => {
         drained += chunk.length;
         if (drained > DRAIN_CAP_BYTES) {
-          req.destroy();
+          /** Stops reading without closing, so the reply below can still reach the client */
+          req.pause();
         }
       });
       req.resume();
@@ -119,6 +123,33 @@ function receive(
   });
 }
 
+/**
+ * Sends a wizard reply. A reply that left the request body unread goes out with
+ * `Connection: close`, and the socket is cut only after the reply is flushed, so the client
+ * sees the status and error code instead of a reset.
+ */
+export function sendWizardReply(
+  req: IncomingMessage,
+  res: ServerResponse,
+  reply: WizardReply,
+): void {
+  const send = (): void => {
+    res.writeHead(reply.status, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(reply.body));
+  };
+  if (!reply.closeConnection || req.complete) {
+    send();
+    return;
+  }
+  res.setHeader('Connection', 'close');
+  res.once('finish', () => {
+    /** Reading resumes (and is dropped) so closing does not reset the connection mid-reply */
+    req.resume();
+    setTimeout(() => req.destroy(), CLOSE_GRACE_MS).unref();
+  });
+  send();
+}
+
 /** POST upload: a user's own video, streamed to disk, checked, converted and stored. */
 export async function uploadWizardVideo(
   req: ServerRequest,
@@ -139,20 +170,25 @@ export async function uploadWizardVideo(
   const declared = Number(req.headers['content-length']);
   if (Number.isFinite(declared) && declared > settings.maxUploadMb * 1024 * 1024 + OVERHEAD_BYTES) {
     req.resume();
-    return failedUpload({
-      ok: false,
-      code: 'upload_too_large',
-      message: `The video is larger than the ${settings.maxUploadMb} MB upload limit.`,
-    });
+    return {
+      ...failedUpload({
+        ok: false,
+        code: 'upload_too_large',
+        message: `The video is larger than the ${settings.maxUploadMb} MB upload limit.`,
+      }),
+      closeConnection: true,
+    };
   }
   const parsed = await receive(req, settings, (source, projectId) =>
     deps.uploads.ingest(settings, userId, source, projectId ? { projectId } : undefined),
   );
+  /** A refusal can come before the body is read to its end; the connection is then closed after it */
+  const unread = !req.complete;
   if (!parsed.ok) {
-    return parsed.reply;
+    return { ...parsed.reply, ...(unread ? { closeConnection: true } : {}) };
   }
   if (!parsed.result.ok) {
-    return failedUpload(parsed.result);
+    return { ...failedUpload(parsed.result), ...(unread ? { closeConnection: true } : {}) };
   }
   const { assetId, durationSec, bytes, width, height, expiresAt } = parsed.result;
   return { status: 200, body: { assetId, durationSec, bytes, width, height, expiresAt } };

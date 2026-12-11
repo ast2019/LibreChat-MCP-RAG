@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { Readable } from 'node:stream';
+import { createRequire } from 'node:module';
 import { logger } from '@librechat/data-schemas';
 import { clipToolsSchema } from 'librechat-data-provider';
 import type { TClipToolsConfig } from 'librechat-data-provider';
@@ -10,8 +11,8 @@ import type { AddressInfo } from 'node:net';
 import type { UploadRunners, UploadSettings, VideoProbe } from './upload';
 import type { ServerRequest } from '~/types';
 import { createFfmpegRunners, parseProbe, probeArgs, proxyArgs } from './uploadRunners';
+import { sendWizardReply, uploadWizardVideo } from './uploadVideo';
 import { createUploadService, sniffVideo } from './upload';
-import { uploadWizardVideo } from './uploadVideo';
 import { createClipWizard } from './index';
 
 const MB = 1024 * 1024;
@@ -257,6 +258,62 @@ describe('video upload service', () => {
     expect(runners.peak()).toBe(2);
   });
 
+  it('keeps probes inside the conversion slots, so at most maxConversions child processes run', async () => {
+    let active = 0;
+    let peak = 0;
+    const tracked = async <T>(work: () => Promise<T>): Promise<T> => {
+      active += 1;
+      peak = Math.max(peak, active);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        return await work();
+      } finally {
+        active -= 1;
+      }
+    };
+    const base = fakeRunners();
+    const runners: UploadRunners = {
+      probe: (file, timeout) => tracked(() => base.probe(file, timeout)),
+      convert: (...args) => tracked(() => base.convert(...args)),
+    };
+    const service = make(runners);
+    const limits = settings({ dir, maxConversions: 2 });
+    const results = await Promise.all(
+      ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'].map((user) => service.ingest(limits, user, small())),
+    );
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect(peak).toBe(2);
+  });
+
+  it('keeps an expired file that a queued job still uses, and removes it when the job is done', async () => {
+    const busy = new Set<string>();
+    const service = make(fakeRunners(), {
+      assetInUse: async (_user: string, assetId: string) => busy.has(assetId),
+    });
+    const limits = settings({ dir, ttlHours: 1 });
+    const made = await service.ingest(limits, USER, small());
+    const assetId = made.ok ? made.assetId : '';
+    busy.add(assetId);
+    clock += 5 * 3_600_000;
+    expect(await service.cleanup(limits)).toEqual({ removed: 0 });
+    expect(await service.resolve(limits, USER, assetId)).not.toBeNull();
+    busy.clear();
+    expect(await service.cleanup(limits)).toEqual({ removed: 1 });
+    expect(await service.resolve(limits, USER, assetId)).toBeNull();
+  });
+
+  it('keeps the file when the job lookup fails', async () => {
+    const service = make(fakeRunners(), {
+      assetInUse: async () => {
+        throw new Error('db down');
+      },
+    });
+    const limits = settings({ dir, ttlHours: 1 });
+    await service.ingest(limits, USER, small());
+    clock += 5 * 3_600_000;
+    expect(await service.cleanup(limits)).toEqual({ removed: 0 });
+  });
+
   it('removes files after ttlHours on a fake clock, and resolve stops answering', async () => {
     const service = make(fakeRunners());
     const limits = settings({ dir, ttlHours: 24 });
@@ -354,6 +411,14 @@ describe('video upload service', () => {
   });
 });
 
+describe('busboy dependency', () => {
+  it('resolves to a 1.x release from packages/api (it is only declared by multer)', () => {
+    const file = createRequire(__filename).resolve('busboy/package.json');
+    const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as { version: string };
+    expect(manifest.version.split('.')[0]).toBe('1');
+  });
+});
+
 describe('ffmpeg runners', () => {
   it('uses fixed arguments, no shell, and the configured binary paths', async () => {
     const calls: Array<{ bin: string; args: string[]; shell: unknown }> = [];
@@ -437,10 +502,7 @@ describe('POST upload (streamed multipart)', () => {
       void uploadWizardVideo(request, {
         uploads,
         findBalanceByUser: async () => null,
-      } as never).then((reply) => {
-        res.writeHead(reply.status, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(reply.body));
-      });
+      } as never).then((reply) => sendWizardReply(req, res, reply));
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -531,11 +593,9 @@ describe('POST upload (streamed multipart)', () => {
     config = { maxUploadMb: 1 };
     const sent = chunked(40);
     const res = await sent.outcome;
-    /** Either the refusal arrived or the socket was cut once the drain cap passed */
-    expect([413, 0]).toContain(res.status);
-    if (res.status === 413) {
-      expect(JSON.parse(res.text).error.code).toBe('upload_too_large');
-    }
+    /** The refusal reaches the client even though the body is larger than the drain cap */
+    expect(res.status).toBe(413);
+    expect(JSON.parse(res.text).error.code).toBe('upload_too_large');
     expect(sent.yielded()).toBeLessThan(40);
     expect(walk(dir).filter((name) => /\.(upload|mp4|json)$/.test(name))).toEqual([]);
   });

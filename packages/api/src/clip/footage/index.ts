@@ -83,4 +83,4 @@ export function toStockCandidate(candidate: FootageCandidate): StockCandidate {
     burnCredit: candidate.burnCredit,
   };
 }
-export { signCredit, verifyCredit } from './creditSig';
+export { creditFile, signCredit, verifyCredit } from './creditSig';

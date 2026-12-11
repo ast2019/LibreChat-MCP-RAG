@@ -201,7 +201,11 @@ services:
       - logs:/app/api/logs
       - librechat-data:/app/data
       - code-jwt-data:/code-jwt:ro
-      # Uploaded clip videos (converted proxies): written here, read by the render worker
+      # Uploaded clip videos (converted proxies): written here, read by the render worker.
+      # Permissions: the api runs as `node` and writes <userId>/<assetId>.mp4 (dirs 0755, files 0644)
+      # so the worker's own user can read them. A volume first created root-owned makes uploads fail
+      # with a write error; fix once with:
+      #   docker compose run --rm --user root api chown -R node:node /data/clip-assets
       - clip-assets:/data/clip-assets
     healthcheck:
       test: ['CMD', 'curl', '--fail', '--silent', 'http://localhost:80/health']
@@ -307,7 +311,8 @@ services:
       REMOTION_JOB_TIMEOUT_MAX_MS: ${REMOTION_JOB_TIMEOUT_MAX_MS:-1800000}
       CLIP_ASSETS_DIR: /data/clip-assets
     volumes:
-      # Read-only: the worker never writes to users' uploaded videos
+      # Read-only: the worker never writes to users' uploaded videos (it relies on the 0644/0755
+      # modes the api sets, see the api service volume above)
       - clip-assets:/data/clip-assets:ro
     healthcheck:
       test:

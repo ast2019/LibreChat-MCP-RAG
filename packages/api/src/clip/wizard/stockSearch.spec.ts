@@ -7,7 +7,7 @@ import type { MediaFetch } from '~/media/types';
 import type { ClipWizardDeps } from './types';
 import type { ServerRequest } from '~/types';
 import { pickWizardStock, searchWizardStock } from './stockSearch';
-import { verifyCredit } from '../footage/creditSig';
+import { creditFile, verifyCredit } from '../footage/creditSig';
 import { createUploadService } from './upload';
 import { wizardConfigBody } from './config';
 
@@ -192,8 +192,10 @@ describe('wizard stock search across sources', () => {
     );
     const { credit } = reply.body as { credit: { sig?: string; licence: string } & SignableCredit };
     const { sig, ...plain } = credit;
-    expect(verifyCredit(env, plain, sig)).toBe(true);
-    expect(verifyCredit(env, { ...plain, licence: 'CC BY 4.0' }, sig)).toBe(false);
+    const file = creditFile.file((reply.body as { fileId: string }).fileId);
+    expect(verifyCredit(env, plain, sig, file)).toBe(true);
+    expect(verifyCredit(env, plain, sig, creditFile.file('another'))).toBe(false);
+    expect(verifyCredit(env, { ...plain, licence: 'CC BY 4.0' }, sig, file)).toBe(false);
   });
 
   it('drops search thumbnails larger than footage.thumbMaxKb', async () => {

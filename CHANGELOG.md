@@ -21,8 +21,12 @@ LibreChat versions are tracked separately in `package.json`.
   licence the client sends back only skips the burn-in when the signature matches; `Object.prototype` names are no longer taken
   for licences; project-held uploads stay usable past the TTL and expired ones no longer count against the upload limit; an
   upload attaches only to an existing project of the user; a client abort is not logged as a server error and a refused
-  chunked upload is cut after 1 MB; NASA items naming another rights holder are skipped; `busboy` (already installed through
+  upload is answered with its 413 or `upload_quota` code (`Connection: close`, socket cut only after the reply); NASA items naming another rights holder are skipped; `busboy` (already installed through
   `multer`) is declared with a narrow local type instead of a new dependency.
+- Review fixes (second pass): the credit signature now covers the file it was issued for, so a signed CC0 credit cannot be
+  moved to a CC BY file; ffprobe runs inside the `maxConversions` slots; the per-user in-progress map is pruned; the
+  uploaded video of a queued or running job is kept past its TTL (new `hasPendingClipJobWithAsset` in data-schemas); a
+  download redirect stays within the hosts of its own source; notes on `clip-assets` permissions in the compose file and docs.
 - A picked stock video converted to an upload proxy (`assetRef`) lost its licence credit. `credit` is now kept on `assetRef`
   scenes, stored in `MediaJob.credits` and burned into the video for CC BY and CC BY-SA.
 ### Changed

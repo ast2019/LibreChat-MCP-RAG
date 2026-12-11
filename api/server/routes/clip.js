@@ -9,6 +9,7 @@ const {
   clipWizardTtsTextLimiter,
   clipWizardLlmLimiter,
 } = require('~/server/middleware/limiters/clipWizardLimiters');
+const { sendWizardReply } = require('@librechat/api');
 const { clipWizard } = require('~/server/services/Clip');
 
 const router = express.Router();
@@ -21,7 +22,7 @@ router.use('/wizard', clipWizardLimiter);
 const handle = (name, run) => async (req, res) => {
   try {
     const reply = await run(req);
-    res.status(reply.status).json(reply.body);
+    sendWizardReply(req, res, reply);
   } catch (error) {
     logger.error(`[clip] wizard ${name} failed`, error);
     res.status(500).json({ error: { code: 'server_error' } });

@@ -38,6 +38,7 @@ export {
   createUploadService,
   createFfmpegRunners,
   ffmpegPathsFromEnv,
+  sendWizardReply,
 } from './wizard';
 export type {
   ClipWizard,

@@ -65,6 +65,7 @@ export { createWizardLlm } from './llm';
 export type { UploadService, UploadSettings, UploadRunners, VideoProbe } from './upload';
 export { createUploadService } from './upload';
 export { createFfmpegRunners, ffmpegPathsFromEnv } from './uploadRunners';
+export { sendWizardReply } from './uploadVideo';
 export type { WizardLlm, WizardLlmDeps } from './llm';
 
 /** The clip wizard's endpoint handlers, bound to the host's storage, jobs and billing. */
@@ -140,6 +141,7 @@ export function createClipWizard(base: ClipWizardDeps): ClipWizard {
       runners: createFfmpegRunners(ffmpegPathsFromEnv(base.env ?? process.env)),
       projectExists: async (userId, projectId) =>
         base.projects ? !!(await base.projects.findClipProjectForUser(projectId, userId)) : false,
+      assetInUse: base.hasPendingClipJobWithAsset,
     });
   const deps: ClipWizardDeps & { uploads: UploadService } = { ...base, uploads };
   const sampler = createVoiceSampler();

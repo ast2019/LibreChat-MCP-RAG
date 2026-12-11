@@ -16,8 +16,8 @@ import {
   searchStock,
   stockKey,
 } from './stock';
+import { creditFile, verifyCredit } from './footage/creditSig';
 import { getSafeErrorMetadata } from '~/utils/errors';
-import { verifyCredit } from './footage/creditSig';
 import { creditLicence } from './footage/licence';
 import { RemotionServiceError } from './client';
 import { recordClipEvent } from './diagnostics';
@@ -595,6 +595,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
   /** Records an allowed licence credit; returns the text to burn in when the licence needs it. */
   function keepCredit(
     credit: ClipFileCredit | undefined,
+    file: string,
     credits: TMediaCredit[],
   ): { credit?: string } {
     const licence = credit ? creditLicence(credit.licence) : null;
@@ -609,9 +610,9 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
     });
     /**
      * The licence name came back from the client. Only a credit the server signed at pick time
-     * may skip the burn-in; any other credit is shown on the video.
+     * may skip the burn-in, and only on the file it was signed for; any other credit is shown.
      */
-    const trusted = verifyCredit(deps.env ?? process.env, credit, credit.sig);
+    const trusted = verifyCredit(deps.env ?? process.env, credit, credit.sig, file);
     return !trusted || licence.burnCredit ? { credit: credit.text } : {};
   }
 
@@ -640,7 +641,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
           throw new ClipJobError('image_failed', 'file_missing');
         }
         /** A picked stock file keeps its licence credit; the licence decides if it is burned in */
-        const burned = keepCredit(ref.credit, credits);
+        const burned = keepCredit(ref.credit, creditFile.file(ref.fileId), credits);
         if (IMAGE_TYPES.has(file.type)) {
           assets[ref.id] = {
             kind: 'image',
@@ -673,7 +674,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
           kind: 'video',
           mime: 'video/mp4',
           ref: { userId, assetId: ref.assetId },
-          ...keepCredit(ref.credit, credits),
+          ...keepCredit(ref.credit, creditFile.asset(ref.assetId), credits),
         };
       } else if (ref.source === 'svg') {
         /** Sanitized again: the payload is stored, and the worker shows it as an image file only. */

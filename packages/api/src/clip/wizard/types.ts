@@ -17,6 +17,8 @@ import type { WizardLlm } from './llm';
 export interface WizardReply<T = unknown> {
   status: number;
   body: T;
+  /** The request body was left unread: send the reply, then close the connection (see `sendWizardReply`) */
+  closeConnection?: boolean;
 }
 
 export type WizardErrorBody = {
@@ -61,6 +63,8 @@ export interface ClipWizardDeps extends ClipStartDeps {
   projects?: ClipProjectStore;
   /** A render job when it belongs to the user (refreshes a project part's status) */
   findMediaJob?: (jobId: string, userId: string) => Promise<MediaJobRecord | null>;
+  /** Whether a pending clip job uses an uploaded video; keeps its file past the TTL */
+  hasPendingClipJobWithAsset?: (userId: string, assetId: string) => Promise<boolean>;
   /** The sample voice and charging; the wizard needs it for paid voices */
   narration?: ClipNarrationService;
   /** The model calls behind draft and chat; absent when not wired */
