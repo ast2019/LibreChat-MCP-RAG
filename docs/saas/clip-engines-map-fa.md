@@ -224,7 +224,7 @@ flowchart LR
      age: 'adult'              # young | adult | senior
      sampleUrl: '/api/clip/voices/own-nika/sample'
    ```
-6. **تأیید نشده:** آیا OpenRouter یک `voice_id` سفارشی ElevenLabs را می‌پذیرد (امروز فقط نام‌هایی مثل `sarah` استفاده می‌شود). فاز 1 این را آزمایش می‌کند. اگر نپذیرفت، ارائه‌دهندهٔ مستقیم `elevenlabs` (کلید `ELEVENLABS_API_KEY`) در `packages/api/src/clip/tts/` اضافه می‌شود. این تغییر `clipVoiceSchema` را (enum `provider`) و `voiceEntryProblem` در `voices.ts` را لمس می‌کند.
+6. **تأیید نشده:** آیا OpenRouter یک `voice_id` سفارشی ElevenLabs را می‌پذیرد (امروز فقط نام‌هایی مثل `sarah` استفاده می‌شود). فاز 1 اسکریپت آزمون را ساخت (`scripts/voice-harness/probe-elevenlabs-voice.mjs`) ولی بدون کلید اجرا نشد؛ مالک باید آن را اجرا کند ([clip-engines-spike-fa.md](./clip-engines-spike-fa.md)). اگر نپذیرفت، ارائه‌دهندهٔ مستقیم `elevenlabs` (کلید `ELEVENLABS_API_KEY`) در `packages/api/src/clip/tts/` اضافه می‌شود. این تغییر `clipVoiceSchema` را (enum `provider`) و `voiceEntryProblem` در `voices.ts` را لمس می‌کند.
 7. مجوز: فقط صدای خود مالک و استودیو، بنابراین رضایت‌نامه لازم نیست؛ شرط ElevenLabs این است که Professional فقط برای صدای خود شما باشد. شرایط خدمت را یک بار بخوانید (در این سند متن کامل بررسی نشد).
 
 ### مسیر B: خودمیزبان، فقط CPU
@@ -235,7 +235,7 @@ flowchart LR
 | GPT-SoVITS | رسمی: چینی، ژاپنی، انگلیسی، کره‌ای، کانتونی؛ فارسی ندارد مگر با آموزش دوباره | MIT (کد) | آموزش بدون GPU عملی نیست؛ استنتاج کند |
 | OpenVoice v2 | تبدیل رنگ صدا (tone color) به هر زبان ورودی کار می‌کند؛ تولید مستقیم فارسی ندارد | MIT | سبک‌تر، روی CPU ممکن |
 | Fish Speech / OpenAudio | فارسی تأیید نشد (ادعای «حدود صد زبان» در README برای S2؛ لیست واقعی خوانده نشد) | **Fish Audio Community License**: غیرتجاری و پژوهشی رایگان؛ تجاری فقط زیر آستانهٔ درآمد، و **Hosted Service نیاز به مجوز جدا دارد**. وزن‌های S2-Pro زیر Research License | نیاز به GPU عملاً |
-| Piper و مدل‌های VITS کوچک | صدای فارسی آماده وجود دارد (تأیید نشده در این سند) ولی کلون نیست | MIT یا مجوز هر صدا | سریع روی CPU |
+| Piper و مدل‌های VITS کوچک | صدای فارسی آماده وجود دارد (تأیید شد در فاز 1: `fa_IR` با صداهای amir، ganji، gyro و غیره؛ کلون نیست) | بستهٔ `piper-tts` فعلی GPL-3.0-or-later است (نه MIT)؛ مجوز هر صدا جدا: amir و ganji داده‌ی CC0، gyro «See URL» (تأیید نشد)، magnoliasis بدون مجوز (استفاده نشود) | سریع روی CPU (در فاز 1 حدود 1 ثانیه برای 15 تا 24 ثانیه صدا) |
 
 **جمع‌بندی صادقانه:** هیچ مدل متن‌باز بالا فارسی را رسمی با کلون صدا و بدون GPU نمی‌دهد. تنها راه عملی روی CPU که هم فارسی بدهد و هم صدای مالک را: **زنجیرهٔ دو‌مرحله‌ای**: (1) خواندن با صدای فارسی Edge یا Piper، (2) تبدیل رنگ صدا با OpenVoice به صدای مالک. نتیجه ریتم و تلفظ Edge را دارد و فقط رنگ صدا شبیه مالک است؛ لحن (خبری، گرم) را کنترل نمی‌کند. این را آزمون شنیداری باید بسنجد. مسیر B با XTTS-v2 و Fish Speech برای سرویس عمومی به‌خاطر مجوز مناسب نیست. GPT-SoVITS با آموزش فارسی نیاز به GPU دارد (در سرور نیست؛ اجارهٔ یک‌باره روی ابر ممکن است و فقط یک‌بار هزینه دارد).
 
@@ -262,7 +262,7 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 
 ### طبقه‌بندی (needsFootage)
 
-`none` = بدون هیچ فوتیج ویدیو می‌سازد؛ `optional` = با فوتیج بهتر ولی بدون آن هم کامل؛ `required` = بدون فوتیج بی‌معناست. **طبقه‌بندی بر پایهٔ نام و توضیح بلوک است؛ فاز 1 با اسکریپت `scripts/hyperframes-audit.mjs` HTML هر بلوک را می‌خواند (تگ `video`، `img`، متغیرهای رسانه) و مقدار را قطعی می‌کند (تأیید نشده).** ریسک فارسی/RTL: **ک** کم، **م** متوسط (متن محدود)، **ز** زیاد (حرکت حرف‌به‌حرف یا متن لاتین ثابت).
+`none` = بدون هیچ فوتیج ویدیو می‌سازد؛ `optional` = با فوتیج بهتر ولی بدون آن هم کامل؛ `required` = بدون فوتیج بی‌معناست. **طبقه‌بندی بر پایهٔ نام و توضیح بلوک است؛ فاز 1 با اسکریپت `scripts/hyperframes-audit.mjs` HTML هر بلوک را خواند (تگ `video`، `img`، متغیرهای رسانه، `data-slot`). نتیجه: 375 none، 76 optional، 5 required و 125 اختلاف با ستون زیر؛ ستون زیر از روی نام نوشته شده و در برابر خروجی audit معتبر نیست ([clip-engines-spike-fa.md](./clip-engines-spike-fa.md)).** ریسک فارسی/RTL: **ک** کم، **م** متوسط (متن محدود)، **ز** زیاد (حرکت حرف‌به‌حرف یا متن لاتین ثابت).
 
 | شناسهٔ خانواده | نام فارسی | needsFootage | ورودی‌ها (props) | ریسک | فاز | شناسه‌های رجیستری |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -380,6 +380,8 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 
 ### فاز 1: spike فارسی (HyperFrames و صدا)
 
+نتیجه و آنچه اجرا نشد: [clip-engines-spike-fa.md](./clip-engines-spike-fa.md).
+
 کارها:
 - `deploy/hyperframes/` (تازه): Dockerfile (Node 22.19+، FFmpeg، Chromium)، فونت Vazirmatn محلی، GSAP محلی، اسکریپت رندر یک قالب با JSON props.
 - `deploy/hyperframes/spike/`: سه قالب آزمایشی: یک عنوان، یک متن کلمه‌ای، یک شمارنده/نمودار با برچسب فارسی؛ هر کدام با متن فارسی، عدد فارسی و واژهٔ لاتین.
@@ -460,11 +462,17 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 
 ## آنچه تأیید نشد
 
-- زمان رندر و پایداری HyperFrames روی این سرور (اندازه‌گیری نشد).
-- طبقه‌بندی `needsFootage` تک‌تک 456 مورد (از روی نام‌ها؛ audit در فاز 1).
-- پذیرش `voice_id` سفارشی ElevenLabs در OpenRouter.
-- پشتیبانی فارسی Fish Speech و Piper؛ کیفیت هر مسیر B (فقط با آزمون شنیداری).
+- زمان رندر و پایداری HyperFrames روی این سرور (اندازه‌گیری نشد). فاز 1 فقط در sandbox 8 هسته‌ای اندازه گرفت: سه قالب ساده 30 ثانیه‌ای 5.4 تا 8.5 ثانیه؛ WebGL و بلوک‌های سنگین اندازه گرفته نشد.
+- رندر HyperFrames با `network_mode: none` و ساخت `deploy/hyperframes/Dockerfile` (در sandbox docker کار نمی‌کرد)، و پذیرش Chromium دبیان توسط HyperFrames.
+- رندر فارسی خود بلوک‌های رجیستری (فقط سه قالب spike رندر شد).
+- بررسی چشمی مالک روی خروجی سه قالب (من فریم‌ها را دیدم؛ تصویر مرجع نبود).
+- پذیرش `voice_id` سفارشی ElevenLabs در OpenRouter (اسکریپت آماده، بدون کلید اجرا نشد).
+- کیفیت هر مسیر B و A (فقط با آزمون شنیداری؛ فقط سنجهٔ جانبی Whisper گرفته شد). Fish Speech فارسی هنوز تأیید نشده؛ فارسی Piper تأیید شد.
+- مجوز صدای `gyro` در Piper («See URL») و پیامد GPL-3 بستهٔ `piper-tts` برای سرویس سمت سرور.
+- OpenVoice با صدای واقعی مالک (فقط با مرجع جایگزین اجرا شد).
 - شرایط کامل خدمت ElevenLabs و کلید رایگان Coverr.
+
+تأیید شده در فاز 1: طبقه‌بندی `needsFootage` تک‌تک 456 شناسه از روی HTML (جز اختلاف‌های بالا)؛ سه شناسه نقشه (`chromatic-aberration`، `path-tracing`، `avatar-presenter`) در رجیستری نیستند.
 - مقدار واقعی `maxConcurrent` در production (yaml 2، گفتهٔ مالک 4).
 - وجود ClamAV در استقرار.
 - صفحهٔ سایت hyperframes.heygen.com (کاتالوگ آنلاین) مستقیم خوانده نشد؛ فهرست از `registry/registry.json` و README و مستندات مخزن (حالت main) گرفته شد.

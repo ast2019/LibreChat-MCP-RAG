@@ -7,6 +7,26 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.50] - 2026-12-11
+### Added
+- **HyperFrames Persian spike** (phase 1 of `docs/saas/clip-engines-map-fa.md`, not wired into the app): `deploy/hyperframes`
+  with a Dockerfile (Node 22, Chromium, FFmpeg, not built in the sandbox), a render script that takes a vetted template id
+  and JSON props and validates them against the template's declared variables, and three Persian 720x1280 templates
+  (title, word-by-word captions, counter and bars) using local GSAP and Vazirmatn. Worker tests:
+  `node --test test/*.test.mjs` in `deploy/hyperframes` (one real render test with `HYPERFRAMES_E2E=1`).
+- **Registry audit** `scripts/hyperframes-audit.mjs`: assigns one family and a `needsFootage` value (read from each block's
+  HTML) to every HyperFrames registry id and checks the total against 456. It found 375 none, 76 optional, 5 required.
+- **Voice listening-test harness** `scripts/voice-harness`: eight Persian test texts, sample generation for Edge TTS, Piper
+  and ElevenLabs (through OpenRouter), a blind rating sheet, scoring with the map's thresholds, a Whisper round-trip check,
+  an OpenVoice CPU converter and `probe-elevenlabs-voice.mjs` (custom `voice_id` through OpenRouter; skips without keys).
+- **Spike results** `docs/saas/clip-engines-spike-fa.md` (Persian): what ran, measured numbers, what could not run
+  (offline render, ElevenLabs probe, listening test, owner recordings) and the findings that change the plan.
+### Changed
+- `docs/saas/clip-engines-map-fa.md`: the unverified list and the Piper, `needsFootage` and `voice_id` notes now follow the
+  spike results.
+### Notes
+- No change to the app, API, config schema or any existing service in this version.
+
 ## [0.40.49] - 2026-12-11
 ### Added
 - **Clip engines map** (`docs/saas/clip-engines-map-fa.md`, Persian): the plan for a second render

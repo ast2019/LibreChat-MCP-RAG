@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id":"title","label":"Title","type":"string","default":"رشد کاربران در چهار ماه"},{"id":"labels","label":"Labels separated by |","type":"string","default":"مرداد|شهریور|مهر|Pro"},{"id":"values","label":"Numbers separated by |","type":"string","default":"1200|3450|8900|12500"},{"id":"unit","label":"Unit","type":"string","default":"کاربر"},{"id":"accent","label":"Accent","type":"color","default":"#ffb703"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=720, height=1280" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: 'Vazirmatn';
+        font-weight: 400;
+        src: url('fonts/Vazirmatn-Regular.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Vazirmatn';
+        font-weight: 700;
+        src: url('fonts/Vazirmatn-Bold.ttf') format('truetype');
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 720px; height: 1280px; overflow: hidden;
+        background: #0b1220; color: #f4f6fb;
+        font-family: 'Vazirmatn', sans-serif;
+        direction: rtl;
+      }
+      /* Latin runs and numbers inside Persian text keep their own order. */
+      .t { unicode-bidi: plaintext; text-align: start; }
+      #stage { position: absolute; inset: 0; padding: 120px 56px 0; display: flex; flex-direction: column; gap: 40px; }
+      #title { font-size: 64px; line-height: 1.6; font-weight: 700; }
+      #big { font-size: 150px; line-height: 1.3; font-weight: 700; color: var(--accent); }
+      #unit { font-size: 44px; color: #b9c4dc; margin-top: -30px; }
+      .row { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 18px; }
+      .lbl { font-size: 38px; unicode-bidi: isolate; direction: rtl; text-align: right; }
+      .track { height: 54px; background: #172238; border-radius: 12px; position: relative; overflow: hidden; }
+      .bar { position: absolute; top: 0; bottom: 0; right: 0; width: calc(100% - 150px); background: var(--accent); transform-origin: right center; transform: scaleX(0); border-radius: 12px; }
+      .num { position: absolute; top: 0; bottom: 0; left: 14px; display: flex; align-items: center; font-size: 32px; font-weight: 700; color: #f4f6fb; direction: rtl; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="720" data-height="1280">
+      <div id="stage" class="clip" data-start="0" data-duration="30" data-track-index="0">
+        <div id="title" class="t"></div>
+        <div id="big" class="t"></div>
+        <div id="unit" class="t"></div>
+        <div id="rows"></div>
+      </div>
+    </div>
+    <script>
+      const V = window.__hyperframes.getVariables();
+      const FA = '\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9';
+      const toFa = (s) => String(s).replace(/[0-9]/g, (d) => FA[d]);
+      const faNum = (n) => toFa(Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u066c'));
+      document.documentElement.style.setProperty('--accent', V.accent);
+      document.getElementById('title').textContent = V.title;
+      document.getElementById('unit').textContent = V.unit;
+      const labels = String(V.labels).split('|');
+      const values = String(V.values).split('|').map(Number);
+      const max = Math.max(...values);
+      const rows = document.getElementById('rows');
+      rows.style.display = 'flex'; rows.style.flexDirection = 'column'; rows.style.gap = '34px';
+      const tl = gsap.timeline({ paused: true });
+      const big = document.getElementById('big');
+      const sum = values.reduce((a, b) => a + b, 0);
+      const total = { v: 0 };
+      big.textContent = faNum(0);
+      tl.to(total, { v: sum, duration: 6, ease: 'power2.out', onUpdate: () => { big.textContent = faNum(total.v); } }, 1);
+      values.forEach((val, i) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const lbl = document.createElement('div');
+        lbl.className = 'lbl t';
+        lbl.textContent = labels[i] || '';
+        const track = document.createElement('div');
+        track.className = 'track';
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        const num = document.createElement('div');
+        num.className = 'num t';
+        num.textContent = faNum(0);
+        track.append(bar, num);
+        row.append(lbl, track);
+        rows.appendChild(row);
+        const state = { v: 0 };
+        const at = 1.5 + i * 0.8;
+        tl.to(bar, { scaleX: val / max, duration: 2.5, ease: 'power3.out' }, at)
+          .to(state, { v: val, duration: 2.5, ease: 'power3.out', onUpdate: () => { num.textContent = faNum(state.v); } }, at);
+      });
+      tl.to({}, { duration: 0.001 }, 29.99);
+      window.__timelines = window.__timelines || {};
+      window.__timelines['main'] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
