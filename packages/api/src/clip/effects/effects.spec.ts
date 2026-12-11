@@ -76,6 +76,14 @@ describe('effects catalogue matches the worker (drift guard)', () => {
     expect(names(scene)).toEqual(['durationSec', 'narration', 'props', 'template']);
   });
 
+  it('the site config allows only vetted templates, all of them, and turns the mode on', () => {
+    const yaml = read('config/librechat.saas.yaml');
+    const block = /\n {2}hyperframes:\n([\s\S]*?)\n {2}maxConcurrent:/.exec(yaml)?.[1] ?? '';
+    expect(block).toMatch(/^ {4}enabled: true$/m);
+    const listed = [...block.matchAll(/^ {6}- ([a-z0-9-]+)$/gm)].map((m) => m[1]);
+    expect(listed.sort()).toEqual([...ALL].sort());
+  });
+
   it('the worker refuses the same markup the api refuses', () => {
     const worker = read('deploy/hyperframes/src/catalog.mjs');
     expect(worker).toContain('const MARKUP = /[<>]|javascript:|https?:\\/\\//i;');
