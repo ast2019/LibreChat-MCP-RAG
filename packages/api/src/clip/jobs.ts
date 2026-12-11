@@ -2,10 +2,11 @@ import { logger } from '@librechat/data-schemas';
 import { CLIP_FILE_CONTEXT, MEDIA_TRANSACTION_CONTEXTS } from 'librechat-data-provider';
 import type { MediaJobKind, MediaJobRecord, MediaJobUpdate } from '@librechat/data-schemas';
 import type { TClipToolsConfig, TMediaCredit } from 'librechat-data-provider';
-import type { ClipImageRef, ClipRequest, WorkerJobRequest } from './scene';
+import type { ClipFileCredit, ClipImageRef, ClipRequest, WorkerJobRequest } from './scene';
 import type { RemotionServiceClient, WorkerJobView } from './client';
 import type { ClipImagePick, ClipImageService } from './images';
 import type { ClipNarrationService } from './narration';
+import type { UploadService } from './wizard/upload';
 import type { MediaFetch } from '~/media/types';
 import type { ServerRequest } from '~/types';
 import {
@@ -15,7 +16,9 @@ import {
   searchStock,
   stockKey,
 } from './stock';
+import { creditFile, verifyCredit } from './footage/creditSig';
 import { getSafeErrorMetadata } from '~/utils/errors';
+import { creditLicence } from './footage/licence';
 import { RemotionServiceError } from './client';
 import { recordClipEvent } from './diagnostics';
 import { getClipConfig } from './config';
@@ -88,6 +91,8 @@ export interface ClipJobRunnerDeps {
   fetch?: MediaFetch;
   env?: Record<string, string | undefined>;
   now?: () => Date;
+  /** Uploaded videos (`assetRef` scenes); the worker reads the files from the shared volume */
+  uploads?: Pick<UploadService, 'resolve'>;
 }
 
 /** What a clip job stores in `payload`: the validated request plus render settings. */
@@ -202,7 +207,10 @@ function terminalSubmitCode(error: RemotionServiceError): ClipJobErrorCode | nul
 }
 
 const assetBytes = (assets: WorkerJobRequest['assets']): number =>
-  Object.values(assets).reduce((sum, asset) => sum + Math.floor((asset.base64.length * 3) / 4), 0);
+  Object.values(assets).reduce(
+    (sum, asset) => sum + ('base64' in asset ? Math.floor((asset.base64.length * 3) / 4) : 0),
+    0,
+  );
 
 /**
  * Drives clip jobs: makes the AI images once (saved as the owner's files), resolves the other
@@ -584,6 +592,30 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
     return { assets, lines };
   }
 
+  /** Records an allowed licence credit; returns the text to burn in when the licence needs it. */
+  function keepCredit(
+    credit: ClipFileCredit | undefined,
+    file: string,
+    credits: TMediaCredit[],
+  ): { credit?: string } {
+    const licence = credit ? creditLicence(credit.licence) : null;
+    if (!credit || !licence) {
+      return {};
+    }
+    credits.push({
+      text: credit.text,
+      ...(credit.url ? { url: credit.url } : {}),
+      source: credit.source,
+      licence: credit.licence,
+    });
+    /**
+     * The licence name came back from the client. Only a credit the server signed at pick time
+     * may skip the burn-in, and only on the file it was signed for; any other credit is shown.
+     */
+    const trusted = verifyCredit(deps.env ?? process.env, credit, credit.sig, file);
+    return !trusted || licence.burnCredit ? { credit: credit.text } : {};
+  }
+
   async function buildAssets(
     req: ServerRequest,
     payload: ClipJobPayload,
@@ -608,17 +640,21 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
         if (!file) {
           throw new ClipJobError('image_failed', 'file_missing');
         }
+        /** A picked stock file keeps its licence credit; the licence decides if it is burned in */
+        const burned = keepCredit(ref.credit, creditFile.file(ref.fileId), credits);
         if (IMAGE_TYPES.has(file.type)) {
           assets[ref.id] = {
             kind: 'image',
             mime: file.type,
             base64: file.buffer.toString('base64'),
+            ...burned,
           };
         } else if (VIDEO_TYPES.has(file.type)) {
           assets[ref.id] = {
             kind: 'video',
             mime: file.type,
             base64: file.buffer.toString('base64'),
+            ...burned,
           };
         } else {
           throw new ClipJobError('image_failed', 'file_missing');
@@ -626,6 +662,20 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
       } else if (ref.source === 'ai') {
         /** Made after every other asset loaded, so a missing file costs no AI charge. */
         continue;
+      } else if (ref.source === 'assetRef') {
+        const userId = String((req.user as { id?: string } | undefined)?.id ?? '');
+        const found = deps.uploads
+          ? await deps.uploads.resolve(config.uploads, userId, ref.assetId)
+          : null;
+        if (!config.uploads.enabled || !found) {
+          throw new ClipJobError('image_failed', 'file_missing');
+        }
+        assets[ref.id] = {
+          kind: 'video',
+          mime: 'video/mp4',
+          ref: { userId, assetId: ref.assetId },
+          ...keepCredit(ref.credit, creditFile.asset(ref.assetId), credits),
+        };
       } else if (ref.source === 'svg') {
         /** Sanitized again: the payload is stored, and the worker shows it as an image file only. */
         const cleaned = sanitizeSvg(ref.svg, {

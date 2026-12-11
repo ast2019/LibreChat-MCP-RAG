@@ -1,6 +1,7 @@
 import type { TClipToolsConfig } from 'librechat-data-provider';
 import type { ClipOpenRouterVoice } from './voices';
 import type { ClipTheme } from './themes';
+import { creditLicence } from './footage/licence';
 import { resolveClipTheme } from './themes';
 import { resolveClipVoice } from './voices';
 import { isStockProvider } from './stock';
@@ -68,13 +69,25 @@ export const CLIP_MUSIC_CATEGORIES: Record<ClipMusicTrack, string> = {
 };
 export type ClipAudioMode = 'none' | 'tts' | 'upload';
 
+/** Who made a picked stock file and under which licence; it is shown or stored with the clip. */
+export interface ClipFileCredit {
+  text: string;
+  url?: string;
+  source: string;
+  licence: string;
+  /** Signature the server put on the credit at pick time; without it the credit is always burned in */
+  sig?: string;
+}
+
 /** Where a scene image comes from. */
 export type ClipImageSource =
-  | { source: 'file'; fileId: string }
+  | { source: 'file'; fileId: string; credit?: ClipFileCredit }
   | { source: 'ai'; prompt: string }
   | { source: 'stock'; query: string; provider?: 'pexels' | 'unsplash' | 'pixabay' | 'openverse' }
   /** Sanitized SVG markup (see `svg.ts`), sent to the worker as an image file */
-  | { source: 'svg'; svg: string };
+  | { source: 'svg'; svg: string }
+  /** A video the user uploaded (a converted proxy on the shared volume), by its random id */
+  | { source: 'assetRef'; assetId: string; credit?: ClipFileCredit };
 
 /** An image the job must fetch or generate before the render, by asset id. */
 export type ClipImageRef = { id: string } & ClipImageSource;
@@ -116,13 +129,23 @@ export interface ClipRequest {
   notes: string[];
 }
 
+/**
+ * A file the worker uses. Bytes travel as base64 (the legacy path, capped by `maxAssetMb`); an
+ * uploaded video travels as a `ref` the worker reads from the shared read-only volume.
+ */
+export type WorkerAsset =
+  | { kind: 'image' | 'audio' | 'video'; mime: string; base64: string; credit?: string }
+  | {
+      kind: 'video';
+      mime: 'video/mp4';
+      ref: { userId: string; assetId: string };
+      credit?: string;
+    };
+
 /** The body of `POST /jobs` and `POST /stills` on the worker. */
 export interface WorkerJobRequest {
   storyboard: ClipStoryboard;
-  assets: Record<
-    string,
-    { kind: 'image' | 'audio' | 'video'; mime: string; base64: string; credit?: string }
-  >;
+  assets: Record<string, WorkerAsset>;
   audio: {
     mode: ClipAudioMode | 'scenes';
     voice?: string;
@@ -138,6 +161,7 @@ export interface WorkerJobRequest {
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const FILE_ID = /^[A-Za-z0-9_-]{6,100}$/;
+const ASSET_REF = /^[A-Za-z0-9_-]{8,64}$/;
 const PERSIAN = /[\u0600-\u06FF]/;
 /** Speech rate used to reject narration that cannot fit before anything is rendered. */
 const CHARS_PER_SEC = { fa: 13, en: 15 } as const;
@@ -277,6 +301,48 @@ function strs(
 const icon = (ctx: Ctx, path: string, value: unknown): string | undefined =>
   str(ctx, path, value, 48);
 
+const CREDIT_SOURCES = [
+  'pexels',
+  'unsplash',
+  'pixabay',
+  'openverse',
+  'wikimedia',
+  'nasa',
+  'archive',
+];
+
+/** The credit of a picked stock file, kept only when its source and licence are allowed ones. */
+function fileCredit(value: unknown): ClipFileCredit | undefined {
+  if (!isObj(value) || typeof value.text !== 'string' || typeof value.licence !== 'string') {
+    return undefined;
+  }
+  if (!CREDIT_SOURCES.includes(String(value.source)) || !creditLicence(value.licence)) {
+    return undefined;
+  }
+  const text = [...value.text]
+    .map((ch) => (ch.charCodeAt(0) < 32 ? ' ' : ch))
+    .join('')
+    .trim()
+    .slice(0, 300);
+  if (!text) {
+    return undefined;
+  }
+  let url: string | undefined;
+  try {
+    const parsed = new URL(String(value.url));
+    url = parsed.protocol === 'https:' ? parsed.toString().slice(0, 500) : undefined;
+  } catch {
+    url = undefined;
+  }
+  return {
+    text,
+    ...(url ? { url } : {}),
+    source: String(value.source),
+    licence: value.licence,
+    ...(typeof value.sig === 'string' && value.sig.length <= 100 ? { sig: value.sig } : {}),
+  };
+}
+
 /** `{ source: 'file'|'ai'|'stock', ... }` -> an asset id the worker receives bytes for. */
 function image(ctx: Ctx, path: string, value: unknown, required: boolean): string | undefined {
   if (value == null || value === '') {
@@ -300,7 +366,8 @@ function image(ctx: Ctx, path: string, value: unknown, required: boolean): strin
       return undefined;
     }
     if (fileId) {
-      ctx.images.push({ id, source: 'file', fileId });
+      const credit = fileCredit(value.credit);
+      ctx.images.push({ id, source: 'file', fileId, ...(credit ? { credit } : {}) });
       return id;
     }
     return undefined;
@@ -355,7 +422,25 @@ function image(ctx: Ctx, path: string, value: unknown, required: boolean): strin
     ctx.images.push({ id, source: 'svg', svg: cleaned.svg });
     return id;
   }
-  ctx.p.error(`${path}.source`, 'must be one of file, ai, stock, svg');
+  if (value.source === 'assetRef') {
+    if (!ctx.config.uploads.enabled) {
+      ctx.p.error(path, 'video uploads are turned off on this deployment');
+      return undefined;
+    }
+    /** `asset_id` like `file_id`; `assetId` as the upload endpoint answers it */
+    const assetId = str(ctx, `${path}.asset_id`, value.asset_id ?? value.assetId, 64, true);
+    if (assetId && !ASSET_REF.test(assetId)) {
+      ctx.p.error(`${path}.asset_id`, 'is not a valid upload id');
+      return undefined;
+    }
+    if (assetId) {
+      const credit = fileCredit(value.credit);
+      ctx.images.push({ id, source: 'assetRef', assetId, ...(credit ? { credit } : {}) });
+      return id;
+    }
+    return undefined;
+  }
+  ctx.p.error(`${path}.source`, 'must be one of file, ai, stock, svg, assetRef');
   return undefined;
 }
 

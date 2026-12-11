@@ -457,3 +457,37 @@ Mongo، Docker، مسیر موفق Higgsfield، و تعامل واقعی منو�
 | LottieFiles | باندل نشد | [Lottie Simple License](https://lottiefiles.com/page/license): استفادهٔ تجاری آزاد است ولی بازتوزیع باید با همان مجوز باشد و جمعآوری برای سرویس رقیب ممنوع است؛ نیاز به تأیید مالک |
 | Open Peeps | باندل نشد | [CC0](https://www.openpeeps.com/)؛ بستهٔ SVG دانلود و بررسی نشده است |
 | Phosphor، Lucide، Tabler | باندل با npm | MIT، ISC، MIT؛ در `LICENSES.md` |
+
+### منبع‌های فوتیج بدون کلید (فاز 2)
+
+- **اهرم‌ها:** `clipTools.footage.sources.{wikimedia,nasa,archive}` (هر سه پیش‌فرض خاموش)، `footage.archiveCollections` (فهرست سفید شناسهٔ مجموعه‌های Internet Archive؛ خالی یعنی آرشیو خاموش)، `footage.archiveMaxMb` (پیش‌فرض 25) و `footage.thumbMaxKb` (پیش‌فرض 400)، `footage.maxCandidates` (پیش‌فرض 6)، `footage.contact` (ایمیل یا نشانی که به User-Agent اضافه می‌شود)، `footage.timeoutSec` و `footage.minIntervalMs` (فاصلهٔ دو فراخوانی به یک میزبان).
+- **فعال بودن هر منبع فقط از محیط و yaml:** `PEXELS_API_KEY`، `UNSPLASH_ACCESS_KEY` و `PIXABAY_API_KEY` اگر ست باشند همان منبع روشن است (به شرط سوئیچ yaml)؛ Openverse، Wikimedia و NASA بدون کلید هستند. `GET /api/clip/wizard/config` در `imageSources.stockProviders` منبع‌های کلیددار و در `imageSources.footageSources` منبع‌های بدون کلید فعال را برمی‌گرداند.
+- **مجوز:** فقط CC0، Public Domain، CC BY و CC BY-SA. Wikimedia از `LicenseShortName` خوانده می‌شود و NC، ND، GFDL و Fair use رد می‌شوند. Archive از `licenseurl` خود آیتم خوانده می‌شود و باید در مجموعهٔ فهرست سفید باشد. NASA با اعتبار «Source: NASA» و یادداشت عدم تأیید از سوی NASA می‌آید؛ کتابخانهٔ NASA برای هر فایل مجوز جداگانه نمی‌دهد و مواد شخص ثالث را علامت نمی‌زند (تأیید نشده که هیچ آیتمی شخص ثالث نباشد).
+- **CC BY و CC BY-SA** اعتبار را روی خود ویدیو می‌گیرند (حداکثر 80 نویسه در رندر؛ متن کامل در `MediaJob.credits` می‌ماند). شرط Share-Alike برای ویدیوی ساخته‌شده بررسی حقوقی نشده است.
+- **جستجو:** یک فراخوانی `stock-search` همهٔ منبع‌های فعال را می‌پرسد، یکی‌یکی از هر منبع برمی‌دارد و تا `maxCandidates` نامزد برمی‌گرداند. هر نامزد `licence` و اعتبار دارد. `stock-pick` همان آیتم را با `provider` و `sourceIndex` از سمت سرور دانلود می‌کند و اعتبار و مجوز را روی صحنه (`image.credit`) نگه می‌دارد.
+- **Wikimedia ویدیو:** فقط `video/mp4` پذیرفته می‌شود؛ بیشتر ویدیوهای Commons webm هستند و کنار گذاشته می‌شوند. دانلود فقط از `upload.wikimedia.org`، `thumb.wikimedia.org`، `images-assets.nasa.gov` و `archive.org`.
+- **آزمون روی production:** `PEXELS_API_KEY=... UNSPLASH_ACCESS_KEY=... PIXABAY_API_KEY=... FOOTAGE_ARCHIVE_COLLECTIONS=id1,id2 FOOTAGE_CONTACT=ops@example.com node scripts/footage-probe.mjs "sea waves"` (با `--json` خروجی ماشینی). منبعی که کلیدش ست نیست رد می‌شود؛ تعداد نتیجه و مجوزها چاپ می‌شود؛ هیچ فایلی دانلود نمی‌شود.
+
+## فیلم آماده و آپلود ویدیو در صحنه (۰.۴۰.۵۱)
+
+در مرحلهٔ استوری‌بورد، هر صحنهٔ تصویری گزینهٔ تازهٔ «فیلم (آرشیو یا فیلم خودم)» دارد (`client/src/components/ClipWizard/Footage.tsx`، داخل `SceneImage.tsx`).
+
+- **جست‌وجوی فیلم:** یک عبارت می‌نویسید؛ سرور همهٔ منبع‌های فعال را می‌پرسد (`stock-search` با `media: 'video'`) و تا ۶ نامزد برمی‌گرداند. زیر هر نامزد نام سازنده و مجوز دیده می‌شود. با «استفاده از این فیلم» همان آیتم از سمت سرور دانلود می‌شود (`stock-pick` با `provider` و `sourceIndex`). وقتی آپلود روشن است، فیلم به proxy تبدیل می‌شود و صحنه `{ source: 'assetRef', asset_id, credit }` می‌گیرد؛ وگرنه `{ source: 'file', file_id, credit }`. مجوز و اعتبار روی صحنه می‌ماند و CC BY و CC BY-SA زیر ویدیو چاپ می‌شود (برای `assetRef` هم، از ۰.۴۰.۵۱).
+- **آپلود ویدیوی خودم:** فایل با فرم چندبخشی به `POST /api/clip/wizard/upload` می‌رود؛ نوار پیشرفت درصد ارسال را نشان می‌دهد و پس از ۱۰۰٪ پیام «در حال آماده‌سازی» تا پایان تبدیل ffmpeg دیده می‌شود. فایل بزرگ‌تر از `uploads.maxUploadMb` در مرورگر هم رد می‌شود. خطاهای سرور (`invalid_video`، `upload_too_large`، `upload_too_long`، `upload_quota`) با متن فارسی نشان داده می‌شوند. صدای ویدیوی کاربر استفاده نمی‌شود.
+- **بدون فیلم:** وقتی صحنه تصویر دارد، دکمهٔ «بدون فیلم برای این صحنه» آن را برمی‌دارد.
+- **چه چیزی پنهان می‌شود:** `GET config` حالا `uploads: { enabled, maxUploadMb, maxSeconds }` هم می‌دهد. اگر `uploads.enabled` خاموش باشد (پیش‌فرض)، دکمهٔ آپلود نیست؛ اگر نه کلید Pexels و نه هیچ `imageSources.footageSources` فعال نباشد، جست‌وجوی فیلم نیست؛ اگر هیچ‌کدام نباشد، گزینهٔ «فیلم» در فهرست نمی‌آید.
+- **وضعیت پیشرفت و نامزد‌ها** در اتم‌های Jotai (`clipWizardFootageHitsAtom`، `clipWizardFootageProgressAtom`) می‌مانند و با بازنشانی ویزارد پاک می‌شوند.
+- **آزموده نشده:** ظاهر صفحه در مرورگر دیده نشد؛ فقط Jest (`__tests__/Footage.spec.tsx`). آپلود واقعی ۲۰۰ مگابایتی روی production با `scripts/upload-probe.mjs` باید اجرا شود.
+
+
+### یادداشت بازبینی فاز ۲ (امضای اعتبار)
+
+- هنگام انتخاب فایل، سرور `credit` را با HMAC (کلید `CREDS_KEY` یا `JWT_SECRET`) امضا می‌کند و `sig` را همراه صحنه برمی‌گرداند. در ساخت ویدیو فقط اعتبار امضاشده می‌تواند بدون حک‌شدن روی ویدیو بماند؛ اعتبار بدون امضا یا دستکاری‌شده همیشه روی ویدیو حک می‌شود.
+- پروندهٔ آپلودی که به پروژه‌ای موجود وصل است بعد از TTL هم قابل استفاده می‌ماند؛ پروندهٔ منقضی بدون پروژه شمرده نمی‌شود و حذف می‌شود.
+- امضای اعتبار به خود فایل هم بسته است (`file:<file_id>` برای فایل ذخیره‌شده و `asset:<asset_id>` برای proxy). اعتبار امضاشدهٔ CC0 یا NASA که روی صحنهٔ فایل دیگری گذاشته شود تأیید نمی‌شود و اعتبار آن فایل حک می‌شود. چرخش `CREDS_KEY` یا `JWT_SECRET` امضاهای ذخیره‌شده را باطل می‌کند؛ پیش‌نویس‌های قدیمی اعتبارشان حک می‌شود (جهت امن).
+- وقتی آپلود رد می‌شود (مثلاً `upload_too_large`) و بدنه کامل خوانده نشده، سرور پاسخ را با `Connection: close` می‌فرستد و تا ۲ ثانیه پس از ارسال پاسخ سوکت را نمی‌بندد؛ خواندن بدنه بعد از ۱ مگابایت متوقف می‌شود، پس کلاینت کد خطا را می‌گیرد و ریست نمی‌بیند.
+- `ffprobe` هم مثل `ffmpeg` داخل `uploads.maxConversions` اجرا می‌شود. پروندهٔ آپلودی که یک کار صف‌بسته یا در حال اجرا به آن ارجاع دارد (`assetRef`) با گذشت TTL حذف نمی‌شود و بعد از پایان کار پاک می‌شود.
+- ریدایرکت دانلود ویدیو فقط داخل میزبان‌های همان منبع دنبال می‌شود (Pexels فقط Pexels/Vimeo CDN، Wikimedia فقط Wikimedia، Archive فقط archive.org، NASA فقط NASA).
+- **دسترسی حجم مشترک `clip-assets`:** `api` (کاربر `node`) روی آن می‌نویسد و `remotion` فقط می‌خواند. پوشهٔ ریشه در ایمیج `1777` (Dockerfile.multi) یا مالک `node` (Dockerfile) است؛ پوشهٔ هر کاربر `0755` و هر فایل `0644` ساخته می‌شود تا کاربر دیگرِ remotion بتواند بخواند. اگر حجم را قبلاً با مالک `root` ساخته باشید، `api` نمی‌تواند بنویسد: `docker compose run --rm --user root api chown -R node:node /data/clip-assets`.
+- **`busboy`:** `packages/api` آن را import می‌کند ولی فقط `multer` (در `api/package.json`) آن را اعلام می‌کند. `package-lock.json` فقط یک نسخه دارد، `node_modules/busboy` 1.6.0، و `Dockerfile.multi` با `npm ci` از ریشهٔ workspace نصب می‌کند (همهٔ `package.json`های workspace کپی می‌شوند)، پس در ایمیج همان نسخه بالا می‌آید و `npm ci --omit=dev` هم آن را نگه می‌دارد چون وابستگی تولیدی multer است. اعلام مستقیم در `packages/api/package.json` به تغییر قفل نیاز دارد و اینجا انجام نشد؛ تست `busboy dependency` در `upload.spec.ts` اگر نسخهٔ قابل دسترس از `packages/api` دیگر 1.x نباشد می‌شکند.
+- ویدیوی Wikimedia فقط `video/mp4` را می‌پذیرد؛ با شبکهٔ واقعی تأیید نشد (Commons به محدودیت نرخ خورد)، پس نتیجهٔ جست‌وجوی ویدیو در تولید باید دیده شود.

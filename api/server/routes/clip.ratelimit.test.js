@@ -14,7 +14,10 @@ const mockWizard = {
 };
 
 jest.mock('@librechat/data-schemas', () => ({ logger: { error: jest.fn() } }));
-jest.mock('@librechat/api', () => ({ limiterCache: () => undefined }));
+jest.mock('@librechat/api', () => ({
+  limiterCache: () => undefined,
+  sendWizardReply: (req, res, reply) => res.status(reply.status).json(reply.body),
+}));
 jest.mock('~/server/middleware', () => ({
   requireJwtAuth: (req, res, next) => {
     req.user = { id: req.headers['x-user'] || 'u1' };

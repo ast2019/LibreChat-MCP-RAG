@@ -9,6 +9,7 @@ const {
   clipWizardTtsTextLimiter,
   clipWizardLlmLimiter,
 } = require('~/server/middleware/limiters/clipWizardLimiters');
+const { sendWizardReply } = require('@librechat/api');
 const { clipWizard } = require('~/server/services/Clip');
 
 const router = express.Router();
@@ -21,7 +22,7 @@ router.use('/wizard', clipWizardLimiter);
 const handle = (name, run) => async (req, res) => {
   try {
     const reply = await run(req);
-    res.status(reply.status).json(reply.body);
+    sendWizardReply(req, res, reply);
   } catch (error) {
     logger.error(`[clip] wizard ${name} failed`, error);
     res.status(500).json({ error: { code: 'server_error' } });
@@ -100,6 +101,12 @@ router.post(
   '/wizard/scene-upload',
   clipWizardStyleLimiter,
   handle('scene-upload', (req) => clipWizard.sceneUpload(req)),
+);
+/** Streamed multipart video upload: the body is read as a stream in `@librechat/api`, not parsed here. */
+router.post(
+  '/wizard/upload',
+  clipWizardStyleLimiter,
+  handle('upload', (req) => clipWizard.upload(req)),
 );
 router.post(
   '/wizard/voice-upload',

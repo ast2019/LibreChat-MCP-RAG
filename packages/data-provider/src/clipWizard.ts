@@ -17,6 +17,10 @@ export const CLIP_WIZARD_ERROR_CODES = [
   'topic_too_long',
   'invalid_image',
   'invalid_audio',
+  'invalid_video',
+  'upload_too_large',
+  'upload_too_long',
+  'upload_quota',
   'not_found',
   'project_limit',
   'version_conflict',
@@ -229,6 +233,10 @@ export const clipWizardConfigResponseSchema = z.object({
     maxUploadMb: z.number(),
     maxSeconds: z.number(),
   }),
+  /** Own video upload (`clipTools.uploads`); off by default */
+  uploads: z
+    .object({ enabled: z.boolean(), maxUploadMb: z.number(), maxSeconds: z.number() })
+    .optional(),
   /** Key-frame previews are on (`clipTools.preview`) */
   preview: z.boolean(),
   /** Background tracks the user may pick; empty when `clipTools.music` is off */
@@ -241,6 +249,8 @@ export const clipWizardConfigResponseSchema = z.object({
     stock: z.boolean(),
     /** The stock sources this server can use right now (pexels, unsplash, pixabay, openverse) */
     stockProviders: z.array(z.string()).optional(),
+    /** Open-licence sources switched on (wikimedia, nasa, archive); they need no key */
+    footageSources: z.array(z.string()).optional(),
     /** Pexels Videos when the Pexels key is set (same key as photos) */
     stockVideos: z.boolean().optional(),
     ai: z.boolean(),
@@ -632,12 +642,34 @@ export type TClipWizardSceneAiResponse = {
   credits: number;
 };
 
+export const clipWizardStockSources = [
+  'pexels',
+  'unsplash',
+  'pixabay',
+  'openverse',
+  'wikimedia',
+  'nasa',
+  'archive',
+] as const;
+
+export type TClipWizardStockSource = (typeof clipWizardStockSources)[number];
+
+/** The credit a picked stock item carries on its scene. */
+export type TClipWizardStockCredit = {
+  text: string;
+  url?: string;
+  source: TClipWizardStockSource;
+  licence: string;
+  /** Signed by the server at pick time; the scene sends it back unchanged */
+  sig?: string;
+};
+
 /** Search stock photo or video sources for a scene; free for the user, nothing is downloaded yet. */
 export const clipWizardStockSearchRequestSchema = z.object({
   query: z.string().trim().min(1).max(80),
   aspectRatio: z.enum(clipWizardAspectRatios).optional(),
   /** Prefer one source when it is enabled; otherwise the server picks the first enabled one */
-  provider: z.enum(['pexels', 'unsplash', 'pixabay', 'openverse']).optional(),
+  provider: z.enum(clipWizardStockSources).optional(),
   /** Photos by default; videos need Pexels and `stockVideos` on the config */
   media: z.enum(['photo', 'video']).default('photo'),
 });
@@ -647,17 +679,21 @@ export type TClipWizardStockSearchRequest = z.infer<typeof clipWizardStockSearch
 export type TClipWizardStockSearchHit = {
   /** Index in this response; the client sends it back when picking */
   id: number;
-  provider: 'pexels' | 'unsplash' | 'pixabay' | 'openverse';
+  provider: TClipWizardStockSource;
   query: string;
   /** JPEG/PNG/WebP preview as base64 (CSP-safe; never an external URL) */
   thumbBase64: string;
   thumbMime: string;
   creditText: string;
+  /** Licence name, e.g. `CC BY-SA 4.0` */
+  licence?: string;
+  /** Position in this source's own list; send it back as `sourceIndex` to pick this exact item */
+  sourceIndex?: number;
   media: 'photo' | 'video';
 };
 
 export type TClipWizardStockSearchResponse = {
-  provider: 'pexels' | 'unsplash' | 'pixabay' | 'openverse';
+  provider: TClipWizardStockSource;
   media: 'photo' | 'video';
   results: TClipWizardStockSearchHit[];
 };
@@ -670,19 +706,26 @@ export const clipWizardStockPickRequestSchema = z.object({
   query: z.string().trim().min(1).max(80),
   /** Index from the matching stock-search response */
   id: z.number().int().min(0).max(14),
+  /** Position in the named source's list (from the hit); wins over `id` when set */
+  sourceIndex: z.number().int().min(0).max(14).optional(),
   aspectRatio: z.enum(clipWizardAspectRatios).optional(),
-  provider: z.enum(['pexels', 'unsplash', 'pixabay', 'openverse']).optional(),
+  provider: z.enum(clipWizardStockSources).optional(),
   media: z.enum(['photo', 'video']).default('photo'),
 });
 
 export type TClipWizardStockPickRequest = z.infer<typeof clipWizardStockPickRequestSchema>;
 
 export type TClipWizardStockPickResponse = {
+  /** Empty when the video was converted to a proxy: use `assetId` */
   fileId: string;
+  /** The proxy of a picked stock video, when uploads are on (`{ source: 'assetRef' }`) */
+  assetId?: string;
   mime: string;
   /** Raster preview bytes for photos; empty for videos (the UI keeps the search thumb) */
   base64: string;
   creditText: string;
+  /** Who made it and under what licence; kept on the scene so the clip credits it */
+  credit?: TClipWizardStockCredit;
   media: 'photo' | 'video';
 };
 
@@ -693,6 +736,19 @@ export const clipWizardVoiceUploadRequestSchema = z.object({
 });
 
 export type TClipWizardVoiceUploadRequest = z.infer<typeof clipWizardVoiceUploadRequestSchema>;
+
+export type TClipWizardUploadResponse = {
+  /** Random id of the converted file; a scene uses it as `{ source: 'assetRef', assetId }` */
+  assetId: string;
+  /** Length read by ffprobe, in seconds */
+  durationSec: number;
+  /** Size of the converted file */
+  bytes: number;
+  width: number;
+  height: number;
+  /** When cleanup removes the file unless a project still holds it (ms since epoch) */
+  expiresAt: number;
+};
 
 export type TClipWizardVoiceUploadResponse = {
   /** The owner's file id, sent back as `settings.ownVoice.fileId` */

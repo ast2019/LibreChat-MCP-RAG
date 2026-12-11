@@ -22,6 +22,7 @@ import {
   clipWizardSceneImagePreviewAtom,
   clipWizardStoryboardAtom,
 } from '~/store/clipWizard';
+import Footage, { footageOffered } from './Footage';
 import { clipWizardErrorCode } from './errors';
 import { useClipWizardModel } from './Model';
 import { useLocalize } from '~/hooks';
@@ -30,7 +31,7 @@ import Notice from './Notice';
 /** Scene types that can carry a picture. */
 export const IMAGE_SCENES: ReadonlySet<string> = new Set(['image', 'split', 'logo']);
 
-type Kind = 'svg' | 'ai' | 'upload' | 'stock';
+type Kind = 'svg' | 'ai' | 'upload' | 'stock' | 'footage';
 type StockMedia = 'photo' | 'video';
 type StockProvider = 'pexels' | 'unsplash' | 'pixabay' | 'openverse';
 type Picture = Record<string, unknown>;
@@ -60,7 +61,8 @@ export const sceneImagesOffered = (config: TClipWizardConfigResponse): boolean =
   config.sceneImages.upload ||
   config.imageSources.ai ||
   config.imageSources.higgsfield ||
-  config.imageSources.stock;
+  config.imageSources.stock ||
+  footageOffered(config);
 
 /**
  * The picture of one scene. SVG and AI are made now so the user sees the result before the clip
@@ -98,6 +100,7 @@ export default function SceneImage({
     ...(config.sceneImages.svg ? (['svg'] as const) : []),
     ...(config.imageSources.stock ? (['stock'] as const) : []),
     ...(aiOffered ? (['ai'] as const) : []),
+    ...(footageOffered(config) ? (['footage'] as const) : []),
     ...(config.sceneImages.upload ? (['upload'] as const) : []),
   ];
   /** When settings chose archive photos, open each scene on stock search (incl. Unsplash). */
@@ -145,6 +148,7 @@ export default function SceneImage({
     stock: localize('com_clipwizard_img_kind_stock'),
     ai: localize('com_clipwizard_img_kind_ai'),
     upload: localize('com_clipwizard_img_kind_upload'),
+    footage: localize('com_clipwizard_img_kind_footage'),
   };
 
   const clearPicture = () => {
@@ -304,6 +308,7 @@ export default function SceneImage({
         query: hit.query,
         id: hit.id,
         provider: hit.provider,
+        ...(hit.sourceIndex != null ? { sourceIndex: hit.sourceIndex } : {}),
         media,
         ...(ratio ? { aspectRatio: ratio } : {}),
       },
@@ -314,7 +319,11 @@ export default function SceneImage({
           } else {
             setPreview(`data:${result.mime};base64,${result.base64}`);
           }
-          onChange({ source: 'file', file_id: result.fileId });
+          onChange({
+            source: 'file',
+            file_id: result.fileId,
+            ...(result.credit ? { credit: result.credit } : {}),
+          });
         },
         onError: (err) => setError(clipWizardErrorCode(err)),
       },
@@ -359,6 +368,9 @@ export default function SceneImage({
     if (source === 'stock') {
       return localize('com_clipwizard_img_current_stock');
     }
+    if (source === 'assetRef') {
+      return localize('com_clipwizard_footage_current');
+    }
     if (source === 'file') {
       return localize('com_clipwizard_img_current_file');
     }
@@ -387,7 +399,7 @@ export default function SceneImage({
           : localize('com_clipwizard_img_ai_now_cost_unknown')}
       </p>
     );
-  } else if (kind === 'upload') {
+  } else if (kind === 'upload' || kind === 'footage') {
     kindCost = null;
   }
 
@@ -455,6 +467,16 @@ export default function SceneImage({
           variant="field"
         />
       </div>
+      {kind === 'footage' ? (
+        <Footage
+          config={config}
+          index={index}
+          aspectRatio={ratio}
+          hasPicture={Boolean(current)}
+          onChange={onChange}
+          onPreview={setPreview}
+        />
+      ) : null}
       {kind === 'upload' ? (
         <div className="flex flex-col gap-1">
           <input
@@ -495,7 +517,8 @@ export default function SceneImage({
             </p>
           ) : null}
         </div>
-      ) : (
+      ) : null}
+      {kind !== 'upload' && kind !== 'footage' ? (
         <div className="flex flex-col gap-2">
           {kind === 'stock' ? (
             <div
@@ -691,7 +714,7 @@ export default function SceneImage({
             </p>
           ) : null}
         </div>
-      )}
+      ) : null}
       {error ? <Notice code={error} /> : null}
     </fieldset>
   );

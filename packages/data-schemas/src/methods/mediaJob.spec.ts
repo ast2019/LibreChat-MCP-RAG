@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { MediaJobMethods } from './mediaJob';
-import { createMediaJobMethods } from './mediaJob';
 import { createMediaJobModel } from '~/models/mediaJob';
+import { createMediaJobMethods } from './mediaJob';
 
 let server: MongoMemoryServer;
 let methods: MediaJobMethods;
@@ -143,6 +143,19 @@ describe('clip jobs', () => {
     expect(await methods.countPendingMediaJobs(user, 'clip')).toBe(0);
     const again = await methods.requestMediaJobCancel(job.id, user);
     expect(again?.status).toBe('failed');
+  });
+
+  it('finds a pending clip job that uses an uploaded asset, and not a finished or foreign one', async () => {
+    const user = new mongoose.Types.ObjectId().toString();
+    const payload = {
+      request: { images: [{ id: 'img0', source: 'assetRef', assetId: 'asset1234' }] },
+    };
+    const job = await methods.createMediaJob({ ...clip(), user, payload });
+    expect(await methods.hasPendingClipJobWithAsset(user, 'asset1234')).toBe(true);
+    expect(await methods.hasPendingClipJobWithAsset(user, 'other5678')).toBe(false);
+    expect(await methods.hasPendingClipJobWithAsset(owner, 'asset1234')).toBe(false);
+    await methods.updateMediaJob(job.id, { status: 'completed' });
+    expect(await methods.hasPendingClipJobWithAsset(user, 'asset1234')).toBe(false);
   });
 
   it('a cancel request on a video job is refused and does not move its next poll', async () => {

@@ -32,8 +32,22 @@ export type { ClipImageService, ClipImageServiceDeps, ClipImagePick } from './im
 export { createClipNarrationService, chunkNarration } from './narration';
 export type { ClipNarrationService, ClipNarrationServiceDeps } from './narration';
 export { resolveClipVoice, describeClipVoices } from './voices';
-export { createClipWizard, createWizardLlm } from './wizard';
-export type { ClipWizard, ClipWizardDeps, WizardLlm, WizardLlmDeps } from './wizard';
+export {
+  createClipWizard,
+  createWizardLlm,
+  createUploadService,
+  createFfmpegRunners,
+  ffmpegPathsFromEnv,
+  sendWizardReply,
+} from './wizard';
+export type {
+  ClipWizard,
+  ClipWizardDeps,
+  UploadService,
+  UploadSettings,
+  WizardLlm,
+  WizardLlmDeps,
+} from './wizard';
 export type { ClipFile, ClipToolDeps } from './tools';
 export type { ClipAttachment } from './attachments';
 export type {

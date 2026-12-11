@@ -6,6 +6,8 @@ FROM node:24.22.1-alpine AS node
 RUN apk upgrade --no-cache
 RUN apk add --no-cache bash jemalloc
 RUN apk add --no-cache python3 py3-pip uv
+# ffmpeg and ffprobe for the clip builder's video uploads (proxy conversion); paths: CLIP_FFMPEG_PATH, CLIP_FFPROBE_PATH
+RUN apk add --no-cache ffmpeg
 # Tesseract OCR (Persian + English) from pinned, checksum-verified tessdata_fast; see Dockerfile.multi.
 ARG TESSDATA_FAST_COMMIT=87416418657359cb625c412a48b6e1d6d41c29bd
 ENV TESSDATA_PREFIX=/usr/share/tessdata
@@ -36,6 +38,7 @@ ARG NPM_CI_TIMEOUT_SECONDS=1500
 ARG NPM_CI_ATTEMPTS=2
 
 RUN mkdir -p /app && chown node:node /app
+RUN mkdir -p /data/clip-assets && chown node:node /data/clip-assets
 WORKDIR /app
 
 USER node

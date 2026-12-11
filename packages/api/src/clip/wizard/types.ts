@@ -3,11 +3,13 @@ import type {
   TClipWizardIssue,
   TClipWizardScriptLimits,
 } from 'librechat-data-provider';
+import type { ClipProjectMethods, MediaJobRecord } from '@librechat/data-schemas';
 import type { ClipNarrationService } from '../narration';
 import type { WorkerJobRequest } from '../scene';
-import type { ClipProjectMethods, MediaJobRecord } from '@librechat/data-schemas';
-import type { ServerRequest } from '~/types';
+import type { MediaFetch } from '~/media/types';
 import type { ClipStartDeps } from '../start';
+import type { UploadService } from './upload';
+import type { ServerRequest } from '~/types';
 import type { WorkerStill } from '../client';
 import type { WizardLlm } from './llm';
 
@@ -15,6 +17,8 @@ import type { WizardLlm } from './llm';
 export interface WizardReply<T = unknown> {
   status: number;
   body: T;
+  /** The request body was left unread: send the reply, then close the connection (see `sendWizardReply`) */
+  closeConnection?: boolean;
 }
 
 export type WizardErrorBody = {
@@ -59,12 +63,16 @@ export interface ClipWizardDeps extends ClipStartDeps {
   projects?: ClipProjectStore;
   /** A render job when it belongs to the user (refreshes a project part's status) */
   findMediaJob?: (jobId: string, userId: string) => Promise<MediaJobRecord | null>;
+  /** Whether a pending clip job uses an uploaded video; keeps its file past the TTL */
+  hasPendingClipJobWithAsset?: (userId: string, assetId: string) => Promise<boolean>;
   /** The sample voice and charging; the wizard needs it for paid voices */
   narration?: ClipNarrationService;
   /** The model calls behind draft and chat; absent when not wired */
   llm?: WizardLlm;
   findBalanceByUser: (userId: string) => Promise<{ packId?: string | null } | null>;
   env?: Record<string, string | undefined>;
+  /** The HTTP client for stock and footage sources; the global `fetch` when absent */
+  fetch?: MediaFetch;
   /** The persisted voice sample store; samples live in process memory only when absent */
   voiceSamples?: ClipVoiceSampleStore;
   /** Saves a user's uploaded picture as their own file (owner-scoped); absent when not wired */
@@ -72,6 +80,8 @@ export interface ClipWizardDeps extends ClipStartDeps {
     req: ServerRequest,
     file: { buffer: Buffer; type: string; filename: string },
   ) => Promise<{ file_id: string }>;
+  /** The user video store (streamed upload, proxy, quota, TTL); built from the environment when absent */
+  uploads?: UploadService;
   /** The persisted image model sample store; process memory only when absent */
   modelSamples?: ClipModelSampleStore;
   /** Renders key frames on the render worker (`POST /stills`); the worker client when absent */
@@ -100,6 +110,10 @@ export const STATUS: Record<TClipWizardErrorCode, number> = {
   topic_too_long: 422,
   invalid_image: 422,
   invalid_audio: 422,
+  invalid_video: 422,
+  upload_too_large: 413,
+  upload_too_long: 422,
+  upload_quota: 422,
   not_found: 404,
   project_limit: 409,
   version_conflict: 409,
