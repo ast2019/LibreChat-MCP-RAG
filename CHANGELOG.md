@@ -7,6 +7,19 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.49] - 2026-12-11
+### Added
+- **Clip engines map** (`docs/saas/clip-engines-map-fa.md`, Persian): the plan for a second render
+  engine (HyperFrames, open source, Apache 2.0) behind functional mode cards, per-scene footage
+  candidates from several sources plus a user upload of up to 200 MB and 3 minutes (streamed to
+  disk, referenced by id instead of base64), ten curated voices (ElevenLabs and self-hosted paths,
+  recording guide, Persian listening test), the full HyperFrames catalogue with `needsFootage`,
+  config levers, security rules, risks, a test plan and five phases (Persian spike, footage and
+  upload, ten voices, HyperFrames templates, the rest). Source licences were read from the
+  official pages; what could not be verified is listed at the end of the document.
+### Notes
+- Documentation only: no code, config or behaviour changes in this version.
+
 ## [0.40.48] - 2026-12-02
 ### Removed
 - **Local translation model** (`hivegpt-translate`, `translategemma:12b`) and everything added for
