@@ -85,7 +85,7 @@ export type ClipImageSource =
   /** Sanitized SVG markup (see `svg.ts`), sent to the worker as an image file */
   | { source: 'svg'; svg: string }
   /** A video the user uploaded (a converted proxy on the shared volume), by its random id */
-  | { source: 'assetRef'; assetId: string };
+  | { source: 'assetRef'; assetId: string; credit?: ClipFileCredit };
 
 /** An image the job must fetch or generate before the render, by asset id. */
 export type ClipImageRef = { id: string } & ClipImageSource;
@@ -431,7 +431,8 @@ function image(ctx: Ctx, path: string, value: unknown, required: boolean): strin
       return undefined;
     }
     if (assetId) {
-      ctx.images.push({ id, source: 'assetRef', assetId });
+      const credit = fileCredit(value.credit);
+      ctx.images.push({ id, source: 'assetRef', assetId, ...(credit ? { credit } : {}) });
       return id;
     }
     return undefined;

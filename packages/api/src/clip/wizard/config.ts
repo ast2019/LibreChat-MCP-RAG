@@ -105,6 +105,11 @@ export function wizardConfigBody(
       maxUploadMb: config.wizard.ownVoice.maxUploadMb,
       maxSeconds: Math.min(config.wizard.ownVoice.maxSeconds, config.maxDurationSec),
     },
+    uploads: {
+      enabled: config.uploads.enabled,
+      maxUploadMb: config.uploads.maxUploadMb,
+      maxSeconds: config.uploads.maxSeconds,
+    },
     preview: config.preview,
     music: config.music ? [...CLIP_MUSIC_TRACKS] : [],
     ...(config.music ? { musicCategories: { ...CLIP_MUSIC_CATEGORIES } } : {}),

@@ -233,6 +233,10 @@ export const clipWizardConfigResponseSchema = z.object({
     maxUploadMb: z.number(),
     maxSeconds: z.number(),
   }),
+  /** Own video upload (`clipTools.uploads`); off by default */
+  uploads: z
+    .object({ enabled: z.boolean(), maxUploadMb: z.number(), maxSeconds: z.number() })
+    .optional(),
   /** Key-frame previews are on (`clipTools.preview`) */
   preview: z.boolean(),
   /** Background tracks the user may pick; empty when `clipTools.music` is off */

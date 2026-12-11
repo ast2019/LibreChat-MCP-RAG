@@ -243,6 +243,17 @@ describe('uploaded video scene source (assetRef)', () => {
     ]);
   });
 
+  it('keeps the licence credit of a picked stock video and drops a disallowed one', () => {
+    const credit = { text: 'Jo / CC BY 4.0', source: 'wikimedia', licence: 'CC BY 4.0' };
+    expect(ok(board({ source: 'assetRef', asset_id: id, credit }), on).images).toEqual([
+      { id: 'img0', source: 'assetRef', assetId: id, credit },
+    ]);
+    const bad = { ...credit, licence: 'CC BY-NC 4.0' };
+    expect(ok(board({ source: 'assetRef', asset_id: id, credit: bad }), on).images).toEqual([
+      { id: 'img0', source: 'assetRef', assetId: id },
+    ]);
+  });
+
   it('is refused while uploads are off (the default)', () => {
     expect(errors(board({ source: 'assetRef', asset_id: id })).join()).toMatch(/turned off/);
   });

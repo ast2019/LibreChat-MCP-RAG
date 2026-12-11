@@ -115,6 +115,22 @@ describe('clip job with an uploaded video (assetRef)', () => {
     );
   });
 
+  it('carries the licence credit of a picked stock video to the worker and the job', async () => {
+    const credit = { text: 'Jo / CC BY 4.0', source: 'wikimedia', licence: 'CC BY 4.0' };
+    const withCredit: ClipJobPayload = {
+      ...payload,
+      request: {
+        ...payload.request,
+        images: [{ id: 'img0', source: 'assetRef', assetId: ASSET, credit }],
+      },
+    };
+    const { runner, submit, updates } = setup(async () => stored, { uploads: { enabled: true } });
+    await runner.step({ ...job(), payload: withCredit as unknown as Record<string, unknown> });
+    const body = (submit.mock.calls[0] as unknown[])[0] as { assets: Record<string, unknown> };
+    expect(body.assets.img0).toMatchObject({ ref: { assetId: ASSET }, credit: 'Jo / CC BY 4.0' });
+    expect(JSON.stringify(updates)).toContain('CC BY 4.0');
+  });
+
   it('an expired or missing upload fails the job with image_failed', async () => {
     const { runner, submit, updates } = setup(async () => null, { uploads: { enabled: true } });
     await runner.step(job());

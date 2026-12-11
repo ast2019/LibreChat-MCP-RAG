@@ -36,6 +36,7 @@ import type {
   TClipWizardStockPickResponse,
   TClipWizardStockSearchRequest,
   TClipWizardStockSearchResponse,
+  TClipWizardUploadResponse,
   TClipWizardVoiceUploadRequest,
   TClipWizardVoiceUploadResponse,
   TClipWizardStyleSampleRequest,
@@ -247,6 +248,22 @@ export const useStockPickClipWizardMutation = (): UseMutationResult<
   useMutation([MutationKeys.clipWizardStockPick], (payload: TClipWizardStockPickRequest) =>
     dataService.stockPickClipWizard(payload),
   );
+
+/** The user's own video, streamed to the server; `onProgress` gets 0 to 100 while the bytes go up. */
+export const useUploadVideoClipWizardMutation = (): UseMutationResult<
+  TClipWizardUploadResponse,
+  unknown,
+  { file: File; onProgress?: (percent: number) => void }
+> =>
+  useMutation([MutationKeys.clipWizardUpload], ({ file, onProgress }) => {
+    const form = new FormData();
+    form.append('file', file);
+    return dataService.uploadVideoClipWizard(form, (event) => {
+      if (event.total) {
+        onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    });
+  });
 
 /** The user's own narration audio, saved as their file; the server reads its length. */
 export const useVoiceUploadClipWizardMutation = (): UseMutationResult<

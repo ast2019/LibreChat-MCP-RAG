@@ -265,4 +265,14 @@ describe('wizard config reports active sources', () => {
     expect(open.imageSources.stockProviders).toEqual(['openverse']);
     expect(wizardConfigBody(clipToolsSchema.parse({}), {}).imageSources.stock).toBe(false);
   });
+
+  it('reports the video upload switch and its limits', () => {
+    expect(wizardConfigBody(clipToolsSchema.parse({}), {}).uploads).toEqual({
+      enabled: false,
+      maxUploadMb: 200,
+      maxSeconds: 180,
+    });
+    const on = clipToolsSchema.parse({ uploads: { enabled: true, maxUploadMb: 50 } });
+    expect(wizardConfigBody(on, {}).uploads).toMatchObject({ enabled: true, maxUploadMb: 50 });
+  });
 });

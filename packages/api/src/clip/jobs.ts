@@ -2,7 +2,7 @@ import { logger } from '@librechat/data-schemas';
 import { CLIP_FILE_CONTEXT, MEDIA_TRANSACTION_CONTEXTS } from 'librechat-data-provider';
 import type { MediaJobKind, MediaJobRecord, MediaJobUpdate } from '@librechat/data-schemas';
 import type { TClipToolsConfig, TMediaCredit } from 'librechat-data-provider';
-import type { ClipImageRef, ClipRequest, WorkerJobRequest } from './scene';
+import type { ClipFileCredit, ClipImageRef, ClipRequest, WorkerJobRequest } from './scene';
 import type { RemotionServiceClient, WorkerJobView } from './client';
 import type { ClipImagePick, ClipImageService } from './images';
 import type { ClipNarrationService } from './narration';
@@ -591,6 +591,24 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
     return { assets, lines };
   }
 
+  /** Records an allowed licence credit; returns the text to burn in when the licence needs it. */
+  function keepCredit(
+    credit: ClipFileCredit | undefined,
+    credits: TMediaCredit[],
+  ): { credit?: string } {
+    const licence = credit ? creditLicence(credit.licence) : null;
+    if (!credit || !licence) {
+      return {};
+    }
+    credits.push({
+      text: credit.text,
+      ...(credit.url ? { url: credit.url } : {}),
+      source: credit.source,
+      licence: credit.licence,
+    });
+    return licence.burnCredit ? { credit: credit.text } : {};
+  }
+
   async function buildAssets(
     req: ServerRequest,
     payload: ClipJobPayload,
@@ -616,16 +634,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
           throw new ClipJobError('image_failed', 'file_missing');
         }
         /** A picked stock file keeps its licence credit; the licence decides if it is burned in */
-        const licence = ref.credit ? creditLicence(ref.credit.licence) : null;
-        const burned = ref.credit && licence?.burnCredit ? { credit: ref.credit.text } : {};
-        if (ref.credit && licence) {
-          credits.push({
-            text: ref.credit.text,
-            ...(ref.credit.url ? { url: ref.credit.url } : {}),
-            source: ref.credit.source,
-            licence: ref.credit.licence,
-          });
-        }
+        const burned = keepCredit(ref.credit, credits);
         if (IMAGE_TYPES.has(file.type)) {
           assets[ref.id] = {
             kind: 'image',
@@ -658,6 +667,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
           kind: 'video',
           mime: 'video/mp4',
           ref: { userId, assetId: ref.assetId },
+          ...keepCredit(ref.credit, credits),
         };
       } else if (ref.source === 'svg') {
         /** Sanitized again: the payload is stored, and the worker shows it as an image file only. */

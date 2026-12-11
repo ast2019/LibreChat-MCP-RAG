@@ -9,6 +9,7 @@ import type {
   TClipWizardErrorCode,
   TClipWizardScriptLimits,
   TClipWizardScriptResult,
+  TClipWizardStockSearchHit,
 } from 'librechat-data-provider';
 
 export const CLIP_WIZARD_STEPS = ['topic', 'settings', 'storyboard', 'preview', 'render'] as const;
@@ -106,13 +107,17 @@ export const DEFAULT_CLIP_WIZARD_IMAGES: TClipWizardImages = { source: 'builtin'
 export const clipWizardImagesAtom = atom<TClipWizardImages>(DEFAULT_CLIP_WIZARD_IMAGES);
 
 /** Where each scene's picture comes from (svg, stock, ai or upload), kept across step switches */
-export const clipWizardSceneImageKindAtom = atom<Record<number, 'svg' | 'ai' | 'upload' | 'stock'>>(
-  {},
-);
+export const clipWizardSceneImageKindAtom = atom<
+  Record<number, 'svg' | 'ai' | 'upload' | 'stock' | 'footage'>
+>({});
 /** The picture description typed (or written on request) for each scene; empty until the user acts */
 export const clipWizardSceneImagePromptAtom = atom<Record<number, string>>({});
 /** Data-URL previews of pictures the user already approved (AI/stock/upload), for the storyboard step */
 export const clipWizardSceneImagePreviewAtom = atom<Record<number, string>>({});
+/** Footage candidates found for each scene (with licence and credit), kept across step switches */
+export const clipWizardFootageHitsAtom = atom<Record<number, TClipWizardStockSearchHit[]>>({});
+/** Upload progress (0 to 100) of the video being sent for each scene; absent when none is */
+export const clipWizardFootageProgressAtom = atom<Record<number, number>>({});
 
 /** The AI edit prompt box that is open: what it targets and what the user has typed so far */
 export const clipWizardAiEditAtom = atom<{
@@ -229,6 +234,10 @@ export const loadClipWizardProjectAtom = atom(
     set(clipWizardSceneImageKindAtom, {});
     set(clipWizardSceneImagePromptAtom, {});
     set(clipWizardSceneImagePreviewAtom, {});
+    set(clipWizardFootageHitsAtom, {});
+    set(clipWizardFootageProgressAtom, {});
+    set(clipWizardFootageHitsAtom, {});
+    set(clipWizardFootageProgressAtom, {});
     set(
       clipWizardStoryboardAtom,
       (part?.storyboard as ClipWizardStoryboardState | undefined) ?? null,

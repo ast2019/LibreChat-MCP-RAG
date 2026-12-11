@@ -4987,5 +4987,22 @@
   "com_clipwizard_img_stock_placeholder_video": "مثلاً: ترافیک شهر در شب",
   "com_clipwizard_img_stock_hint_video": "جست‌وجو رایگان است. یک فیلم را انتخاب کنید تا پس‌زمینهٔ صحنه شود؛ اعتبار سازنده زیر ویدیوی تمام‌شده دیده می‌شود.",
   "com_clipwizard_img_stock_search_video": "جست‌وجوی فیلم‌ها",
-  "com_clipwizard_img_stock_provider": "منبع"
+  "com_clipwizard_img_stock_provider": "منبع",
+  "com_clipwizard_img_kind_footage": "فیلم (آرشیو یا فیلم خودم)",
+  "com_clipwizard_footage_query": "جست‌وجوی فیلم",
+  "com_clipwizard_footage_placeholder": "مثلاً: موج دریا کنار ساحل",
+  "com_clipwizard_footage_hint": "جست‌وجو رایگان است. زیر هر نتیجه نام سازنده و مجوز آن دیده می‌شود. اگر مجوز لازم بداند، اعتبار سازنده زیر ویدیوی تمام‌شده می‌آید.",
+  "com_clipwizard_footage_search": "جست‌وجوی فیلم",
+  "com_clipwizard_footage_empty": "فیلم قابل استفاده‌ای پیدا نشد. کلمه‌های دیگری امتحان کنید.",
+  "com_clipwizard_footage_licence": "مجوز: {{0}}",
+  "com_clipwizard_footage_choose": "استفاده از این فیلم",
+  "com_clipwizard_footage_choose_aria": "استفاده از این فیلم: {{0}}",
+  "com_clipwizard_footage_upload": "آپلود ویدیوی خودم",
+  "com_clipwizard_footage_upload_hint": "تا {{0}} مگابایت و {{1}} ثانیه. صدای ویدیوی شما استفاده نمی‌شود؛ به جای آن گویش و موسیقی پخش می‌شود.",
+  "com_clipwizard_footage_progress": "پیشرفت آپلود",
+  "com_clipwizard_footage_uploading": "در حال آپلود… {{0}}٪",
+  "com_clipwizard_footage_converting": "آپلود تمام شد. ویدیو در حال آماده‌سازی است…",
+  "com_clipwizard_footage_too_big": "حجم این فایل از {{0}} مگابایت بیشتر است.",
+  "com_clipwizard_footage_none": "بدون فیلم برای این صحنه",
+  "com_clipwizard_footage_current": "فیلم انتخاب‌شده"
 }

@@ -468,3 +468,14 @@ Mongo، Docker، مسیر موفق Higgsfield، و تعامل واقعی منو�
 - **Wikimedia ویدیو:** فقط `video/mp4` پذیرفته می‌شود؛ بیشتر ویدیوهای Commons webm هستند و کنار گذاشته می‌شوند. دانلود فقط از `upload.wikimedia.org`، `thumb.wikimedia.org`، `images-assets.nasa.gov` و `archive.org`.
 - **آزمون روی production:** `PEXELS_API_KEY=... UNSPLASH_ACCESS_KEY=... PIXABAY_API_KEY=... FOOTAGE_ARCHIVE_COLLECTIONS=id1,id2 FOOTAGE_CONTACT=ops@example.com node scripts/footage-probe.mjs "sea waves"` (با `--json` خروجی ماشینی). منبعی که کلیدش ست نیست رد می‌شود؛ تعداد نتیجه و مجوزها چاپ می‌شود؛ هیچ فایلی دانلود نمی‌شود.
 
+## فیلم آماده و آپلود ویدیو در صحنه (۰.۴۰.۵۱)
+
+در مرحلهٔ استوری‌بورد، هر صحنهٔ تصویری گزینهٔ تازهٔ «فیلم (آرشیو یا فیلم خودم)» دارد (`client/src/components/ClipWizard/Footage.tsx`، داخل `SceneImage.tsx`).
+
+- **جست‌وجوی فیلم:** یک عبارت می‌نویسید؛ سرور همهٔ منبع‌های فعال را می‌پرسد (`stock-search` با `media: 'video'`) و تا ۶ نامزد برمی‌گرداند. زیر هر نامزد نام سازنده و مجوز دیده می‌شود. با «استفاده از این فیلم» همان آیتم از سمت سرور دانلود می‌شود (`stock-pick` با `provider` و `sourceIndex`). وقتی آپلود روشن است، فیلم به proxy تبدیل می‌شود و صحنه `{ source: 'assetRef', asset_id, credit }` می‌گیرد؛ وگرنه `{ source: 'file', file_id, credit }`. مجوز و اعتبار روی صحنه می‌ماند و CC BY و CC BY-SA زیر ویدیو چاپ می‌شود (برای `assetRef` هم، از ۰.۴۰.۵۱).
+- **آپلود ویدیوی خودم:** فایل با فرم چندبخشی به `POST /api/clip/wizard/upload` می‌رود؛ نوار پیشرفت درصد ارسال را نشان می‌دهد و پس از ۱۰۰٪ پیام «در حال آماده‌سازی» تا پایان تبدیل ffmpeg دیده می‌شود. فایل بزرگ‌تر از `uploads.maxUploadMb` در مرورگر هم رد می‌شود. خطاهای سرور (`invalid_video`، `upload_too_large`، `upload_too_long`، `upload_quota`) با متن فارسی نشان داده می‌شوند. صدای ویدیوی کاربر استفاده نمی‌شود.
+- **بدون فیلم:** وقتی صحنه تصویر دارد، دکمهٔ «بدون فیلم برای این صحنه» آن را برمی‌دارد.
+- **چه چیزی پنهان می‌شود:** `GET config` حالا `uploads: { enabled, maxUploadMb, maxSeconds }` هم می‌دهد. اگر `uploads.enabled` خاموش باشد (پیش‌فرض)، دکمهٔ آپلود نیست؛ اگر نه کلید Pexels و نه هیچ `imageSources.footageSources` فعال نباشد، جست‌وجوی فیلم نیست؛ اگر هیچ‌کدام نباشد، گزینهٔ «فیلم» در فهرست نمی‌آید.
+- **وضعیت پیشرفت و نامزد‌ها** در اتم‌های Jotai (`clipWizardFootageHitsAtom`، `clipWizardFootageProgressAtom`) می‌مانند و با بازنشانی ویزارد پاک می‌شوند.
+- **آزموده نشده:** ظاهر صفحه در مرورگر دیده نشد؛ فقط Jest (`__tests__/Footage.spec.tsx`). آپلود واقعی ۲۰۰ مگابایتی روی production با `scripts/upload-probe.mjs` باید اجرا شود.
+

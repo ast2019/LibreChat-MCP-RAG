@@ -1,4 +1,4 @@
-import type { AxiosResponse } from 'axios';
+import type { AxiosProgressEvent, AxiosResponse } from 'axios';
 import type {
   TClipWizardChatRequest,
   TClipWizardChatResponse,
@@ -27,6 +27,7 @@ import type {
   TClipWizardStockPickResponse,
   TClipWizardStockSearchRequest,
   TClipWizardStockSearchResponse,
+  TClipWizardUploadResponse,
   TClipWizardVoiceUploadRequest,
   TClipWizardVoiceUploadResponse,
   TClipWizardStyleSampleRequest,
@@ -344,6 +345,14 @@ export function stockPickClipWizard(
   payload: TClipWizardStockPickRequest,
 ): Promise<TClipWizardStockPickResponse> {
   return request.post(endpoints.clipWizardStockPick(), payload);
+}
+
+/** Streams the user's video as multipart (field `file`, optional `projectId` before it). */
+export function uploadVideoClipWizard(
+  data: FormData,
+  onUploadProgress?: (event: AxiosProgressEvent) => void,
+): Promise<TClipWizardUploadResponse> {
+  return request.postMultiPart(endpoints.clipWizardUpload(), data, { onUploadProgress });
 }
 
 export function voiceUploadClipWizard(

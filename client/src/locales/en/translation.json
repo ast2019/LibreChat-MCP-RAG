@@ -4990,5 +4990,22 @@
   "com_clipwizard_img_stock_placeholder_video": "For example: city traffic at night",
   "com_clipwizard_img_stock_hint_video": "Search is free. Pick a clip to use as the scene background; photographer credit appears under the finished video.",
   "com_clipwizard_img_stock_search_video": "Search videos",
-  "com_clipwizard_img_stock_provider": "Source"
+  "com_clipwizard_img_stock_provider": "Source",
+  "com_clipwizard_img_kind_footage": "Video footage (archive or my own)",
+  "com_clipwizard_footage_query": "Search for footage",
+  "com_clipwizard_footage_placeholder": "For example: waves on a beach",
+  "com_clipwizard_footage_hint": "Search is free. Each result shows its creator and licence. When the licence requires it, the credit appears under the finished video.",
+  "com_clipwizard_footage_search": "Search footage",
+  "com_clipwizard_footage_empty": "No usable footage found. Try other words.",
+  "com_clipwizard_footage_licence": "Licence: {{0}}",
+  "com_clipwizard_footage_choose": "Use this footage",
+  "com_clipwizard_footage_choose_aria": "Use this footage: {{0}}",
+  "com_clipwizard_footage_upload": "Upload my video",
+  "com_clipwizard_footage_upload_hint": "Up to {{0}} MB and {{1}} seconds. The sound of your video is not used; the narration and music play instead.",
+  "com_clipwizard_footage_progress": "Upload progress",
+  "com_clipwizard_footage_uploading": "Uploading… {{0}}%",
+  "com_clipwizard_footage_converting": "Upload finished. Preparing the video…",
+  "com_clipwizard_footage_too_big": "This file is larger than {{0}} MB.",
+  "com_clipwizard_footage_none": "No footage for this scene",
+  "com_clipwizard_footage_current": "Video footage chosen"
 }

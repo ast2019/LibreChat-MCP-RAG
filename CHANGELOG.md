@@ -7,6 +7,26 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.51] - 2026-12-12
+### Added
+- **Footage step in the clip wizard** (phase 2 of `docs/saas/clip-engines-map-fa.md`): a new "Video footage" picture kind
+  (`client/src/components/ClipWizard/Footage.tsx`). It lists up to six candidates per scene from every active source with the
+  licence and creator, lets the user pick one, upload their own video with a progress bar, or use no footage. Search and upload
+  are hidden when the server has no video source or `clipTools.uploads.enabled` is off. Strings are in `en` and `fa`.
+- `GET /api/clip/wizard/config` now reports `uploads: { enabled, maxUploadMb, maxSeconds }`.
+- Jest: `ClipWizard/__tests__/Footage.spec.tsx`, plus specs for the credit on `assetRef` scenes and the new config field.
+### Fixed
+- A picked stock video converted to an upload proxy (`assetRef`) lost its licence credit. `credit` is now kept on `assetRef`
+  scenes, stored in `MediaJob.credits` and burned into the video for CC BY and CC BY-SA.
+### Changed
+- `docs/saas/clip-wizard-fa.md` and `docs/saas/clip-engines-map-fa.md`: phase 2 status, findings that change the plan (Commons
+  videos are mostly webm and only mp4 is accepted, `thumb.wikimedia.org` allow-list, re-search by `sourceIndex`, upload memory
+  of +85 MB streaming and +112 MB for a full run, ffmpeg in both Dockerfiles) and the updated list of unverified items.
+### Notes
+- Everything is off by default (`clipTools.footage.sources.*`, `clipTools.uploads.enabled`). Provider keys (Pexels, Unsplash,
+  Pixabay) exist only on production; run `scripts/footage-probe.mjs` and `scripts/upload-probe.mjs` there.
+- OpenVoice and the ten voices are phase 3. No voice with an unverified licence is used.
+
 ## [0.40.50] - 2026-12-11
 ### Added
 - **HyperFrames Persian spike** (phase 1 of `docs/saas/clip-engines-map-fa.md`, not wired into the app): `deploy/hyperframes`
