@@ -634,6 +634,36 @@ clipTools:
     ttlHours: 72
     dir: /data/clip-assets
     maxConversions: 2
+  # «افکت‌دار» clips: vetted Persian/RTL motion templates with JSON props on the `hyperframes`
+  # worker (no footage, no network). On for everyone here (owner decision 3); the schema default
+  # is off. `templates` is the allow-list (empty = none); each template passed the Persian render
+  # check, its render-time limit and its props test (docs/saas/clip-wizard-fa.md). Same price as a
+  # storyboard clip of the same scenes and length. timeoutSec is the render budget per clip.
+  hyperframes:
+    enabled: true
+    templates:
+      - bar-chart
+      - bar-race
+      - counter
+      - donut-chart
+      - end-card
+      - fact-sheet
+      - gradient-message
+      - keywords
+      - kinetic-captions
+      - kinetic-title
+      - line-chart
+      - lower-third
+      - marker-note
+      - quote
+      - steps
+      - timeline
+      - title-card
+      - wipe
+      - world-map
+    timeoutSec: 600
+    maxConcurrent: 1
+    maxQueue: 4
   maxConcurrent: 2
   # The «کلیپ‌ساز» wizard page (docs/saas/clip-wizard-fa.md). `access: pack` asks the same media
   # access rule as the image tools (mediaGeneration.paidOnly and pack grants.media); `everyone`

@@ -1,0 +1,10 @@
+{
+  "family": "steps-timeline",
+  "needsFootage": "none",
+  "label": "خط زمان",
+  "description": "رویدادها به ترتیب تاریخ روی یک خط عمودی؛ تاریخ‌ها با ارقام فارسی و رویدادها از راست وارد می‌شوند.",
+  "use": "History or milestones: 2-6 dates with one event each.",
+  "minSec": 4,
+  "maxSec": 18,
+  "upstream": ["beat-timeline", "state-chip-rail"]
+}

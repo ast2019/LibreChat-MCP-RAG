@@ -3,9 +3,10 @@ import type { TClipToolsConfig, TClipWizardEstimateResponse } from 'librechat-da
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
 import { resolveImages, imageRefusalCode } from './effect';
-import { parseClipInput } from '../scene';
-import { storyboardDurationSec } from './duration';
+import { effectsCheckScenes } from '../effects/validate';
 import { findClipTone, toneSpeeds } from '../tones';
+import { storyboardDurationSec } from './duration';
+import { parseClipInput } from '../scene';
 import { openWizard } from './access';
 import { toIssue } from './validate';
 import { fail } from './types';
@@ -38,7 +39,12 @@ export async function estimateStoryboard(
     return fail('invalid_request');
   }
   const { storyboard, settings } = body.data;
-  const resolved = resolveImages(req, gate.config, deps, settings.images);
+  /**
+   * The price does not depend on the mode (decision 19): the same narration costs the same. An
+   * effects clip makes no scene pictures, so it has no image cost to estimate.
+   */
+  const effectsMode = settings.mode === 'effects';
+  const resolved = resolveImages(req, gate.config, deps, effectsMode ? undefined : settings.images);
   if (!resolved.ok) {
     return resolved.reply;
   }
@@ -57,6 +63,7 @@ export async function estimateStoryboard(
   const parsed = parseClipInput(
     {
       ...storyboard,
+      ...(effectsMode ? { scenes: effectsCheckScenes(storyboard.scenes) } : {}),
       ...(settings.aspectRatio ? { aspect_ratio: settings.aspectRatio } : {}),
       audio: voice,
       preview: false,
@@ -79,7 +86,9 @@ export async function estimateStoryboard(
     }
   }
 
-  const imageCount = parsed.images.filter((image) => image.source === 'ai').length;
+  const imageCount = effectsMode
+    ? 0
+    : parsed.images.filter((image) => image.source === 'ai').length;
   let imageCredits = 0;
   if (imageCount > 0 && deps.images) {
     const images = deps.images.estimate?.(req, imageCount, pick);
@@ -105,7 +114,10 @@ export async function estimateStoryboard(
       items: { narrationCredits, imageCredits },
       imageCount,
       totalCredits: narrationCredits + imageCredits,
-      render: renderEstimate(parsed.durationSec, config),
+      render: renderEstimate(
+        parsed.durationSec,
+        effectsMode ? { ...config, renderTimeoutSec: config.hyperframes.timeoutSec } : config,
+      ),
       ...(capCredits ? { capCredits } : {}),
     },
   };

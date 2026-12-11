@@ -71,9 +71,10 @@ export interface RemotionLogsQuery {
   after?: number;
 }
 
-export interface RemotionServiceClient {
+/** What the api needs of a render worker; both engines' workers answer the same routes. */
+export interface ClipWorkerClient<TJob> {
   health(): Promise<RemotionHealth>;
-  /** Worker `/status` (authenticated): bundle, self-checks, config, memory, counters, jobs. */
+  /** Worker `/status` (authenticated): config, self-checks, memory, counters, jobs. */
   status(): Promise<Record<string, unknown>>;
   /** Worker `/logs` (authenticated): the worker container's own log ring. */
   logs(
@@ -83,14 +84,21 @@ export interface RemotionServiceClient {
    * Queues a render; answers at once with the job's id and position. A repeated
    * `idempotencyKey` (the MediaJob id) returns the job the worker already has for it.
    */
-  submit(input: WorkerJobRequest, options?: { idempotencyKey?: string }): Promise<WorkerJobView>;
+  submit(input: TJob, options?: { idempotencyKey?: string }): Promise<WorkerJobView>;
   job(jobId: string): Promise<WorkerJobView>;
-  /** Stops a queued or running render (renderMedia's cancel signal on the worker). */
+  /** Stops a queued or running render (the worker kills the render). */
   cancel(jobId: string): Promise<WorkerJobView>;
   video(jobId: string): Promise<Buffer>;
+}
+
+export interface RemotionServiceClient extends ClipWorkerClient<WorkerJobRequest> {
   stills(input: WorkerJobRequest): Promise<{ stills: WorkerStill[]; warnings: string[] }>;
   /** One short free (Edge) line as base64 audio, for voice samples; the worker keeps nothing. */
-  speak(input: { text: string; voice?: string; lang: 'fa' | 'en' }): Promise<{ mime: string; base64: string }>;
+  speak(input: {
+    text: string;
+    voice?: string;
+    lang: 'fa' | 'en';
+  }): Promise<{ mime: string; base64: string }>;
 }
 
 interface WorkerErrorBody {
@@ -110,11 +118,23 @@ const toView = (body: Record<string, unknown>): WorkerJobView => ({
     : [],
 });
 
-/** Calls the Remotion worker; every failure becomes a {@link RemotionServiceError}. */
-export function createRemotionServiceClient(
+/**
+ * Calls a render worker; every failure becomes a {@link RemotionServiceError} (a 4xx keeps its
+ * status, a network failure is 503 and a timeout 504). `label` names the worker in messages,
+ * which reach logs only, never a user.
+ */
+export function createWorkerClient<TJob>(
   target: RemotionServiceTarget,
   fetchImpl: typeof fetch = fetch,
-): RemotionServiceClient {
+  label = 'The Remotion service',
+): ClipWorkerClient<TJob> & {
+  call: <T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    timeoutMs?: number,
+  ) => Promise<T & WorkerErrorBody>;
+} {
   async function send(
     method: string,
     path: string,
@@ -138,15 +158,12 @@ export function createRemotionServiceClient(
       if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
         throw new RemotionServiceError(
           'timeout',
-          `The Remotion service did not answer within ${Math.round(timeoutMs / 1000)}s`,
+          `${label} did not answer within ${Math.round(timeoutMs / 1000)}s`,
           504,
         );
       }
       const reason = err?.cause?.code ?? err?.code ?? err?.name ?? 'unknown';
-      throw new RemotionServiceError(
-        'unavailable',
-        `The Remotion service connection failed: ${reason}`,
-      );
+      throw new RemotionServiceError('unavailable', `${label} connection failed: ${reason}`);
     }
   }
 
@@ -164,15 +181,18 @@ export function createRemotionServiceClient(
     } catch {
       /** A proxy's HTML error page keeps its status, so a 413 or 401 is still terminal. */
       const status = response.status >= 400 ? response.status : 502;
-      throw new RemotionServiceError(status === 429 ? 'busy' : 'unavailable', 'The Remotion service sent no JSON', status);
+      throw new RemotionServiceError(
+        status === 429 ? 'busy' : 'unavailable',
+        `${label} sent no JSON`,
+        status,
+      );
     }
     if (response.status >= 400) {
-      const code =
-        parsed.error ??
-        (response.status === 401 ? 'unauthorized' : response.status === 429 ? 'busy' : 'failed');
+      const fallback: Record<number, string> = { 401: 'unauthorized', 429: 'busy' };
+      const code = parsed.error ?? fallback[response.status] ?? 'failed';
       throw new RemotionServiceError(
         code,
-        parsed.message ?? `The Remotion service answered ${response.status}`,
+        parsed.message ?? `${label} answered ${response.status}`,
         response.status,
         parsed.detail,
         parsed.stage,
@@ -189,7 +209,7 @@ export function createRemotionServiceClient(
     async health() {
       const body = await call<RemotionHealth>('GET', '/health');
       if (body.ok !== true) {
-        throw new RemotionServiceError('unavailable', body.message ?? 'Remotion health failed');
+        throw new RemotionServiceError('unavailable', body.message ?? `${label} health failed`);
       }
       return body;
     },
@@ -206,8 +226,18 @@ export function createRemotionServiceClient(
       return { entries: Array.isArray(body.entries) ? body.entries : [], lastId: body.lastId };
     },
     async submit(input, options = {}) {
-      const headers = options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : undefined;
-      return toView(await call<Record<string, unknown>>('POST', '/jobs', input, WORKER_SUBMIT_TIMEOUT_MS, headers));
+      const headers = options.idempotencyKey
+        ? { 'Idempotency-Key': options.idempotencyKey }
+        : undefined;
+      return toView(
+        await call<Record<string, unknown>>(
+          'POST',
+          '/jobs',
+          input,
+          WORKER_SUBMIT_TIMEOUT_MS,
+          headers,
+        ),
+      );
     },
     async job(jobId) {
       return toView(await call<Record<string, unknown>>('GET', jobPath(jobId)));
@@ -216,12 +246,33 @@ export function createRemotionServiceClient(
       return toView(await call<Record<string, unknown>>('DELETE', jobPath(jobId)));
     },
     async video(jobId) {
-      const response = await send('GET', `${jobPath(jobId)}/video`, undefined, WORKER_DOWNLOAD_TIMEOUT_MS);
+      const response = await send(
+        'GET',
+        `${jobPath(jobId)}/video`,
+        undefined,
+        WORKER_DOWNLOAD_TIMEOUT_MS,
+      );
       if (response.status !== 200) {
-        throw new RemotionServiceError('not_ready', `The video is not ready (${response.status})`, response.status);
+        throw new RemotionServiceError(
+          'not_ready',
+          `The video is not ready (${response.status})`,
+          response.status,
+        );
       }
       return Buffer.from(await response.arrayBuffer());
     },
+    call,
+  };
+}
+
+/** Calls the Remotion worker; every failure becomes a {@link RemotionServiceError}. */
+export function createRemotionServiceClient(
+  target: RemotionServiceTarget,
+  fetchImpl: typeof fetch = fetch,
+): RemotionServiceClient {
+  const { call, ...base } = createWorkerClient<WorkerJobRequest>(target, fetchImpl);
+  return {
+    ...base,
     async stills(input) {
       const body = await call<{ stills?: WorkerStill[]; warnings?: string[] }>(
         'POST',

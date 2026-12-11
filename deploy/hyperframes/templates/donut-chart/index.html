@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "title", "label": "Chart title", "type": "string", "default": "هزینه\u200cهای یک خانوار", "maxLength": 100}, {"id": "labels", "label": "Slice labels separated by |", "type": "string", "default": "مسکن|خوراک|حمل\u200cونقل|آموزش|سایر", "maxLength": 300, "maxItems": 6}, {"id": "values", "label": "Numbers separated by |, same count as labels", "type": "string", "default": "38|27|14|11|10", "maxLength": 200, "maxItems": 6}, {"id": "hole", "label": "Hole size, 0 for a pie and up to 0.8 for a thin ring", "type": "number", "default": 0.55, "min": 0, "max": 0.8}, {"id": "center", "label": "Short text in the middle (donut only)", "type": "string", "default": "سهم هر بخش", "maxLength": 30}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #title { font-size: 7vmin; line-height: 1.5; font-weight: 900; }
+      #wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5vmin; }
+      #pie { position: relative; width: 52vmin; height: 52vmin; }
+      #pie svg { width: 100%; height: 100%; transform: rotate(-90deg) scaleY(-1); }
+      #center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 4.4vmin; font-weight: 700; padding: 12vmin; line-height: 1.5; }
+      #legend { display: flex; flex-direction: column; gap: 1.8vmin; }
+      .item { display: flex; align-items: center; gap: 2vmin; font-size: 4.2vmin; }
+      .sw { width: 3.4vmin; height: 3.4vmin; border-radius: 0.8vmin; flex: none; }
+      .pc { font-weight: 900; margin-right: auto; padding-right: 2vmin; direction: rtl; unicode-bidi: isolate; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="title"></div>
+        <div id="wrap"><div id="pie"><div id="center"></div></div><div id="legend"></div></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      const labels = HF.list(V.labels, 6);
+      const values = HF.nums(V.values, 6).slice(0, labels.length).map((v) => Math.max(0, v));
+      const total = values.reduce((a, b) => a + b, 0) || 1;
+      const css = getComputedStyle(document.documentElement);
+      const base = css.getPropertyValue('--accent').trim();
+      const palette = [base, '#3fc1c9', '#fc5185', '#8ac926', '#9b5de5', '#f4f6fb'];
+      HF.rise(HF.words(document.getElementById('title'), V.title), 0.1, 0.08, { y: 20 });
+      const hole = Math.max(0, Math.min(0.8, V.hole));
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 100 100');
+      document.getElementById('pie').prepend(svg);
+      const r = hole > 0 ? 25 + 25 * hole / 2 : 25;
+      const width = hole > 0 ? 50 * (1 - hole) : 50;
+      const C = 2 * Math.PI * r;
+      let acc = 0;
+      const legend = document.getElementById('legend');
+      const draw = Math.max(1.5, HF.at(0.5) - 0.6);
+      values.forEach((v, i) => {
+        const c = document.createElementNS(NS, 'circle');
+        c.setAttribute('cx', 50); c.setAttribute('cy', 50); c.setAttribute('r', r);
+        c.setAttribute('fill', 'none'); c.setAttribute('stroke', palette[i % palette.length]);
+        c.setAttribute('stroke-width', width);
+        const part = (v / total) * C;
+        c.style.strokeDasharray = '0 ' + C;
+        c.style.strokeDashoffset = -acc;
+        svg.appendChild(c);
+        const at = 0.6 + (draw * acc) / C;
+        tl.to(c, { strokeDasharray: part + ' ' + C, duration: Math.max(0.2, (draw * part) / C), ease: 'none' }, at);
+        acc += part;
+        const item = HF.el('div', 'item', legend);
+        HF.el('span', 'sw', item).style.background = palette[i % palette.length];
+        HF.text(HF.el('span', '', item), labels[i]);
+        HF.el('span', 'pc', item).textContent = HF.num((v / total) * 100, 0) + '٪';
+        HF.enter(item, at, { x: 30, duration: 0.4 });
+      });
+      const center = document.getElementById('center');
+      if (hole > 0.3) { HF.text(center, V.center); tl.fromTo(center, { opacity: 0 }, { opacity: 1, duration: 0.5 }, 0.6 + draw); }
+      HF.done();
+    </script>
+  </body>
+</html>

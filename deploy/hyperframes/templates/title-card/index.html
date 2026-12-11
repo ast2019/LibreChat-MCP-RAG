@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "title", "label": "Title of the video or section", "type": "string", "default": "راهنمای سریع پس\u200cانداز", "maxLength": 80}, {"id": "subtitle", "label": "One supporting line", "type": "string", "default": "پنج عادت ساده برای هر ماه", "maxLength": 120}, {"id": "brand", "label": "Brand or channel name, may be Latin", "type": "string", "default": "HiveGPT", "maxLength": 40}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #stage { align-items: center; text-align: center; }
+      #title { font-size: 10vmin; line-height: 1.5; font-weight: 900; text-align: center; }
+      #subtitle { font-size: 5vmin; line-height: 1.6; color: var(--muted); text-align: center; }
+      .rule { height: 0.5vmin; width: 40vmin; background: var(--accent); border-radius: 1vmin; }
+      #brand { position: absolute; bottom: calc(var(--cap) + 6vmin); left: 0; right: 0; text-align: center; font-size: 3.8vmin; font-weight: 700; color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div class="rule" id="r1"></div>
+        <div id="title"></div>
+        <div id="subtitle"></div>
+        <div class="rule" id="r2"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const title = HF.words(document.getElementById('title'), HF.v.title);
+      const sub = HF.words(document.getElementById('subtitle'), HF.v.subtitle);
+      const brand = HF.text(HF.el('div', '', document.getElementById('root')), HF.v.brand);
+      brand.id = 'brand';
+      tl.fromTo(['#r1', '#r2'], { scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: 'power2.inOut' }, 0.2);
+      const end = HF.rise(title, 0.5, 0.14, { y: 24, duration: 0.6, ease: 'power2.out' });
+      HF.rise(sub, end + 0.1, 0.08, { y: 14, duration: 0.5 });
+      tl.fromTo(brand, { opacity: 0 }, { opacity: 1, duration: 0.6 }, Math.min(HF.at(0.5), end + 0.5));
+      tl.to(brand, { opacity: 0, duration: 0.3 }, HF.dur - 0.3);
+      HF.done();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "title", "label": "Chart title", "type": "string", "default": "محبوب\u200cترین زبان\u200cهای برنامه\u200cنویسی", "maxLength": 100}, {"id": "labels", "label": "Competitor names separated by |", "type": "string", "default": "Python|JavaScript|Java|Go|Rust", "maxLength": 300, "maxItems": 8}, {"id": "periods", "label": "Period names separated by |, e.g. years", "type": "string", "default": "۱۳۹۸|۱۴۰۰|۱۴۰۲|۱۴۰۴", "maxLength": 200, "maxItems": 10}, {"id": "series", "label": "One row of numbers per period separated by ;, numbers in a row separated by |, same order as labels", "type": "string", "default": "30|40|35|5|2;40|42|30|9|5;52|41|26|14|10;60|39|22|18|16", "maxLength": 600}, {"id": "unit", "label": "Unit after each number", "type": "string", "default": "٪", "maxLength": 20}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #title { font-size: 6.6vmin; line-height: 1.5; font-weight: 900; }
+      #period { font-size: 12vmin; font-weight: 900; color: var(--accent); opacity: 0.9; text-align: left; direction: rtl; unicode-bidi: isolate; }
+      #race { position: relative; width: 100%; }
+      .r { position: absolute; right: 0; left: 0; display: grid; grid-template-columns: 22vmin 1fr; align-items: center; gap: 2vmin; height: 6vmin; }
+      .lbl { font-size: 4vmin; font-weight: 700; white-space: nowrap; overflow: hidden; }
+      .tr { position: relative; height: 100%; }
+      .bar { position: absolute; right: 0; top: 0; bottom: 0; border-radius: 1vmin; }
+      .val { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 3.6vmin; font-weight: 700; padding-right: 1.6vmin; direction: rtl; unicode-bidi: isolate; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="title"></div>
+        <div id="period"></div>
+        <div id="race"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      const labels = HF.list(V.labels, 8);
+      const periods = HF.list(V.periods, 10);
+      const rows = String(V.series).split(';').slice(0, periods.length).map((row) => HF.nums(row, 8));
+      const css = getComputedStyle(document.documentElement);
+      const palette = [css.getPropertyValue('--accent').trim(), '#3fc1c9', '#fc5185', '#8ac926', '#9b5de5', '#f8961e', '#4cc9f0', '#f4f6fb'];
+      HF.rise(HF.words(document.getElementById('title'), V.title), 0.1, 0.06, { y: 20 });
+      const race = document.getElementById('race');
+      const ROW = 8; // vmin
+      race.style.height = labels.length * ROW + 'vmin';
+      const period = document.getElementById('period');
+      period.dir = 'rtl';
+      const unit = HF.digits(V.unit || '');
+      const max = Math.max(1, ...rows.flat());
+      const items = labels.map((label, i) => {
+        const r = HF.el('div', 'r', race);
+        HF.text(HF.el('div', 'lbl', r), label);
+        const tr = HF.el('div', 'tr', r);
+        const bar = HF.el('div', 'bar', tr); bar.style.background = palette[i % palette.length];
+        const val = HF.el('div', 'val', tr);
+        return { r, bar, val, state: { v: 0 } };
+      });
+      const order = (row) => row.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).map((p) => p[1]);
+      const place = (row, at, d) => {
+        order(row).forEach((idx, rank) => {
+          const it = items[idx];
+          if (!it) return;
+          const v = row[idx] || 0;
+          tl.to(it.r, { top: rank * ROW + 'vmin', duration: d, ease: 'power2.inOut' }, at);
+          tl.to(it.bar, { width: (v / max) * 80 + '%', duration: d, ease: 'power2.inOut' }, at);
+          tl.to(it.val, { right: (v / max) * 80 + '%', duration: d, ease: 'power2.inOut' }, at);
+          tl.to(it.state, { v, duration: d, ease: 'power2.inOut', onUpdate: () => { it.val.textContent = HF.num(it.state.v) + (unit ? ' ' + unit : ''); } }, at);
+        });
+      };
+      items.forEach((it, i) => { it.r.style.top = i * ROW + 'vmin'; it.bar.style.width = '0%'; it.val.style.right = '0%'; it.val.textContent = HF.num(0); });
+      const span = Math.max(0.8, (HF.dur - 1.6) / Math.max(1, rows.length));
+      rows.forEach((row, p) => {
+        const at = 0.6 + p * span;
+        tl.set(period, { textContent: HF.digits(periods[p]) }, at);
+        place(row, at, Math.min(1.2, span * 0.8));
+      });
+      HF.done();
+    </script>
+  </body>
+</html>

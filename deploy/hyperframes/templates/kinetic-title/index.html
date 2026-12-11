@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id":"kicker","label":"Small line above the title","type":"string","default":"گزارش کوتاه","maxLength":60},{"id":"title","label":"Headline, one or two short sentences","type":"string","default":"هوش مصنوعی کارهای تکراری را از دوش ما برمی\u200cدارد","maxLength":140},{"id":"subtitle","label":"Supporting line","type":"string","default":"و وقت ما را برای کارهای خلاق آزاد می\u200cکند","maxLength":160},{"id":"accent","label":"Accent colour","type":"color","default":"#ffb703"},{"id":"background","label":"Background colour","type":"color","default":"#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #kicker { font-size: 4.2vmin; font-weight: 700; color: var(--accent); letter-spacing: 0; }
+      #title { font-size: 9.5vmin; line-height: 1.55; font-weight: 900; }
+      #subtitle { font-size: 5vmin; line-height: 1.7; color: var(--muted); }
+      #bar { height: 1.2vmin; width: 22vmin; background: var(--accent); border-radius: 1vmin; transform-origin: right center; }
+      #glow { position: absolute; width: 90vmin; height: 90vmin; border-radius: 50%; right: -30vmin; top: -30vmin; background: radial-gradient(circle, var(--accent) 0%, transparent 65%); opacity: 0.16; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="glow"></div>
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="kicker"></div>
+        <div id="bar"></div>
+        <div id="title"></div>
+        <div id="subtitle"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      HF.text(document.getElementById('kicker'), HF.v.kicker);
+      const title = HF.words(document.getElementById('title'), HF.v.title);
+      const sub = HF.words(document.getElementById('subtitle'), HF.v.subtitle);
+      HF.enter(document.getElementById('kicker'), 0.2);
+      tl.fromTo('#bar', { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: 'power3.out' }, 0.35);
+      const step = Math.min(0.22, (HF.at(0.45) - 0.5) / Math.max(1, title.length));
+      const end = HF.rise(title, 0.5, step, { y: 50 });
+      HF.rise(sub, Math.min(end + 0.2, HF.at(0.6)), Math.min(0.12, step), { y: 20 });
+      tl.fromTo('#glow', { scale: 0.8 }, { scale: 1.15, duration: HF.dur, ease: 'none' }, 0);
+      HF.done();
+    </script>
+  </body>
+</html>

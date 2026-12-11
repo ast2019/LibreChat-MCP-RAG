@@ -1,0 +1,10 @@
+{
+  "family": "motion-atoms",
+  "needsFootage": "none",
+  "label": "کلیدواژه‌های پرشی",
+  "description": "کلیدواژه‌ها در قالب برچسب‌هایی که با جهش ظاهر می‌شوند و در پایان یک تیک تأیید.",
+  "use": "List of 2-8 keywords, benefits or features, each 1-3 words.",
+  "minSec": 3,
+  "maxSec": 12,
+  "upstream": ["badge-pop", "spring-pop", "success-check"]
+}

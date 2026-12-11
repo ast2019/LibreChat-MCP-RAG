@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "title", "label": "What the keywords are about", "type": "string", "default": "سه چیزی که مشتری می\u200cخواهد", "maxLength": 100}, {"id": "words", "label": "Keywords or short phrases separated by |", "type": "string", "default": "سرعت|قیمت منصفانه|پشتیبانی واقعی|اعتماد", "maxLength": 300, "maxItems": 8}, {"id": "done", "label": "Optional short closing line (a check mark is shown with it)", "type": "string", "default": "همه در یک جا", "maxLength": 60}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #title { font-size: 7vmin; line-height: 1.5; font-weight: 900; }
+      #chips { display: flex; flex-wrap: wrap; gap: 2.4vmin; }
+      .chip { padding: 2vmin 4vmin; border-radius: 6vmin; background: var(--bg2); border: 0.5vmin solid var(--accent); font-size: 5vmin; font-weight: 700; }
+      #done { display: flex; align-items: center; gap: 2vmin; font-size: 5vmin; font-weight: 700; color: var(--accent); }
+      #done svg { width: 8vmin; height: 8vmin; flex: none; }
+      #done path { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="title"></div>
+        <div id="chips"></div>
+        <div id="done"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      HF.rise(HF.words(document.getElementById('title'), V.title), 0.1, 0.08, { y: 20 });
+      const chips = document.getElementById('chips');
+      const list = HF.list(V.words, 8);
+      const step = Math.min(0.45, (HF.at(0.6) - 0.8) / Math.max(1, list.length));
+      list.forEach((w, i) => {
+        const chip = HF.text(HF.el('div', 'chip', chips), w);
+        const at = 0.8 + i * step;
+        tl.fromTo(chip, { scale: 0, opacity: 0, rotation: -6 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.55, ease: 'back.out(2.6)' }, at);
+        tl.to(chip, { y: -8, duration: 0.6, yoyo: true, repeat: 1, ease: 'sine.inOut' }, at + 0.8);
+      });
+      const done = document.getElementById('done');
+      if (V.done) {
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 100 100');
+        const p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M80 28 L42 72 L20 50');
+        svg.appendChild(p); done.appendChild(svg);
+        HF.text(HF.el('span', '', done), V.done);
+        const at = 1 + list.length * step;
+        p.style.strokeDasharray = 120; p.style.strokeDashoffset = 120;
+        tl.to(p, { strokeDashoffset: 0, duration: 0.5, ease: 'power2.out' }, at);
+        HF.enter(done.lastChild, at + 0.2, { x: 40 });
+      }
+      HF.done();
+    </script>
+  </body>
+</html>
