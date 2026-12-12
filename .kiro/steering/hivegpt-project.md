@@ -117,3 +117,5 @@ file, the repository or a chat.
     ElevenLabs account (only OpenRouter, which cannot clone), so production offers route B only (`availableRoutes: ['b']`).
   - Since 0.40.59 a failed route build logs `failure=<code> status=<http> detail=<service code>` and the voices service
     access log ends with its error code; read those two lines to see why route B was rejected.
+  - Since 0.40.60 the voices service no longer rejects recordings whose container has no duration (`ffprobe` prints `N/A`, e.g.
+    browser webm/opus): `probe_seconds` falls back to stream duration, then a full decode. Failed voices need a rebuild press.
