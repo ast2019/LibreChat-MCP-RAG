@@ -72,7 +72,8 @@ describe('VoicesPanel', () => {
   it('shows the recording guidance without naming any provider', () => {
     const { container } = render(<VoicesPanel />);
     const guidance = screen.getByTestId('voices-guidance');
-    expect(guidance).toHaveTextContent('WAV, mono, 48 kHz, 24-bit');
+    expect(guidance).toHaveTextContent('WAV, MP3, M4A, OGG or WebM are accepted');
+    expect(guidance).toHaveTextContent('for MP3 use 192 kbps or higher');
     expect(guidance).toHaveTextContent('-12 to -6 dB');
     expect(guidance).toHaveTextContent('1 to 3 minutes');
     expect(guidance).toHaveTextContent('10 to 30 seconds');
