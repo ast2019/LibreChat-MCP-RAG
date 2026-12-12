@@ -7,6 +7,12 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.57] - 2026-12-12
+### Fixed
+- **Studio voices guidance read as WAV only:** the recording guidance in the admin Voices tab said "Record WAV", so MP3 looked
+  unsupported although uploads of MP3, M4A, OGG and WebM already worked. The en and fa text now lists the accepted formats and gives
+  MP3 quality advice (192 kbps or higher, mono, no effects). `docs/saas/studio-voices-fa.md` is aligned. No behaviour change.
+
 ## [0.40.56] - 2026-12-12
 ### Fixed
 - **voices service crashed on start:** `ToneColorConverter(..., enable_watermark=False)` raised `TypeError: OpenVoiceBaseClass.__init__()

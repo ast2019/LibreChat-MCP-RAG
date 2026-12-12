@@ -5040,7 +5040,7 @@
   "com_admin_voices_desc": "Upload a recording, build it on route A and route B, listen to both samples side by side, choose one and publish it to the clip wizard.",
   "com_admin_voices_desc_single": "Upload a recording, build its sample, listen to it and publish it to the clip wizard.",
   "com_admin_voices_guidance_title": "How to record",
-  "com_admin_voices_guidance_format": "Record WAV, mono, 48 kHz, 24-bit.",
+  "com_admin_voices_guidance_format": "WAV, MP3, M4A, OGG or WebM are accepted. For the best clone use WAV (mono, 48 kHz, 24-bit); for MP3 use 192 kbps or higher, mono, without effects.",
   "com_admin_voices_guidance_clean": "Do not apply denoise, compressor or reverb. Record in a quiet, dry room.",
   "com_admin_voices_guidance_level": "Keep peaks around -12 to -6 dB. Never clip.",
   "com_admin_voices_guidance_route_a": "Route A needs 1 to 3 minutes of continuous speech.",
