@@ -348,7 +348,7 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 
 ## منابع سرور
 
-- HyperFrames **کانتینر جدا** با سقف خودش (`cpus`، `memory`، `pids_limit`، `read_only`، `tmpfs` برای `/tmp`، `network_mode` بدون خروجی، `cap_drop: [ALL]`). Chromium داخل آن؛ حجم `clip-assets` فقط خواندنی.
+- HyperFrames **کانتینر جدا** با سقف خودش (`cpus`، `memory`، `deploy.resources.limits.pids`، `read_only`، `tmpfs` برای `/tmp`، `network_mode` بدون خروجی، `cap_drop: [ALL]`). Chromium داخل آن؛ حجم `clip-assets` فقط خواندنی.
 - `renderConcurrency` و `REMOTION_MAX_CONCURRENT` Remotion بدون تغییر؛ سرویس Remotion هم‌چنان cgroup 8 گیگابایت.
 - برآورد: 120 گیگابایت RAM و 24 هسته جا برای HyperFrames با 4 هسته و 6 گیگابایت دارد. **زمان رندر HyperFrames روی این سرور اندازه‌گیری نشده**؛ فاز 1 آن را برای یک قالب 30 ثانیه‌ای 720x1280 با `--quality draft` و `standard` می‌سنجد.
 - بدون GPU: قالب‌های WebGL و شیدر (`hf-backgrounds`، `hf-3d-product`) با نرم‌افزار (SwiftShader/ANGLE) رندر می‌شوند و ممکن است چند برابر کندتر باشند؛ فاز 1 هر خانواده را زمان‌سنجی می‌کند و خانوادهٔ کند را از کاتالوگ حذف می‌کند.

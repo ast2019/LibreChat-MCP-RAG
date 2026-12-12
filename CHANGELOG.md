@@ -7,6 +7,12 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.55] - 2026-12-12
+### Fixed
+- **Deploy failed at compose validation:** Docker Compose rejected `docker-compose.yml` with `services.piper: can't set distinct
+  values on 'pids_limit' and 'deploy.resources.limits.pids'`. For `hyperframes`, `voices` and `piper` the process cap now lives
+  in `deploy.resources.limits.pids` (512, 256 and 128, unchanged) instead of a top-level `pids_limit`.
+
 ## [0.40.54] - 2026-12-12
 ### Changed
 - **Studio voices without route A:** route A (hosted clone) is offered only when `ELEVENLABS_API_KEY` is set; the owner has no
