@@ -85,6 +85,18 @@ describe('buildStudioVoice', () => {
     expect(redactMessage(line)).toContain('route=b failure=unconfigured');
   });
 
+  it('logs the status and the service code of a rejection', async () => {
+    const { deps, voice, selfhosted } = await setup();
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+    selfhosted.buildReference.mockRejectedValue(
+      new StudioProviderError('rejected', { status: 400, detail: 'bad_audio' }),
+    );
+    await buildStudioVoice(deps, config, voice, ['b']);
+    const line = String(warn.mock.calls.find((c) => String(c[0]).includes('build failed'))?.[0]);
+    warn.mockRestore();
+    expect(redactMessage(line)).toContain('route=b failure=rejected status=400 detail=bad_audio');
+  });
+
   it('keeps route A usable when route B fails, and an unknown error becomes unavailable', async () => {
     const { deps, voice, selfhosted } = await setup();
     selfhosted.buildReference.mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.5'));
