@@ -377,7 +377,6 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    pids_limit: 512
     healthcheck:
       test:
         - CMD
@@ -393,6 +392,7 @@ services:
         limits:
           cpus: ${HYPERFRAMES_CPUS:-4}
           memory: ${HYPERFRAMES_MEMORY:-6g}
+          pids: 512
 
   # Studio voices, route B («صدای استودیو», self-hosted on CPU): OpenVoice v2 moves the timbre of
   # base Persian speech to the recording the owner uploaded in the back office. It needs no
@@ -426,7 +426,6 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    pids_limit: 256
     healthcheck:
       test:
         - CMD
@@ -442,6 +441,7 @@ services:
         limits:
           cpus: ${VOICES_CPUS:-8}
           memory: ${VOICES_MEMORY:-16g}
+          pids: 256
 
   # Persian base voices for the voices service (Piper TTS, GPL-3.0-or-later, kept in its own
   # container and reached over HTTP only; see deploy/piper/LICENSES.md). Same isolation as above.
@@ -460,7 +460,6 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    pids_limit: 128
     healthcheck:
       test:
         - CMD
@@ -476,6 +475,7 @@ services:
         limits:
           cpus: ${PIPER_CPUS:-2}
           memory: ${PIPER_MEMORY:-2g}
+          pids: 128
 
   # Agent browser (experimental): one headless Chromium per session, each behind its own
   # filtering proxy, so pages reach only public addresses on ports 80 and 443 (never this
