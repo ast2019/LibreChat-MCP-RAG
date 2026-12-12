@@ -97,6 +97,16 @@ export async function previewWizardStoryboard(
         };
         continue;
       }
+      if (ref.source === 'assetRef') {
+        const userId = String((req.user as { id?: string } | undefined)?.id ?? '');
+        const found = deps.uploads
+          ? await deps.uploads.resolve(config.uploads, userId, ref.assetId)
+          : null;
+        assets[ref.id] = found
+          ? { kind: 'video', mime: 'video/mp4', ref: { userId, assetId: ref.assetId } }
+          : { kind: 'image', mime: 'image/png', base64: PLACEHOLDER_PNG };
+        continue;
+      }
       const file = ref.source === 'file' ? await deps.loadImage(req, ref.fileId) : null;
       if (file?.type === 'video/mp4') {
         assets[ref.id] = {

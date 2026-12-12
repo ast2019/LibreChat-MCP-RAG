@@ -49,7 +49,7 @@ export default function ClipWizard() {
         {step === 'settings' ? <Settings config={data} /> : null}
         {step === 'storyboard' ? <Storyboard config={data} /> : null}
         {step === 'preview' ? <Preview config={data} /> : null}
-        {step === 'render' ? <Render /> : null}
+        {step === 'render' ? <Render config={data} /> : null}
       </>
     );
   }

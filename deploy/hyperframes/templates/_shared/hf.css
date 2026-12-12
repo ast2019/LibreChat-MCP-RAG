@@ -1,0 +1,118 @@
+/*
+ * Shared base of the vetted Persian/RTL templates. Sizes are in vmin so one template fits every
+ * aspect ratio (the page viewport is the composition size). Fonts are local files only.
+ */
+@font-face {
+  font-family: 'Vazirmatn';
+  font-weight: 400;
+  src: url('../fonts/Vazirmatn-Regular.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  font-weight: 700;
+  src: url('../fonts/Vazirmatn-Bold.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  font-weight: 900;
+  src: url('../fonts/Vazirmatn-Black.ttf') format('truetype');
+}
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+:root {
+  --bg: #0b1220;
+  --bg2: #16213a;
+  --fg: #f4f6fb;
+  --muted: #a9b4cc;
+  --accent: #ffb703;
+  --accent2: #3fc1c9;
+  /* Height kept free at the bottom for the caption band (set by hf.js when captions are on) */
+  --cap: 0px;
+}
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Vazirmatn', sans-serif;
+  direction: rtl;
+}
+#root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+#stage {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  bottom: var(--cap);
+  padding: 7vmin 7vmin;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3vmin;
+}
+/*
+ * Every text element is its own isolated paragraph with an explicit `dir` (set by hf.js from the
+ * first strong letter), so Latin words and digits keep their order and alignment follows the text.
+ */
+.t {
+  unicode-bidi: isolate;
+  text-align: start;
+}
+/* One word: a unit that is moved as a whole, never split into letters. */
+.w {
+  display: inline-block;
+  unicode-bidi: isolate;
+  white-space: pre;
+}
+.w.latin {
+  direction: ltr;
+}
+.muted {
+  color: var(--muted);
+}
+.accent {
+  color: var(--accent);
+}
+#hf-cap {
+  position: absolute;
+  right: 6vmin;
+  left: 6vmin;
+  bottom: 3vmin;
+  height: calc(var(--cap) - 4vmin);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#hf-cap .page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 0.6vmin 1.6vmin;
+  direction: rtl;
+  opacity: 0;
+}
+#hf-cap .w {
+  font-size: 5.2vmin;
+  line-height: 1.5;
+  font-weight: 700;
+  color: var(--fg);
+  padding: 0.2vmin 1.2vmin;
+  border-radius: 1.2vmin;
+  background: rgba(0, 0, 0, 0.45);
+}
+#hf-cap .w.on {
+  color: var(--bg);
+  background: var(--accent);
+}

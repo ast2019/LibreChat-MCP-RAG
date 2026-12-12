@@ -7,6 +7,87 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.52] - 2026-12-11
+### Added
+- **«افکت‌دار» clips** (phase 4 of `docs/saas/clip-engines-map-fa.md`): a new render worker, `deploy/hyperframes`, turns a
+  Persian text into a motion video with no footage. It has the storyboard worker's API shape (queue, bearer token, `/health`,
+  `/status`, `/logs`, job submit, poll, download and cancel, idempotency by job id, per-job timeout; cancel kills the render and
+  its browser) and accepts only allow-listed template ids with JSON props checked against each template's declared variables.
+  Anything else, HTML included, is refused with 422. Scenes render one by one and ffmpeg joins them with the narration and music.
+- Nineteen vetted Persian/RTL templates covering every phase 4 family: typography, title and end cards, a no-footage lower
+  third, bar, line, pie/donut, counter and chart-race charts, a world map, steps and a timeline, hand-drawn marks, a moving
+  colour background, a wipe transition, keyword pops, kinetic captions and a one-scene summary. Word or line motion only,
+  half-spaces kept, an explicit direction per element, Persian digits and right-to-left motion. GSAP, Vazirmatn, the map data,
+  the music and the browser ship in the image. Adapted from HyperFrames registry blocks (Apache 2.0, `deploy/hyperframes/LICENSES.md`).
+- `clipTools.hyperframes` (`enabled`, `templates`, `timeoutSec`, `maxConcurrent`, `maxQueue`; off with no templates by default,
+  on with every template in `config/librechat.saas.yaml`), `HYPERFRAMES_SERVICE_URL`/`HYPERFRAMES_SERVICE_TOKEN`, and a
+  `hyperframes` compose service on an internal network with its own limits (`HYPERFRAMES_CPUS` 4, `HYPERFRAMES_MEMORY` 6g).
+- Mode cards in the clip wizard: «استوری‌بورد», «افکت‌دار» and «سریع», each with a one-line explanation. The effects card is
+  hidden while the mode is off. In effects mode the AI picks a template and props for every scene (`POST
+  /api/clip/wizard/effects`), validated with the existing repair loop; `GET config` reports the mode without naming the engine.
+- Tests: worker (`deploy/hyperframes/test`, 34), api (`jobsEffects.spec.ts`, `effects/effects.spec.ts`, `wizard/effects.spec.ts`,
+  including drift guards against the worker's templates and a check that no engine name reaches a user), data-provider
+  (`specs/clip.spec.ts`) and client (`ClipWizard/__tests__/Effects.spec.tsx`).
+### Changed
+- Clip jobs carry an internal `engine`; jobs stored without one stay storyboard jobs. `MediaJob.provider` also accepts `hyperframes`.
+- An effects clip costs the same as a storyboard clip of the same scenes and length, and a worker failure refunds what it charged.
+- `docs/saas/clip-wizard-fa.md` has a section on the effects mode (endpoints, levers, safety, the template table with each
+  template's check) and `docs/saas/clip-engines-map-fa.md` the phase 4 status and what is still unverified.
+### Notes
+- Free narration for effects clips is spoken by the storyboard worker, so it must be running too.
+- Docker builds and a render without network could not run in the build sandbox; check `docker inspect` after deploying.
+
+## [0.40.51] - 2026-12-12
+### Added
+- **Footage step in the clip wizard** (phase 2 of `docs/saas/clip-engines-map-fa.md`): a new "Video footage" picture kind
+  (`client/src/components/ClipWizard/Footage.tsx`). It lists up to six candidates per scene from every active source with the
+  licence and creator, lets the user pick one, upload their own video with a progress bar, or use no footage. Search and upload
+  are hidden when the server has no video source or `clipTools.uploads.enabled` is off. Strings are in `en` and `fa`.
+- `GET /api/clip/wizard/config` now reports `uploads: { enabled, maxUploadMb, maxSeconds }`.
+- Jest: `ClipWizard/__tests__/Footage.spec.tsx`, plus specs for the credit on `assetRef` scenes and the new config field.
+- `clipTools.footage.archiveMaxMb` (default 25) and `footage.thumbMaxKb` (default 400) replace two hard-coded limits.
+### Fixed
+- Review fixes for phase 2: the credit of a picked file is signed by the server (HMAC with `CREDS_KEY` or `JWT_SECRET`) and the
+  licence the client sends back only skips the burn-in when the signature matches; `Object.prototype` names are no longer taken
+  for licences; project-held uploads stay usable past the TTL and expired ones no longer count against the upload limit; an
+  upload attaches only to an existing project of the user; a client abort is not logged as a server error and a refused
+  upload is answered with its 413 or `upload_quota` code (`Connection: close`, socket cut only after the reply); NASA items naming another rights holder are skipped; `busboy` (already installed through
+  `multer`) is declared with a narrow local type instead of a new dependency.
+- Review fixes (second pass): the credit signature now covers the file it was issued for, so a signed CC0 credit cannot be
+  moved to a CC BY file; ffprobe runs inside the `maxConversions` slots; the per-user in-progress map is pruned; the
+  uploaded video of a queued or running job is kept past its TTL (new `hasPendingClipJobWithAsset` in data-schemas); a
+  download redirect stays within the hosts of its own source; notes on `clip-assets` permissions in the compose file and docs.
+- A picked stock video converted to an upload proxy (`assetRef`) lost its licence credit. `credit` is now kept on `assetRef`
+  scenes, stored in `MediaJob.credits` and burned into the video for CC BY and CC BY-SA.
+### Changed
+- `docs/saas/clip-wizard-fa.md` and `docs/saas/clip-engines-map-fa.md`: phase 2 status, findings that change the plan (Commons
+  videos are mostly webm and only mp4 is accepted, `thumb.wikimedia.org` allow-list, re-search by `sourceIndex`, upload memory
+  of +85 MB streaming and +112 MB for a full run, ffmpeg in both Dockerfiles) and the updated list of unverified items.
+### Notes
+- Everything is off by default (`clipTools.footage.sources.*`, `clipTools.uploads.enabled`). Provider keys (Pexels, Unsplash,
+  Pixabay) exist only on production; run `scripts/footage-probe.mjs` and `scripts/upload-probe.mjs` there.
+- OpenVoice and the ten voices are phase 3. No voice with an unverified licence is used.
+
+## [0.40.50] - 2026-12-11
+### Added
+- **HyperFrames Persian spike** (phase 1 of `docs/saas/clip-engines-map-fa.md`, not wired into the app): `deploy/hyperframes`
+  with a Dockerfile (Node 22, Chromium, FFmpeg, not built in the sandbox), a render script that takes a vetted template id
+  and JSON props and validates them against the template's declared variables, and three Persian 720x1280 templates
+  (title, word-by-word captions, counter and bars) using local GSAP and Vazirmatn. Worker tests:
+  `node --test test/*.test.mjs` in `deploy/hyperframes` (one real render test with `HYPERFRAMES_E2E=1`).
+- **Registry audit** `scripts/hyperframes-audit.mjs`: assigns one family and a `needsFootage` value (read from each block's
+  HTML) to every HyperFrames registry id and checks the total against 456. It found 375 none, 76 optional, 5 required.
+- **Voice listening-test harness** `scripts/voice-harness`: eight Persian test texts, sample generation for Edge TTS, Piper
+  and ElevenLabs (through OpenRouter), a blind rating sheet, scoring with the map's thresholds, a Whisper round-trip check,
+  an OpenVoice CPU converter and `probe-elevenlabs-voice.mjs` (custom `voice_id` through OpenRouter; skips without keys).
+- **Spike results** `docs/saas/clip-engines-spike-fa.md` (Persian): what ran, measured numbers, what could not run
+  (offline render, ElevenLabs probe, listening test, owner recordings) and the findings that change the plan.
+### Changed
+- `docs/saas/clip-engines-map-fa.md`: the unverified list and the Piper, `needsFootage` and `voice_id` notes now follow the
+  spike results.
+### Notes
+- No change to the app, API, config schema or any existing service in this version.
+
 ## [0.40.49] - 2026-12-11
 ### Added
 - **Clip engines map** (`docs/saas/clip-engines-map-fa.md`, Persian): the plan for a second render

@@ -1,0 +1,10 @@
+{
+  "family": "examples",
+  "needsFootage": "none",
+  "label": "خلاصهٔ یک‌نگاه",
+  "description": "یک نمونهٔ کامل: عنوان، یک عدد کلیدی درشت و دو تا چهار نکتهٔ کوتاه که به ترتیب می‌آیند.",
+  "use": "A whole topic summarised in one scene: one key number plus 2-4 facts.",
+  "minSec": 6,
+  "maxSec": 20,
+  "upstream": ["nyt-graph"]
+}

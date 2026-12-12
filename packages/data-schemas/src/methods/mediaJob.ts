@@ -32,6 +32,8 @@ export interface MediaJobMethods {
   completeMediaJob: (jobId: string, update: MediaJobUpdate) => Promise<MediaJobRecord | null>;
   /** How many of the user's jobs of `kind` are still pending. */
   countPendingMediaJobs: (userId: string, kind: MediaJobKind) => Promise<number>;
+  /** Whether one of the user's pending clip jobs still uses the uploaded video `assetId`. */
+  hasPendingClipJobWithAsset: (userId: string, assetId: string) => Promise<boolean>;
   /**
    * Marks the user's pending clip job for cancellation; the clip runner applies it on its next
    * step. Null when the job is not theirs or is not a clip (provider videos cannot be stopped);
@@ -152,6 +154,19 @@ export function createMediaJobMethods(mongoose: typeof import('mongoose')): Medi
     return jobs().countDocuments({ user: userId, kind, status: 'pending' });
   }
 
+  async function hasPendingClipJobWithAsset(userId: string, assetId: string): Promise<boolean> {
+    if (!isValidObjectIdString(userId) || typeof assetId !== 'string') {
+      return false;
+    }
+    const found = await jobs().exists({
+      user: userId,
+      kind: 'clip',
+      status: 'pending',
+      'payload.request.images': { $elemMatch: { source: 'assetRef', assetId: String(assetId) } },
+    });
+    return found != null;
+  }
+
   async function requestMediaJobCancel(
     jobId: string,
     userId: string,
@@ -180,6 +195,7 @@ export function createMediaJobMethods(mongoose: typeof import('mongoose')): Medi
     updateMediaJob,
     completeMediaJob,
     countPendingMediaJobs,
+    hasPendingClipJobWithAsset,
     requestMediaJobCancel,
   };
 }

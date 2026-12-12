@@ -1,0 +1,10 @@
+{
+  "family": "titlecards",
+  "needsFootage": "none",
+  "label": "کارت عنوان آرام",
+  "description": "عنوان و زیرعنوان در وسط صفحه با دو خط باز شونده و نام برند در پایین.",
+  "use": "The first scene of a video or the start of a new section.",
+  "minSec": 3,
+  "maxSec": 10,
+  "upstream": ["titlecard-calm"]
+}

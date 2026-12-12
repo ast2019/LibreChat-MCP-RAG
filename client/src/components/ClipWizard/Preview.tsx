@@ -11,6 +11,7 @@ import {
 } from '~/store/clipWizard';
 import { usePreviewClipWizardMutation } from '~/data-provider';
 import { clipWizardErrorCode } from './errors';
+import { useClipBuildMode } from './ModeCards';
 import { useLocalize } from '~/hooks';
 import Notice from './Notice';
 
@@ -27,6 +28,8 @@ export default function Preview({ config }: { config: TClipWizardConfigResponse 
   const [stored, setStored] = useAtom(clipWizardPreviewAtom);
   const preview = usePreviewClipWizardMutation();
   const [error, setError] = useState<TClipWizardErrorCode | null>(null);
+  /** Key frames come from the storyboard renderer; an effects clip is only seen in its render */
+  const effectsMode = useClipBuildMode(config) === 'effects';
 
   const key = `${settings.aspectRatio}|${JSON.stringify(images)}`;
   const shown = stored?.storyboard === storyboard && stored.key === key ? stored.result : null;
@@ -56,11 +59,17 @@ export default function Preview({ config }: { config: TClipWizardConfigResponse 
       <h2 id="clipwizard-preview-title" className="text-lg font-semibold">
         {localize('com_clipwizard_step_preview')}
       </h2>
-      {!config.preview ? (
+      {effectsMode ? (
+        <p className="text-text-secondary text-sm" data-testid="clipwizard-preview-effects">
+          {localize('com_clipwizard_preview_effects')}
+        </p>
+      ) : null}
+      {!effectsMode && !config.preview ? (
         <p className="text-text-secondary text-sm" data-testid="clipwizard-preview-off">
           {localize('com_clipwizard_preview_off')}
         </p>
-      ) : (
+      ) : null}
+      {!effectsMode && config.preview ? (
         <>
           <p className="text-text-secondary text-sm">{localize('com_clipwizard_preview_hint')}</p>
           <div>
@@ -112,7 +121,7 @@ export default function Preview({ config }: { config: TClipWizardConfigResponse 
             </>
           ) : null}
         </>
-      )}
+      ) : null}
       <div className="flex gap-2">
         <Button variant="outline" onClick={() => setStep('storyboard')}>
           {localize('com_clipwizard_back')}

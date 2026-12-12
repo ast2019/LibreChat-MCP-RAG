@@ -122,3 +122,12 @@ test('music.duck is optional (absent keeps the 0.72 default) and bounded 0 to 1'
   assert.equal(music({ track: 'lofi', duck: 0.4 }).storyboard.music.duck, 0.4);
   assert.equal(music({ track: 'lofi', duck: 1.5 }).ok, false);
 });
+
+test('a picture scene takes an image or a video asset; other slots take images only', () => {
+  const scene = (extra) => ({ title: 't', scenes: [{ type: 'image', durationSec: 2, image: 'a', ...extra }] });
+  assert.ok(validateStoryboard(scene(), { assets: { a: { kind: 'video' } } }).storyboard);
+  assert.ok(validateStoryboard(scene(), { assets: { a: { kind: 'image' } } }).storyboard);
+  assert.match(validateStoryboard(scene(), { assets: { a: { kind: 'audio' } } }).errors.join(), /not an image or a video/);
+  const logo = { title: 't', logo: 'a', scenes: [{ type: 'cta', durationSec: 2, headline: 'x' }] };
+  assert.match(validateStoryboard(logo, { assets: { a: { kind: 'video' } } }).errors.join(), /not an image/);
+});

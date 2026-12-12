@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "text", "label": "One or two sentences", "type": "string", "default": "مهم\u200cترین نکته این است که هر روز فقط بیست دقیقه تمرین کنید", "maxLength": 200}, {"id": "highlight", "label": "Words of the text to mark by hand (must appear in the text exactly)", "type": "string", "default": "بیست دقیقه", "maxLength": 60}, {"id": "mark", "label": "underline, circle or box", "type": "string", "default": "circle", "maxLength": 9, "options": ["underline", "circle", "box"]}, {"id": "note", "label": "Small handwritten-style note under it", "type": "string", "default": "نه بیشتر!", "maxLength": 60}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #stage { background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px); background-size: 4vmin 4vmin; }
+      #text { position: relative; font-size: 8.4vmin; line-height: 1.8; font-weight: 900; }
+      #ink { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+      #ink path { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+      #note { font-size: 5vmin; color: var(--accent); font-weight: 700; transform: rotate(-3deg); transform-origin: right center; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="text"></div>
+        <div id="note"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      const box = document.getElementById('text');
+      const spans = HF.words(box, V.text);
+      HF.rise(spans, 0.2, Math.min(0.12, HF.at(0.35) / Math.max(1, spans.length)), { y: 20 });
+      const want = String(V.highlight || '').split(/\s+/).filter(Boolean).map(HF.digits);
+      let hit = [];
+      for (let i = 0; i + want.length <= spans.length && want.length; i++) {
+        if (want.every((w, j) => spans[i + j].textContent.replace(/[.,!?؟،:;«»]/g, '') === w.replace(/[.,!?؟،:;«»]/g, ''))) { hit = spans.slice(i, i + want.length); break; }
+      }
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.id = 'ink';
+      box.appendChild(svg);
+      // A seeded wobble, so the same text always draws the same stroke.
+      let seed = 7;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647 - 0.5) * 2; };
+      const base = box.getBoundingClientRect();
+      const lines = new Map();
+      for (const s of hit) { const r = s.getBoundingClientRect(); const key = Math.round(r.top); const cur = lines.get(key); lines.set(key, cur ? { l: Math.min(cur.l, r.left), r: Math.max(cur.r, r.right), t: Math.min(cur.t, r.top), b: Math.max(cur.b, r.bottom) } : { l: r.left, r: r.right, t: r.top, b: r.bottom }); }
+      const draw = [];
+      for (const r0 of lines.values()) {
+        const r = { l: r0.l - base.left, r: r0.r - base.left, t: r0.t - base.top, b: r0.b - base.top };
+        let d;
+        if (V.mark === 'underline') {
+          const y = r.b - 6;
+          d = 'M' + (r.r + 8) + ',' + (y + rnd() * 3) + ' C' + (r.r - (r.r - r.l) / 3) + ',' + (y + 8 + rnd() * 4) + ' ' + (r.l + (r.r - r.l) / 3) + ',' + (y - 4 + rnd() * 4) + ' ' + (r.l - 8) + ',' + (y + 4 + rnd() * 3);
+        } else if (V.mark === 'box') {
+          const p = 10;
+          d = 'M' + (r.r + p) + ',' + (r.t + p + rnd() * 3) + ' L' + (r.l - p + rnd() * 3) + ',' + (r.t + p) + ' L' + (r.l - p) + ',' + (r.b - p + rnd() * 3) + ' L' + (r.r + p + rnd() * 3) + ',' + (r.b - p) + ' Z';
+        } else {
+          const cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2, rx = (r.r - r.l) / 2 + 22, ry = (r.b - r.t) / 2 + 2;
+          const pts = [];
+          for (let k = 0; k <= 26; k++) { const a = -Math.PI / 2 + (k / 24) * Math.PI * 2; pts.push((cx + Math.cos(a) * rx * (1 + rnd() * 0.04)).toFixed(1) + ',' + (cy + Math.sin(a) * ry * (1 + rnd() * 0.06)).toFixed(1)); }
+          d = 'M' + pts.join(' L');
+        }
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', d);
+        svg.appendChild(p);
+        draw.push(p);
+      }
+      const at = Math.min(HF.at(0.45), 0.4 + spans.length * 0.12);
+      draw.forEach((p, i) => {
+        const len = p.getTotalLength();
+        p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
+        tl.to(p, { strokeDashoffset: 0, duration: 0.8, ease: 'power1.inOut' }, at + i * 0.5);
+      });
+      hit.forEach((s) => tl.to(s, { color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), duration: 0.3 }, at));
+      HF.text(document.getElementById('note'), V.note);
+      HF.enter(document.getElementById('note'), at + 0.9, { x: 30 });
+      HF.done();
+    </script>
+  </body>
+</html>

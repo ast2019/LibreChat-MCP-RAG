@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "headline", "label": "The statement shown above the name bar", "type": "string", "default": "آموزش باید برای همه در دسترس باشد", "maxLength": 120}, {"id": "name", "label": "Person or speaker name", "type": "string", "default": "سارا احمدی", "maxLength": 50}, {"id": "role", "label": "Role or title of the person", "type": "string", "default": "مدیر آموزش، HiveGPT", "maxLength": 70}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #stage { justify-content: flex-start; padding-top: 16vmin; }
+      #headline { font-size: 8vmin; line-height: 1.55; font-weight: 900; }
+      #lt { position: absolute; right: 6vmin; bottom: calc(var(--cap) + 8vmin); display: flex; align-items: stretch; gap: 0; }
+      #block { width: 2vmin; background: var(--accent); border-radius: 0.6vmin; transform-origin: center bottom; }
+      #card { background: var(--bg2); padding: 2.4vmin 4vmin; border-radius: 1.2vmin 0 0 1.2vmin; overflow: hidden; }
+      #name { font-size: 6vmin; font-weight: 900; line-height: 1.4; }
+      #role { font-size: 3.8vmin; color: var(--muted); line-height: 1.5; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="headline"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const root = document.getElementById('root');
+      const lt = HF.el('div', '', root); lt.id = 'lt';
+      const block = HF.el('div', '', lt); block.id = 'block';
+      const card = HF.el('div', '', lt); card.id = 'card';
+      const name = HF.text(HF.el('div', '', card), HF.v.name); name.id = 'name';
+      const role = HF.text(HF.el('div', '', card), HF.v.role); role.id = 'role';
+      const words = HF.words(document.getElementById('headline'), HF.v.headline);
+      HF.rise(words, 0.3, 0.1, { y: 30 });
+      const t = Math.min(HF.at(0.35), 1.6);
+      tl.fromTo(block, { scaleY: 0 }, { scaleY: 1, duration: 0.4, ease: 'power3.out' }, t);
+      tl.fromTo(card, { clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)', duration: 0.7, ease: 'power3.out' }, t + 0.3);
+      HF.enter(name, t + 0.6, { x: 40 });
+      HF.enter(role, t + 0.8, { x: 40 });
+      tl.to(lt, { opacity: 0, x: 40, duration: 0.4 }, HF.dur - 0.6);
+      HF.done();
+    </script>
+  </body>
+</html>
