@@ -7,6 +7,14 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.59] - 2026-12-12
+### Fixed
+- **Studio voice builds said only `failure=rejected`:** route B failed with `rejected` (any 4xx from the voices service) and
+  nothing showed which check refused the request. The build log line now also carries the HTTP status and the service's short
+  error code (`status=400 detail=bad_audio`; only a snake_case word is kept, never the body text). The voices service access
+  log line now ends with the same code (`PUT reference 400 bad_audio`). Check the voices container log for the line at the time
+  of a failed build to see the cause.
+
 ## [0.40.58] - 2026-12-12
 ### Fixed
 - **Gateway Timeout after a redeploy:** the `api` service is on three networks (`default`, and the internal `effects` and `voices`).

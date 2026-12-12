@@ -218,6 +218,18 @@ class Server(unittest.TestCase):
         self.assertNotIn("PRIVATE", buffer.getvalue())
         self.assertNotIn(sha, buffer.getvalue())
 
+    def test_access_log_names_the_failure_code(self):
+        import contextlib
+        import io
+
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            self.req("PUT", f"/v1/reference/{'a' * 64}", b"x", token="wrong")
+            self.req("PUT", f"/v1/reference/{'b' * 64}", b"BAD")
+        lines = buffer.getvalue().splitlines()
+        self.assertIn("PUT reference 401 unauthorized", lines)
+        self.assertIn("PUT reference 400 hash_mismatch", lines)
+
 
 class Queue(unittest.TestCase):
     def test_limiter_429_when_queue_full_and_503_on_wait_timeout(self):

@@ -8,7 +8,7 @@ Contract (packages/api/src/clip/studio/selfhosted.ts):
   POST   /v1/speak                    JSON {text, lang, reference, voice} -> audio/wav
 All but /health need `Authorization: Bearer <VOICES_SERVICE_TOKEN>`.
 
-The service never logs text, audio or hashes: the access log line is "METHOD ROUTE STATUS".
+The service never logs text, audio or hashes: the access log line is "METHOD ROUTE STATUS", plus the short error code on a failure.
 """
 import hashlib
 import hmac
@@ -244,7 +244,11 @@ def make_handler(app):
                 self.close_connection = True
             self.end_headers()
             self.wfile.write(data)
-            print(f"{self.command} {self._route()} {status}", flush=True)
+            reason = ""
+            if status >= 400 and not isinstance(body, bytes):
+                code = body.get("error", {}).get("code", "")
+                reason = f" {code}" if isinstance(code, str) and re.fullmatch(r"[a-z_]{1,40}", code) else ""
+            print(f"{self.command} {self._route()} {status}{reason}", flush=True)
 
         def _read_body(self, limit):
             raw = self.headers.get("Content-Length")

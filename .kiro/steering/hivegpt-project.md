@@ -115,3 +115,5 @@ file, the repository or a chat.
     users. Owner guide: `docs/saas/studio-voices-fa.md`; plan and what was not run: `docs/saas/clip-engines-map-fa.md`.
   - Since 0.40.54 studio voices are on for the site, and route A is offered only with `ELEVENLABS_API_KEY`. The owner has no
     ElevenLabs account (only OpenRouter, which cannot clone), so production offers route B only (`availableRoutes: ['b']`).
+  - Since 0.40.59 a failed route build logs `failure=<code> status=<http> detail=<service code>` and the voices service
+    access log ends with its error code; read those two lines to see why route B was rejected.

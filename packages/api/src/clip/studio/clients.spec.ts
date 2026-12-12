@@ -1,4 +1,5 @@
 import type { StudioFetch } from './errors';
+import { StudioProviderError, providerLogMetaOf } from './errors';
 import { createSelfhostedClient, getVoicesServiceTarget } from './selfhosted';
 import { createElevenLabsClient } from './elevenlabs';
 
@@ -185,5 +186,26 @@ describe('self-hosted voices client (fake fetch)', () => {
     });
     const plain = createSelfhostedClient({ target, fetch: async () => json({}, 404) });
     await expect(plain.speak(speakInput)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('keeps the status and the service code of a rejection for the log, never the body text', async () => {
+    const rejecting = (body: unknown, status: number) =>
+      createSelfhostedClient({ target, fetch: async () => json(body, status) });
+    await expect(
+      rejecting({ error: { code: 'bad_audio' } }, 400).buildReference({
+        sha256: sha,
+        audio: Buffer.from('x'),
+        mime: 'audio/mpeg',
+      }),
+    ).rejects.toMatchObject({ code: 'rejected', status: 400, detail: 'bad_audio' });
+    const odd = rejecting({ error: { code: 'Secret text here 123' } }, 401);
+    const failure = await odd
+      .buildReference({ sha256: sha, audio: Buffer.from('x'), mime: 'audio/mpeg' })
+      .catch((e: unknown) => e);
+    expect(failure).toMatchObject({ code: 'rejected', status: 401, detail: undefined });
+    expect(providerLogMetaOf(failure)).toBe(' status=401');
+    expect(
+      providerLogMetaOf(new StudioProviderError('rejected', { status: 400, detail: 'bad_audio' })),
+    ).toBe(' status=400 detail=bad_audio');
   });
 });

@@ -2,7 +2,7 @@ import { logger } from '@librechat/data-schemas';
 import type { ClipStudioRoute, ClipStudioVoiceRecord } from '@librechat/data-schemas';
 import type { TClipStudioVoicesConfig } from 'librechat-data-provider';
 import type { StudioBuildDeps } from './types';
-import { providerCodeOf, StudioProviderError } from './errors';
+import { providerCodeOf, providerLogMetaOf, StudioProviderError } from './errors';
 import { speakWithRecovery } from './selfhosted';
 
 export const sampleText = (config: TClipStudioVoicesConfig, lang: 'fa' | 'en'): string =>
@@ -92,7 +92,9 @@ export async function buildStudioVoice(
       });
     } catch (error) {
       const code = providerCodeOf(error);
-      logger.warn(`[clip] studio voice build failed id=${voice.id} route=${route} failure=${code}`);
+      logger.warn(
+        `[clip] studio voice build failed id=${voice.id} route=${route} failure=${code}${providerLogMetaOf(error)}`,
+      );
       await deps.db.updateClipStudioVoice(voice.id, {
         [key]: { state: 'failed', errorCode: code },
       });
