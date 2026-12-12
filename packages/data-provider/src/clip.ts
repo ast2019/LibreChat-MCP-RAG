@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clipStudioVoicesSchema, STUDIO_VOICE_AGES, STUDIO_VOICE_GENDERS } from './clipStudioVoice';
 import { clipToneSchema, DEFAULT_CLIP_TONES } from './clipTone';
 import { clipWizardConfigSchema } from './clipWizard';
 
@@ -34,8 +35,12 @@ export const clipVoiceSchema = z
     /** Persian name the user picks by */
     label: z.string().min(1).max(60),
     lang: z.enum(['fa', 'en']),
-    /** `edge` runs on the render worker; `openrouter` goes through `media.speech` and is billed */
-    provider: z.enum(['edge', 'openrouter']),
+    /**
+     * `edge` runs on the render worker; `openrouter` goes through `media.speech` and is billed;
+     * `elevenlabs` and `selfhosted` are studio voices, added at run time from the back office
+     * (not written in yaml) and billed by `clipTools.studioVoices`
+     */
+    provider: z.enum(['edge', 'openrouter', 'elevenlabs', 'selfhosted']),
     /** Edge voice name (fa-IR-DilaraNeural), or the provider's voice (Kore) */
     voice: z.string().min(1).max(60),
     /** Speech model, required for `openrouter` */
@@ -56,6 +61,16 @@ export const clipVoiceSchema = z
     stylePreset: z.enum(['neutral', 'warm', 'curious', 'dramatic', 'whisper']).optional(),
     /** `optimized` rewrites numbers, times, dates and ticket numbers for clearer reading; `original` speaks the text as written */
     textMode: z.enum(['original', 'optimized']).optional(),
+    /** Who the voice sounds like, for the wizard's filters */
+    gender: z.enum(STUDIO_VOICE_GENDERS).optional(),
+    /** A `clipTools.tones` id the voice suits */
+    tone: z.string().min(1).max(40).optional(),
+    age: z.enum(STUDIO_VOICE_AGES).optional(),
+    /** Studio voices: route and recording hash, so a new recording or route gets a new sample */
+    revision: z
+      .string()
+      .regex(/^[ab][a-f0-9]{16}$/)
+      .optional(),
   })
   .refine((entry) => entry.provider !== 'openrouter' || Boolean(entry.model), {
     message: 'model is required for the openrouter provider',
@@ -237,6 +252,11 @@ export const clipToolsSchema = z.object({
       maxQueue: z.number().int().min(1).max(40).default(4),
     })
     .default({}),
+  /**
+   * Studio voices: recordings the owner uploads in the back office, built into cloned voices and
+   * published into the wizard's voice list. Off by default; no voice appears while it is off.
+   */
+  studioVoices: clipStudioVoicesSchema.default({}),
   /** Remotion renders the worker runs at once (informational; the worker reads REMOTION_MAX_CONCURRENT) */
   maxConcurrent: z.number().int().min(1).max(4).default(1),
   /** The dedicated clip builder page (a step-by-step wizard) */

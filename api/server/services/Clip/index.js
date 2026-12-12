@@ -4,6 +4,7 @@ const {
   createClipJobRunner,
   createClipImageService,
   createClipNarrationService,
+  createStudioVoices,
   createClipWizard,
   createWizardLlm,
   getRemotionServiceTarget,
@@ -53,8 +54,15 @@ const loadAudio = (req, fileId) => loadOwnFile(req, fileId, 'audio/');
 /** AI images for clips go through the image tool's path and ledger. */
 const images = createClipImageService({ billing, findBalanceByUser: db.findBalanceByUser });
 
+/** The owner's studio voices («صداها» in the admin panel): storage, both routes, publishing. */
+const studioVoices = createStudioVoices({ db, recordAuditEntry: db.recordAuditEntry });
+
 /** Narration by a billed speech model goes through the speech tool's client and ledger. */
-const narration = createClipNarrationService({ billing, findBalanceByUser: db.findBalanceByUser });
+const narration = createClipNarrationService({
+  billing,
+  findBalanceByUser: db.findBalanceByUser,
+  studioSpeaker: studioVoices.speaker,
+});
 
 /** The wizard's model calls: held before, charged after a usable answer at chat's token rates. */
 const llm = createWizardLlm({ billing, getMultiplier: db.getMultiplier });
@@ -83,6 +91,7 @@ const clipWizard = createClipWizard({
   images,
   narration,
   llm,
+  studioVoices: studioVoices.wizardSource,
   /** Saved multi-part projects and the job lookup that refreshes their parts. */
   projects: {
     listClipProjects: db.listClipProjects,
@@ -181,4 +190,4 @@ const startClipJobWorker = () => {
   return worker;
 };
 
-module.exports = { loadClipTools, startClipJobWorker, clipWizard };
+module.exports = { loadClipTools, startClipJobWorker, clipWizard, studioVoices };

@@ -4,6 +4,7 @@ import type { BalanceReservation } from '~/middleware/checkBalance';
 import type { MediaBilling, MediaCharge } from '~/media/billing';
 import type { SpeechProviderClient } from '~/speech/types';
 import type { MediaAccessResult } from '~/media/config';
+import type { StudioSpeaker } from './studio/speaker';
 import type { ModelDiscovery } from './tts/registry';
 import type { SpeechFetch } from '~/speech/client';
 import type { FfmpegRunner } from './tts/convert';
@@ -19,6 +20,7 @@ import { getBalanceConfig } from '~/app/config';
 import { mediaCredits } from '~/media/billing';
 import { authHeaders } from '~/speech/client';
 import { pcmToWav } from '~/speech/audio';
+import { getClipConfig } from './config';
 import { joinWav } from './tts/convert';
 
 /** Why a narration line was not made (the job fails with a matching code). */
@@ -30,6 +32,9 @@ export type ClipNarrationResult =
 
 /** The voice a line is spoken in: a `clipTools.voices` entry of the openrouter provider. */
 export interface ClipNarrationVoice {
+  /** Studio voices (`elevenlabs`, `selfhosted`) are spoken by the studio speaker; unset or `openrouter` goes through the speech client */
+  provider?: 'openrouter' | 'elevenlabs' | 'selfhosted';
+  lang?: 'fa' | 'en';
   voice: string;
   model: string;
   /** Audio format the model returns; `media.speech.format` when unset (Persian TTS models: their own default) */
@@ -116,6 +121,8 @@ export interface ClipNarrationServiceDeps {
   speechClient?: SpeechProviderClient;
   /** Replaces ffmpeg for Gemini WAV to mp3 conversion (tests) */
   ffmpeg?: FfmpegRunner;
+  /** Speaks studio voices; they are refused as unconfigured when absent */
+  studioSpeaker?: StudioSpeaker;
 }
 
 const REFUSALS: Record<'media_disabled' | 'paid_only' | 'not_in_pack', string> = {
@@ -149,7 +156,8 @@ export function chunkNarration(text: string, max: number): string[] {
       window.lastIndexOf('\n'),
     );
     const space = window.lastIndexOf(' ');
-    const cut = stop > max / 3 ? stop + 1 : space > 0 ? space : max;
+    const fallbackCut = space > 0 ? space : max;
+    const cut = stop > max / 3 ? stop + 1 : fallbackCut;
     chunks.push(rest.slice(0, cut).trim());
     rest = rest.slice(cut).trim();
   }
@@ -159,9 +167,15 @@ export function chunkNarration(text: string, max: number): string[] {
   return chunks;
 }
 
+const isStudio = (
+  voice: ClipNarrationVoice,
+): voice is ClipNarrationVoice & {
+  provider: 'elevenlabs' | 'selfhosted';
+} => voice.provider === 'elevenlabs' || voice.provider === 'selfhosted';
+
 /** Credits of speaking the chunks: each one is a speech call estimated on its own length. */
 const spoken = (text: string, voice: ClipNarrationVoice): string =>
-  usesPersianTts(voice) ? prepareNarrationText(text, voice.textMode) : text;
+  !isStudio(voice) && usesPersianTts(voice) ? prepareNarrationText(text, voice.textMode) : text;
 
 const estimateChunks = (
   s: { estimate: (voice: ClipNarrationVoice, length: number) => number },
@@ -296,9 +310,13 @@ export function createClipNarrationService(deps: ClipNarrationServiceDeps): Clip
       let credits = 0;
       const billed = options.chargeUser !== false;
       const prepaid = options.alreadyCharged;
-      const tts = usesPersianTts(voice) ? getTtsModel(voice.model) : undefined;
+      const studio = isStudio(voice) ? voice : undefined;
+      if (studio && !deps.studioSpeaker) {
+        return { ok: false, code: 'unconfigured' };
+      }
+      const tts = !studio && usesPersianTts(voice) ? getTtsModel(voice.model) : undefined;
       const format = tts ? (voice.format ?? tts.defaultFormat) : (voice.format ?? s.speech.format);
-      if (!tts && format === 'wav') {
+      if (!studio && !tts && format === 'wav') {
         throw new Error('wav applies only to the Persian TTS models');
       }
       let discovery = discoveries.get(target.baseURL);
@@ -334,8 +352,17 @@ export function createClipNarrationService(deps: ClipNarrationServiceDeps): Clip
           return { ok: false, code: 'insufficient_credit' };
         }
         try {
-          const synthesized = tts
-            ? await synthesizeTts({
+          const synthesize = async () => {
+            if (studio) {
+              return deps.studioSpeaker!(getClipConfig(req.config).studioVoices, {
+                voice: studio.voice,
+                provider: studio.provider,
+                text: piece,
+                lang: studio.lang ?? 'fa',
+              });
+            }
+            if (tts) {
+              return synthesizeTts({
                 target,
                 request: {
                   modelId: tts.id,
@@ -351,20 +378,24 @@ export function createClipNarrationService(deps: ClipNarrationServiceDeps): Clip
                 fetch: deps.fetch,
                 discovery,
                 ffmpeg: deps.ffmpeg,
-              })
-            : await client.synthesize({
-                target,
-                input: piece,
-                voice: voice.voice,
-                ...(s.speech.instructions ? { instructions: s.speech.instructions } : {}),
-                responseFormat: format as 'mp3' | 'pcm',
-                timeoutMs: s.speech.timeoutMs,
               });
+            }
+            return client.synthesize({
+              target,
+              input: piece,
+              voice: voice.voice,
+              ...(s.speech.instructions ? { instructions: s.speech.instructions } : {}),
+              responseFormat: format as 'mp3' | 'pcm',
+              timeoutMs: s.speech.timeoutMs,
+            });
+          };
+          const synthesized = await synthesize();
           if (synthesized.audio.length === 0) {
             throw new Error('no audio');
           }
-          const costUsd = synthesized.generationId
-            ? await client.getGenerationCost({ target, generationId: synthesized.generationId })
+          const generationId = 'generationId' in synthesized ? synthesized.generationId : undefined;
+          const costUsd = generationId
+            ? await client.getGenerationCost({ target, generationId })
             : undefined;
           const spent = mediaCredits(
             costUsd ?? s.estimateUsd(voice, piece.length),

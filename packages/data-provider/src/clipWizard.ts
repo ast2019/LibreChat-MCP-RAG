@@ -130,8 +130,12 @@ export const clipWizardVoiceSchema = z.object({
   id: z.string(),
   label: z.string(),
   lang: z.enum(['fa', 'en']),
-  provider: z.enum(['edge', 'openrouter']),
+  /** `studio` is an opaque kind for the owner's own voices; it never names the engine behind them */
+  provider: z.enum(['edge', 'openrouter', 'studio']),
   model: z.string().optional(),
+  gender: z.enum(['female', 'male']).optional(),
+  tone: z.string().optional(),
+  age: z.enum(['young', 'adult', 'senior']).optional(),
   /** `free` runs on the render worker; `paid` is charged from credit */
   priceHint: z.enum(['free', 'paid']),
   /** Only paid voices: USD per 1000 characters when the catalogue sets one */

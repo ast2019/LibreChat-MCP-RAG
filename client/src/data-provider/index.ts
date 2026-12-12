@@ -10,6 +10,7 @@ export * from './ClipWizard';
 export * from './Status';
 export * from './Server';
 export * from './Debug';
+export * from './Voices';
 export * from './Browser';
 export * from './Payments';
 export * from './Referral';

@@ -1,0 +1,15 @@
+# Installed after torch (CPU wheels, see the Dockerfile). Versions are the ones the voice harness
+# ran with on Python 3.11 (scripts/voice-harness/openvoice-convert.py). wavmark, faster-whisper
+# and whisper-timestamped are not needed: the service does its own ffmpeg segmentation and
+# switches the watermark off.
+numpy==2.4.6
+scipy==1.17.1
+numba==0.68.1
+librosa==0.11.0
+soundfile==0.14.0
+inflect==7.6.0
+Unidecode==1.4.0
+eng_to_ipa==0.0.2
+pypinyin==0.55.0
+cn2an==0.5.24
+jieba==0.42.1

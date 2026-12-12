@@ -13,6 +13,9 @@ import { createSubagentContentModel } from './subagentContent';
 import { createSkillSyncStatusModel } from './skillSyncStatus';
 import { createConversationTagModel } from './conversationTag';
 import { createCodeEnvironmentModel } from './codeEnvironment';
+import { createClipVoiceSampleModel } from './clipVoiceSample';
+import { createClipStudioVoiceModel } from './clipStudioVoice';
+import { createClipModelSampleModel } from './clipModelSample';
 import { createBrowserSessionModel } from './browserSession';
 import { createSkillDeletionModel } from './skillDeletion';
 import { createAgentCategoryModel } from './agentCategory';
@@ -22,6 +25,7 @@ import { createAgentApiKeyModel } from './agentApiKey';
 import { createTransactionModel } from './transaction';
 import { createPromptGroupModel } from './promptGroup';
 import { createSystemGrantModel } from './systemGrant';
+import { createClipProjectModel } from './clipProject';
 import { createDebugTraceModel } from './debugTrace';
 import { createPluginAuthModel } from './pluginAuth';
 import { createSharedLinkModel } from './sharedLink';
@@ -33,9 +37,6 @@ import { createAssistantModel } from './assistant';
 import { createSkillFileModel } from './skillFile';
 import { createConversationModel } from './convo';
 import { createMediaJobModel } from './mediaJob';
-import { createClipVoiceSampleModel } from './clipVoiceSample';
-import { createClipProjectModel } from './clipProject';
-import { createClipModelSampleModel } from './clipModelSample';
 import { createToolCallModel } from './toolCall';
 import { createAclEntryModel } from './aclEntry';
 import { createAuditLogModel } from './auditLog';
@@ -73,6 +74,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
   DebugTrace: ReturnType<typeof createDebugTraceModel>;
   MediaJob: ReturnType<typeof createMediaJobModel>;
   ClipVoiceSample: ReturnType<typeof createClipVoiceSampleModel>;
+  ClipStudioVoice: ReturnType<typeof createClipStudioVoiceModel>;
   ClipProject: ReturnType<typeof createClipProjectModel>;
   ClipModelSample: ReturnType<typeof createClipModelSampleModel>;
   Balance: ReturnType<typeof createBalanceModel>;
@@ -135,6 +137,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
     DebugTrace: createDebugTraceModel(mongoose),
     MediaJob: createMediaJobModel(mongoose),
     ClipVoiceSample: createClipVoiceSampleModel(mongoose),
+    ClipStudioVoice: createClipStudioVoiceModel(mongoose),
     ClipProject: createClipProjectModel(mongoose),
     ClipModelSample: createClipModelSampleModel(mongoose),
     Balance: createBalanceModel(mongoose),

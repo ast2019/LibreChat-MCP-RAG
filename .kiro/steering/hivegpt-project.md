@@ -108,3 +108,8 @@ file, the repository or a chat.
   - The `/clip` wizard page (phases 2a and 2b, `clipTools.wizard`, `packages/api/src/clip/wizard`): AI
     drafting, chat edits, estimate, image sources (off by default). Preview step is still a placeholder.
     Design, endpoints, credit rules and what was not tested: `docs/saas/clip-wizard-fa.md`.
+  - Studio voices (0.40.53, `clipTools.studioVoices`, off by default): the owner uploads recordings in the back
+    office «صداها» panel (`/api/admin/voices`, `packages/api/src/clip/studio`), builds route A (hosted clone) and
+    route B (`deploy/voices` + `deploy/piper`, CPU, internal network), compares, publishes; published voices merge
+    into the wizard catalogue as `provider: 'studio'` with gender/tone/age filters. Provider names never reach
+    users. Owner guide: `docs/saas/studio-voices-fa.md`; plan and what was not run: `docs/saas/clip-engines-map-fa.md`.

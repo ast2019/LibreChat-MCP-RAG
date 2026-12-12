@@ -5,6 +5,7 @@ import type { MediaUser } from '~/media/types';
 import type { ServerRequest } from '~/types';
 import { getClipConfig, getRemotionServiceTarget } from '../config';
 import { checkMediaAccess, getMediaConfig } from '~/media/config';
+import { mergeStudioVoices } from '../studio/catalog';
 import { getBalanceConfig } from '~/app/config';
 import { fail } from './types';
 
@@ -18,6 +19,21 @@ export type WizardGate =
  * Paid steps (a billed voice) check media access again where they charge.
  */
 export async function openWizard(
+  req: ServerRequest,
+  deps: Pick<ClipWizardDeps, 'findBalanceByUser' | 'studioVoices'>,
+): Promise<WizardGate> {
+  const gate = await openGate(req, deps);
+  if (!gate.ok || !gate.config.studioVoices.enabled || !deps.studioVoices) {
+    return gate;
+  }
+  /** Published studio voices join the catalogue after the yaml voices, so every step sees them */
+  return {
+    ok: true,
+    config: mergeStudioVoices(gate.config, await deps.studioVoices.catalog.list()),
+  };
+}
+
+async function openGate(
   req: ServerRequest,
   deps: Pick<ClipWizardDeps, 'findBalanceByUser'>,
 ): Promise<WizardGate> {

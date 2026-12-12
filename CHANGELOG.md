@@ -7,6 +7,34 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.53] - 2026-12-12
+### Added
+- **Studio voices** (phase 3 of `docs/saas/clip-engines-map-fa.md`, reshaped by the owner): an admin-only «صداها» tool in the
+  back office. The owner uploads studio recordings (`/api/admin/voices`, stored privately in `CLIP_VOICES_DIR`), builds route A
+  (a hosted voice clone, `ELEVENLABS_API_KEY`) and route B (Persian base voice plus OpenVoice tone-colour conversion on CPU, in
+  the new `voices` and `piper` compose services on an internal network), listens to both samples, picks a route, publishes,
+  edits and deletes. Every step is audited (`clip_voice.*`). Routes build independently and a failure is kept as a stable code.
+- Published voices join the `/clip` wizard catalogue (`provider: 'studio'`, no engine name shown), billed like other paid
+  voices from `clipTools.studioVoices.*.estimateUsdPerKChar`. The wizard has gender, tone and age filters (hidden when no voice
+  carries the attribute, the chosen voice stays listed) and a sample button for each voice. `clipTools.voices[]` accepts optional
+  `gender`, `tone` and `age` too.
+- `clipTools.studioVoices` (`enabled`, `maxUploadMb`, `minSeconds`, `maxSeconds`, `maxVoices`, sample texts, `elevenlabs`,
+  `selfhosted`; off by default), `VOICES_SERVICE_URL`, `VOICES_SERVICE_TOKEN`, `SERVICE_HEX_64_VOICES`, `SERVICE_HEX_64_PIPER`,
+  `CLIP_VOICES_DIR` and the `VOICES_*` and `PIPER_*` limits.
+- Docs: owner guide `docs/saas/studio-voices-fa.md`; phase 3 status, levers and unverified items in the engines map.
+- Tests: api (`clip/studio/*.spec.ts`, `wizard/sampleStudio.spec.ts`, `narration.studio.spec.ts`), data-schemas, admin route,
+  client (`Admin/Voices`, `ClipWizard/__tests__/VoiceFilters.spec.tsx`) and python suites for both containers.
+### Changed
+- When the voices service answers `reference_missing` (its speaker data is in memory and is lost on restart), the api uploads the
+  stored recording again once and retries once, for samples and for clip narration alike.
+- Route B for an English recording fails with the stable code `unsupported_lang` (the service only has a Persian base voice);
+  the panel shows a localized explanation and route A is unaffected.
+### Notes
+- Not run in the build sandbox: live ElevenLabs, real OpenVoice conversion, `docker build`/`compose up` of `voices` and `piper`,
+  network isolation check, and the panel and filters in a browser. See `docs/saas/studio-voices-fa.md`.
+- `client` `tsc` reports `ClipWizard/__tests__/SceneImage.spec.tsx(131,32)` (test-only typing of the `mount` helper, unrelated to
+  this release).
+
 ## [0.40.52] - 2026-12-11
 ### Added
 - **«افکت‌دار» clips** (phase 4 of `docs/saas/clip-engines-map-fa.md`): a new render worker, `deploy/hyperframes`, turns a

@@ -601,6 +601,14 @@ async function main(): Promise<number> {
       ],
       resolve(ROOT, 'deploy/remotion'),
     );
+    for (const service of ['voices', 'piper']) {
+      runBuildStep(
+        `${service} worker tests (python unittest, fakes only)`,
+        'python3',
+        ['-m', 'unittest', 'discover', 'test'],
+        resolve(ROOT, `deploy/${service}`),
+      );
+    }
   }
 
   const builds = await staticDockerChecks();

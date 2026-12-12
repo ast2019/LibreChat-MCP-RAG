@@ -66,3 +66,6 @@ export type {
   WorkerJobRequest,
 } from './scene';
 export { parseClipInput, dimensionsFor, CLIP_SCENE_TYPES } from './scene';
+export { createStudioVoices } from './studio';
+export type { StudioVoices, StudioVoicesDeps } from './studio';
+export { mergeStudioVoices } from './studio/catalog';

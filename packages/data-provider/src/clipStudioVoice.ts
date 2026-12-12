@@ -1,0 +1,157 @@
+import { z } from 'zod';
+
+/**
+ * Studio voices: recordings the owner uploads in the back office. Each one can be built on two
+ * routes (A: a hosted voice clone, B: a self-hosted converter), compared by ear, then published
+ * into the clip wizard's voice list. Users never learn which route made a voice.
+ */
+
+export const STUDIO_VOICE_ROUTES = ['a', 'b'] as const;
+export type TStudioVoiceRoute = (typeof STUDIO_VOICE_ROUTES)[number];
+
+export const STUDIO_VOICE_GENDERS = ['female', 'male'] as const;
+export const STUDIO_VOICE_AGES = ['young', 'adult', 'senior'] as const;
+export const STUDIO_VOICE_LANGS = ['fa', 'en'] as const;
+export const STUDIO_VOICE_STATUSES = ['draft', 'building', 'ready', 'failed'] as const;
+export const STUDIO_ROUTE_STATES = ['idle', 'building', 'ready', 'failed'] as const;
+
+export type TStudioVoiceStatus = (typeof STUDIO_VOICE_STATUSES)[number];
+export type TStudioRouteState = (typeof STUDIO_ROUTE_STATES)[number];
+
+/** The id a studio voice gets in the wizard catalogue. */
+export const STUDIO_VOICE_ID = /^studio-[a-z0-9][a-z0-9-]{1,40}$/;
+
+/** `clipTools.studioVoices`: off by default, so a deployment without it behaves as before. */
+export const clipStudioVoicesSchema = z.object({
+  enabled: z.boolean().default(false),
+  /** Largest recording in MB; the upload stream is cut as soon as it passes this */
+  maxUploadMb: z.number().int().min(1).max(500).default(100),
+  /** Shortest and longest recording in seconds, read from the audio itself */
+  minSeconds: z.number().int().min(1).max(600).default(10),
+  maxSeconds: z.number().int().min(10).max(3600).default(600),
+  /** Most studio voices stored at once */
+  maxVoices: z.number().int().min(1).max(200).default(30),
+  /** The line each sample speaks (8 to 12 seconds read aloud) */
+  sampleTextFa: z
+    .string()
+    .min(10)
+    .max(400)
+    .default(
+      'سلام، من صدای شما برای روایت کلیپ هستم. هر متنی بدهید، با همین لحن و آرامش برایتان میخوانم.',
+    ),
+  sampleTextEn: z
+    .string()
+    .min(10)
+    .max(400)
+    .default(
+      'Hello, I am the voice that will narrate your clip. Give me any text and I will read it for you in this tone, calmly and clearly.',
+    ),
+  /** Route A, a hosted voice clone (ELEVENLABS_API_KEY) */
+  elevenlabs: z
+    .object({
+      model: z.string().min(1).max(60).default('eleven_v3'),
+      stability: z.number().min(0).max(1).default(0.5),
+      similarity: z.number().min(0).max(1).default(0.75),
+      /** USD assumed and held per 1000 characters of narration */
+      estimateUsdPerKChar: z.number().min(0).max(100).default(0.3),
+    })
+    .default({}),
+  /** Route B, the self-hosted voice service (VOICES_SERVICE_URL, CPU only) */
+  selfhosted: z
+    .object({
+      estimateUsdPerKChar: z.number().min(0).max(100).default(0.02),
+      /** Seconds one call to the voice service may take */
+      timeoutSec: z.number().int().min(5).max(900).default(120),
+      /** The base Persian voice route B converts; only open-data voices are allowed */
+      piperVoice: z.enum(['amir', 'ganji']).default('amir'),
+    })
+    .default({}),
+});
+
+export type TClipStudioVoicesConfig = z.infer<typeof clipStudioVoicesSchema>;
+
+export const studioVoiceMetaSchema = z.object({
+  label: z.string().trim().min(1).max(60),
+  lang: z.enum(STUDIO_VOICE_LANGS),
+  gender: z.enum(STUDIO_VOICE_GENDERS),
+  /** A narration tone id (`clipTools.tones`) the voice suits; free text is refused */
+  tone: z
+    .string()
+    .regex(/^[a-z][a-z0-9_-]{1,39}$/)
+    .optional(),
+  age: z.enum(STUDIO_VOICE_AGES).optional(),
+});
+
+export type TStudioVoiceMeta = z.infer<typeof studioVoiceMetaSchema>;
+
+/** The language is fixed at upload: samples and route B are built for it, so an edit cannot change it. */
+export const studioVoiceUpdateSchema = studioVoiceMetaSchema
+  .omit({ lang: true })
+  .partial()
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, { message: 'nothing to update' });
+
+export type TStudioVoiceUpdate = z.infer<typeof studioVoiceUpdateSchema>;
+
+export const studioVoiceBuildSchema = z.object({
+  /** Routes to (re)build; both when omitted */
+  routes: z.array(z.enum(STUDIO_VOICE_ROUTES)).min(1).max(2).optional(),
+});
+export type TStudioVoiceBuildRequest = z.infer<typeof studioVoiceBuildSchema>;
+
+export const studioVoiceChooseSchema = z.object({ route: z.enum(STUDIO_VOICE_ROUTES) });
+export type TStudioVoiceChooseRequest = z.infer<typeof studioVoiceChooseSchema>;
+
+export interface TStudioVoiceRouteInfo {
+  state: TStudioRouteState;
+  /** Stable failure code, never provider text */
+  errorCode?: string;
+  /** A sample is stored and can be played */
+  hasSample: boolean;
+}
+
+/** One studio voice as the back office sees it. */
+export interface TStudioVoice extends TStudioVoiceMeta {
+  /** The catalogue id (`studio-<slug>`) */
+  id: string;
+  status: TStudioVoiceStatus;
+  published: boolean;
+  chosenRoute: TStudioVoiceRoute | null;
+  recording: { durationSec: number; bytes: number; sampleRate?: number; sha256: string };
+  routes: Record<TStudioVoiceRoute, TStudioVoiceRouteInfo>;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface TStudioVoiceListResponse {
+  enabled: boolean;
+  voices: TStudioVoice[];
+  limits: { maxUploadMb: number; minSeconds: number; maxSeconds: number; maxVoices: number };
+}
+
+/** Which audio the back office plays. */
+export const STUDIO_AUDIO_KINDS = ['original', 'a', 'b'] as const;
+export type TStudioAudioKind = (typeof STUDIO_AUDIO_KINDS)[number];
+
+/** Stable error codes the studio voice endpoints answer with; the client maps them to copy. */
+export const STUDIO_VOICE_ERROR_CODES = [
+  'disabled',
+  'invalid_request',
+  'not_found',
+  'invalid_audio',
+  'audio_too_short',
+  'audio_too_long',
+  'upload_too_large',
+  'limit_reached',
+  'not_ready',
+  'route_not_ready',
+  'busy',
+  /** The route is the published one; unpublish before rebuilding it */
+  'route_published',
+  'provider_failed',
+  /** Route B has no base voice for the recording's language */
+  'unsupported_lang',
+  'storage_failed',
+  'server_error',
+] as const;
+export type TStudioVoiceErrorCode = (typeof STUDIO_VOICE_ERROR_CODES)[number];

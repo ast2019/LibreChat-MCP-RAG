@@ -43,3 +43,50 @@ describe('clipToolsSchema.hyperframes', () => {
     expect(config.renderTimeoutSec).toBe(600);
   });
 });
+
+describe('clipToolsSchema.studioVoices', () => {
+  it('is off by default with the documented limits', () => {
+    const { studioVoices } = clipToolsSchema.parse({});
+    expect(studioVoices.enabled).toBe(false);
+    expect(studioVoices.maxUploadMb).toBe(100);
+    expect(studioVoices.minSeconds).toBe(10);
+    expect(studioVoices.maxSeconds).toBe(600);
+    expect(studioVoices.maxVoices).toBe(30);
+    expect(studioVoices.elevenlabs.model).toBe('eleven_v3');
+    expect(studioVoices.selfhosted.piperVoice).toBe('amir');
+    expect(studioVoices.sampleTextFa.length).toBeGreaterThan(10);
+  });
+
+  it('leaves the voice catalogue and the other settings as they were', () => {
+    const config = clipToolsSchema.parse({ studioVoices: { enabled: true } });
+    expect(config.voices.map((voice) => voice.id)).toEqual(
+      clipToolsSchema.parse({}).voices.map((voice) => voice.id),
+    );
+    expect(config.maxConcurrent).toBe(1);
+  });
+
+  it.each([[{ piperVoice: 'gyro' }], [{ timeoutSec: 1 }]])(
+    'refuses selfhosted %j',
+    (selfhosted) => {
+      expect(clipToolsSchema.safeParse({ studioVoices: { selfhosted } }).success).toBe(false);
+    },
+  );
+
+  it('accepts studio providers with gender, tone and age on a catalogue entry', () => {
+    const parsed = clipToolsSchema.safeParse({
+      voices: [
+        {
+          id: 'studio-sara',
+          label: 'سارا',
+          lang: 'fa',
+          provider: 'elevenlabs',
+          voice: 'studio-sara',
+          gender: 'female',
+          tone: 'calm',
+          age: 'adult',
+        },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+  });
+});

@@ -1,6 +1,6 @@
 # نقشهٔ موتورهای کلیپ‌ساز: HyperFrames، فوتیج و صدای خودی
 
-وضعیت: **طرح؛ فاز 1 (spike)، فاز 2 (فوتیج و آپلود) و فاز 4 (HyperFrames با قالب‌ها) ساخته شده‌اند؛ فاز 3 (ده صدا) هنوز نه**. با نسخهٔ ۰.۴۰.۵۱ فاز 2 در برنامه است و پشت اهرم‌های `clipTools.footage` و `clipTools.uploads` (پیش‌فرض خاموش) کار می‌کند. با نسخهٔ ۰.۴۰.۵۲ حالت «افکت‌دار» پشت `clipTools.hyperframes` (پیش‌فرض شِما خاموش، در yaml سایت روشن) آمده است؛ جزئیات در بخش «حالت افکت‌دار» سند [clip-wizard-fa.md](./clip-wizard-fa.md). این سند تصمیم‌های مالک (23 پاسخ)، معماری، فازها و معیار پذیرش هر فاز را می‌گوید. هر بخش که تأیید نشده، با «تأیید نشده» علامت خورده است.
+وضعیت: **طرح؛ فاز 1 (spike)، فاز 2 (فوتیج و آپلود)، فاز 3 (صدا‌ها، به‌شکل ابزار بک‌آفیس) و فاز 4 (HyperFrames با قالب‌ها) ساخته شده‌اند**. با نسخهٔ ۰.۴۰.۵۱ فاز 2 در برنامه است و پشت اهرم‌های `clipTools.footage` و `clipTools.uploads` (پیش‌فرض خاموش) کار می‌کند. با نسخهٔ ۰.۴۰.۵۲ حالت «افکت‌دار» پشت `clipTools.hyperframes` آمده است؛ جزئیات در بخش «حالت افکت‌دار» سند [clip-wizard-fa.md](./clip-wizard-fa.md). با نسخهٔ ۰.۴۰.۵۳ ابزار «صداها» در پنل بک‌آفیس و فیلتر صدا در ویزارد آمده است (پشت `clipTools.studioVoices`، پیش‌فرض خاموش)؛ راهنمای مالک در [studio-voices-fa.md](./studio-voices-fa.md). این سند تصمیم‌های مالک (23 پاسخ)، معماری، فازها و معیار پذیرش هر فاز را می‌گوید. هر بخش که تأیید نشده، با «تأیید نشده» علامت خورده است.
 
 سندهای هم‌خانواده: [clip-builder-fa.md](./clip-builder-fa.md) و [clip-wizard-fa.md](./clip-wizard-fa.md).
 
@@ -323,6 +323,16 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 | `clipTools.uploads.*` | بخش فوتیج بالا | `packages/data-provider/src/clip.ts` |
 | `clipTools.footage.sources.*` | بخش فوتیج بالا | همان |
 | `clipTools.voices[].gender/tone/age/sampleUrl` | اختیاری | `packages/data-provider/src/clip.ts` (`clipVoiceSchema`) |
+| `clipTools.studioVoices.enabled` | `false` (در شما و در yaml سایت) | `packages/data-provider/src/clipStudioVoice.ts` |
+| `clipTools.studioVoices.maxUploadMb`، `minSeconds`، `maxSeconds`، `maxVoices` | `100`، `10`، `600`، `30` | همان |
+| `clipTools.studioVoices.sampleTextFa/sampleTextEn` | جملهٔ ۸ تا ۱۲ ثانیه‌ای | همان |
+| `clipTools.studioVoices.elevenlabs.model/stability/similarity/estimateUsdPerKChar` | `eleven_v3`، `0.5`، `0.75`، `0.3` | همان |
+| `clipTools.studioVoices.selfhosted.estimateUsdPerKChar/timeoutSec/piperVoice` | `0.02`، `120`، `amir` (فقط `amir` یا `ganji`) | همان |
+| `ELEVENLABS_API_KEY` (مسیر A) | خالی؛ بدون آن مسیر A «پیکربندی نشده» می‌شود | `.env.example`، `.env.coolify.example` |
+| `VOICES_SERVICE_URL`، `VOICES_SERVICE_TOKEN` (مسیر B؛ توکن ۳۲ نویسه یا بیشتر) | `http://voices:3400`، از `SERVICE_HEX_64_VOICES` | `docker-compose.yml`، `.env.example` |
+| `SERVICE_HEX_64_VOICES`، `SERVICE_HEX_64_PIPER` | باید ساخته شوند (`openssl rand -hex 32`) | `.env.coolify.example` |
+| `CLIP_VOICES_DIR` (ضبط‌ها، خصوصی) | `/data/clip-voices` | `.env.example` |
+| `VOICES_CPUS`، `VOICES_MEMORY`، `VOICES_THREADS`، `VOICES_MAX_CONCURRENT`، `VOICES_MAX_QUEUE`، `PIPER_CPUS`، `PIPER_MEMORY` | `8`، `16g`، `8`، `1`، `4`، `2`، `2g` | `docker-compose.yml` (سرویس‌های `voices` و `piper`) |
 | `clipTools.maxAssetMb` | `55` بدون تغییر | `config/librechat.saas.yaml` |
 | `REMOTION_BODY_LIMIT_MB` | `80` بدون تغییر | `deploy/remotion/src/server.mjs` |
 | `clipTools.maxConcurrent`، `REMOTION_MAX_CONCURRENT`، `REMOTION_RENDER_CONCURRENCY` | بدون تغییر (پاسخ 20) | `config/librechat.saas.yaml`، `docker-compose.yml` |
@@ -431,7 +441,7 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 - **اعتبار proxy:** پیش از ۰.۴۰.۵۱ ویدیوی انتخاب‌شده که به proxy (`assetRef`) تبدیل می‌شد اعتبار سازنده را از دست می‌داد؛ اکنون `credit` روی `assetRef` هم نگه داشته و در `MediaJob.credits` ثبت می‌شود و مجوز CC BY روی ویدیو چاپ می‌شود.
 - **وضعیت config:** `GET config` فیلد `uploads` را هم می‌دهد تا رابط آپلود را وقتی خاموش است پنهان کند.
 
-**OpenVoice و صدا:** مالک تأیید کرد که OpenVoice استفاده شود. این کار **فاز 3 (صداها)** است و در این نسخه ساخته نشده. هیچ صدای Piper با مجوز تأییدنشده (مثلاً gyro) در برنامه استفاده نمی‌شود تا مجوز آن مکتوب تأیید شود. مالک می‌گوید برای gyro، amir، ganji و magnoliasis مجوز دارد؛ این هنوز باید برای هر صدا جدا، مکتوب و با نشانی منبع ثبت شود (امروز فقط amir و ganji با دادهٔ CC0 در مخزن خود Piper تأیید شده‌اند؛ gyro «See URL» و magnoliasis بدون مجوز بود).
+**OpenVoice و صدا:** مالک تأیید کرد که OpenVoice استفاده شود. این کار **فاز 3 (صداها)** است و در ۰.۴۰.۵۳ ساخته شد (بخش «وضعیت فاز 3»). هیچ صدای Piper با مجوز تأییدنشده (مثلاً gyro) در برنامه استفاده نمی‌شود تا مجوز آن مکتوب تأیید شود. مالک می‌گوید برای gyro، amir، ganji و magnoliasis مجوز دارد؛ این هنوز باید برای هر صدا جدا، مکتوب و با نشانی منبع ثبت شود (امروز فقط amir و ganji با دادهٔ CC0 در مخزن خود Piper تأیید شده‌اند؛ gyro «See URL» و magnoliasis بدون مجوز بود).
 
 ### فاز 3: ده صدای انتخاب‌شده
 
@@ -468,6 +478,27 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 5. HTML دلخواه یا `props` نامعتبر 422 می‌گیرد و هرگز اجرا نمی‌شود؛ کانتینر بدون شبکه.
 6. با 4 رندر هم‌زمان Remotion و 1 رندر HyperFrames، RAM هر cgroup از سقف خود نمی‌گذرد و `renderConcurrency` Remotion بدون تغییر است.
 7. همهٔ آزمون‌های موجود کلیپ سبز و `themeDrift.spec.ts` عبور می‌کند.
+
+#### وضعیت فاز 3 (۰.۴۰.۵۳)
+
+**شکل ساخته‌شده با تصمیم مالک عوض شد:** به‌جای فایل‌های yaml و آزمون شنیداری بیرون از برنامه، یک ابزار **مخصوص ادمین در پنل بک‌آفیس «صداها»** ساخته شد. جریان تازه:
+
+1. ادمین ضبط استودیو را با نام، زبان، جنسیت و (اختیاری) لحن و سن بالا می‌برد (`POST /api/admin/voices`، ضبط در `CLIP_VOICES_DIR`، فقط wav، mp3، m4a، ogg و webm؛ FLAC پذیرفته نمی‌شود).
+2. «ساخت»: مسیر A (کلون ElevenLabs) و مسیر B (Piper با صدای پایهٔ `amir` یا `ganji` و تبدیل رنگ صدا با OpenVoice، روی CPU و در کانتینر جدا) به‌طور مستقل ساخته می‌شوند و برای هر کدام نمونهٔ ۸ تا ۱۲ ثانیه‌ای ذخیره می‌شود (به‌هزینهٔ پلتفرم). شکست یک مسیر مسیر دیگر را خراب نمی‌کند و با کد پایدار ثبت می‌شود.
+3. ادمین دو نمونه را کنار هم می‌شنود، یک مسیر را انتخاب می‌کند و «منتشر» می‌زند. ویرایش، لغو انتشار و حذف هم دارد؛ همهٔ کارها در ثبت ممیزی می‌آیند (`clip_voice.*`).
+4. صدای منتشرشده به فهرست صداهای ویزارد اضافه می‌شود (بدون نام موتور، `provider: 'studio'`)، با فیلتر جنسیت، لحن و سن و دکمهٔ نمونه، و مثل صداهای پولی دیگر از اعتبار کاربر کم می‌شود (`media.speech` لازم است).
+
+**تغییر نسبت به طرح اولیه:** رابط `Settings.tsx` فیلتر دارد ولی صداهای yaml فقط اگر `gender/tone/age` داشته باشند فیلتر می‌شوند؛ گروهی که هیچ صدایی ندارد دیده نمی‌شود. صدای انتخاب‌شده با فیلتر از فهرست پنهان نمی‌شود. آزمون شنیداری حالا خود ادمین است (آستانه‌ها در [studio-voices-fa.md](./studio-voices-fa.md)).
+
+نکته‌های رفتاری که باید بدانید:
+- سرویس صداها مرجع گوینده را روی tmpfs نگه می‌دارد. بعد از راه‌اندازی دوبارهٔ کانتینر، `POST /v1/speak` با `404 reference_missing` جواب می‌دهد؛ api یک‌بار ضبط ذخیره‌شده را دوباره بالا می‌برد و همان درخواست را یک‌بار تکرار می‌کند (هم برای نمونه و هم برای روایت کلیپ واقعی). اگر باز هم شکست خورد، خطا بیرون می‌آید.
+- سرویس صداها فقط فارسی را می‌خواند. ساخت مسیر B برای صدای انگلیسی با کد `unsupported_lang` شکست می‌خورد و پنل پیام روشن و محلی‌شده نشان می‌دهد؛ مسیر A همچنان کار می‌کند.
+- صدای منتشرشده در لحظهٔ اجرا دوباره از پایگاه‌داده خوانده می‌شود: صدای لغو انتشار یا حذف‌شده حتی در کار صف‌شده هم حرف نمی‌زند.
+- فقط وب‌زبان (ویزارد) صداهای استودیو را می‌بیند؛ ابزار چت آن‌ها را نمی‌بیند.
+
+آنچه **بررسی شد** (آزمون با ساختگی‌ها): آزمون‌های `packages/api/src/clip` (از جمله `studio/*.spec.ts`، `wizard/sampleStudio.spec.ts`، `narration.studio.spec.ts`)، `data-schemas` (`clipStudioVoice.spec.ts`)، مسیر `api/server/routes/admin/voices.test.js`، پنل (`Admin/Voices`)، فیلتر ویزارد (`ClipWizard/__tests__/VoiceFilters.spec.tsx`) و آزمون‌های پایتون `deploy/voices` و `deploy/piper`. خط فرمان Piper 1.9.1 با مدل واقعی `amir` اجرا شد و صدا داد.
+
+آنچه **اجرا نشد** (فقط روی production): تماس زندهٔ ElevenLabs (کلید نبود)؛ تبدیل واقعی OpenVoice (کیفیت، زمان CPU و حافظهٔ سقف ۱۶g اندازه‌گیری نشد)؛ `docker build` و `docker compose up` برای `voices` و `piper` (docker نبود)؛ بررسی `docker inspect` شبکهٔ داخلی؛ ظاهر پنل و فیلتر در مرورگر؛ بررسی حقوقی مجوز GPL بستهٔ `piper-tts` برای کانتینر جدا (فقط در `deploy/piper/LICENSES.md` ثبت شده)؛ مجوز مکتوب صداهای غیر از `amir` و `ganji` (استفاده نمی‌شوند).
 
 #### وضعیت فاز 4 (۰.۴۰.۵۲)
 
@@ -511,6 +542,7 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 - رندر فارسی خود بلوک‌های رجیستری بدون بازنویسی (قالب‌های فاز 4 بازنویسی شده‌اند؛ بلوک اصلی رجیستری با متن فارسی رندر نشد).
 - بررسی چشمی مالک روی خروجی قالب‌ها و پنج کلیپ نمونه (من فریم‌ها را دیدم؛ تصویر مرجع نبود).
 - پذیرش `voice_id` سفارشی ElevenLabs در OpenRouter (اسکریپت آماده، بدون کلید اجرا نشد).
+- فاز 3 (۰.۴۰.۵۳): تماس زندهٔ ElevenLabs، تبدیل واقعی OpenVoice، ساخت image و اجرای کانتینرهای `voices` و `piper`، ایزوله بودن شبکه، و ظاهر پنل «صداها» و فیلتر ویزارد در مرورگر اجرا نشد (جزئیات در «وضعیت فاز 3»).
 - کیفیت هر مسیر B و A (فقط با آزمون شنیداری؛ فقط سنجهٔ جانبی Whisper گرفته شد). Fish Speech فارسی هنوز تأیید نشده؛ فارسی Piper تأیید شد.
 - مجوز صدای `gyro` در Piper («See URL») و پیامد GPL-3 بستهٔ `piper-tts` برای سرویس سمت سرور. مالک می‌گوید برای gyro، amir، ganji و magnoliasis مجوز دارد؛ تا مجوز هر صدا مکتوب تأیید و ثبت نشود، صدای بدون مجوز تأییدشده استفاده نمی‌شود (فاز 3).
 - OpenVoice با صدای واقعی مالک (فقط با مرجع جایگزین اجرا شد). استفاده از OpenVoice را مالک تأیید کرده؛ ساخت آن کار فاز 3 است.

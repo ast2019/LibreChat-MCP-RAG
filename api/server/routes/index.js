@@ -15,6 +15,7 @@ const adminBalance = require('./admin/balance');
 const adminStatus = require('./admin/status');
 const adminServer = require('./admin/server');
 const adminDebug = require('./admin/debug');
+const adminVoices = require('./admin/voices');
 const debugShare = require('./debugShare').router;
 const browser = require('./browser');
 const endpoints = require('./endpoints');
@@ -75,6 +76,7 @@ module.exports = {
   adminServer,
   adminDebug,
   debugShare,
+  adminVoices,
   browser,
   keys,
   apiKeys,
