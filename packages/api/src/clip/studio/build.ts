@@ -92,7 +92,7 @@ export async function buildStudioVoice(
       });
     } catch (error) {
       const code = providerCodeOf(error);
-      logger.warn(`[clip] studio voice build failed id=${voice.id} route=${route} code=${code}`);
+      logger.warn(`[clip] studio voice build failed id=${voice.id} route=${route} failure=${code}`);
       await deps.db.updateClipStudioVoice(voice.id, {
         [key]: { state: 'failed', errorCode: code },
       });

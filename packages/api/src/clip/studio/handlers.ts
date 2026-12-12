@@ -430,7 +430,7 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
         }
       } catch (error) {
         logger.warn(
-          `[admin/voices] provider cleanup failed id=${voice.id} code=${isStudioProviderError(error) ? error.code : 'error'}`,
+          `[admin/voices] provider cleanup failed id=${voice.id} failure=${isStudioProviderError(error) ? error.code : 'error'}`,
         );
         return fail(res, 'provider_failed');
       }
