@@ -94,7 +94,7 @@ export const studioVoiceUpdateSchema = studioVoiceMetaSchema
 export type TStudioVoiceUpdate = z.infer<typeof studioVoiceUpdateSchema>;
 
 export const studioVoiceBuildSchema = z.object({
-  /** Routes to (re)build; both when omitted */
+  /** Routes to (re)build; every available route when omitted */
   routes: z.array(z.enum(STUDIO_VOICE_ROUTES)).min(1).max(2).optional(),
 });
 export type TStudioVoiceBuildRequest = z.infer<typeof studioVoiceBuildSchema>;
@@ -125,6 +125,11 @@ export interface TStudioVoice extends TStudioVoiceMeta {
 
 export interface TStudioVoiceListResponse {
   enabled: boolean;
+  /**
+   * The routes this server can build and publish. Route A needs the hosted clone's key; without it
+   * only `['b']` is offered. Older servers omit the field, which means both routes.
+   */
+  availableRoutes?: TStudioVoiceRoute[];
   voices: TStudioVoice[];
   limits: { maxUploadMb: number; minSeconds: number; maxSeconds: number; maxVoices: number };
 }
@@ -148,6 +153,8 @@ export const STUDIO_VOICE_ERROR_CODES = [
   'busy',
   /** The route is the published one; unpublish before rebuilding it */
   'route_published',
+  /** The route cannot be used on this server (route A without its key) */
+  'route_unavailable',
   'provider_failed',
   /** Route B has no base voice for the recording's language */
   'unsupported_lang',

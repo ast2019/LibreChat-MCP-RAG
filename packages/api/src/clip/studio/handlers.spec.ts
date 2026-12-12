@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type { ReceivedUpload } from './multipart';
 import type { ServerRequest } from '~/types';
 import { fakeDb, fakeEleven, fakeSelfhosted, fakeStore } from './fakes.fixture';
+import { createStudioVoices, studioRoutesFor } from './index';
 import { createStudioVoiceAdminHandlers } from './handlers';
 import { StudioProviderError } from './errors';
 import { wav } from '../audio.fixture';
@@ -48,7 +49,10 @@ const upload = (fields: Record<string, string> = {}, file: Buffer = wav(20)): Re
   file,
 });
 
-function setup(readUpload?: () => Promise<ReceivedUpload>) {
+function setup(
+  readUpload?: () => Promise<ReceivedUpload>,
+  availableRoutes?: readonly ('a' | 'b')[],
+) {
   const db = fakeDb();
   const store = fakeStore();
   const eleven = fakeEleven();
@@ -67,6 +71,7 @@ function setup(readUpload?: () => Promise<ReceivedUpload>) {
     readUpload: readUpload ?? (async () => upload()),
     background: (work) => pending.push(work),
     newId: () => `studio-${String(++n).padStart(8, '0')}`,
+    ...(availableRoutes ? { availableRoutes } : {}),
   });
   const call = async (name: keyof typeof handlers, req: ServerRequest) => {
     const { res, out } = resOf();
@@ -145,6 +150,7 @@ describe('studio voice admin handlers', () => {
     const out = await s.call('list', reqOf());
     expect(out.body).toMatchObject({
       enabled: true,
+      availableRoutes: ['a', 'b'],
       voices: [{ id: 'studio-00000001' }],
       limits: { maxVoices: 2 },
     });
@@ -339,5 +345,108 @@ describe('studio voice admin handlers', () => {
     const out = await s.call('list', reqOf());
     expect(out).toMatchObject({ status: 500, body: { error: { code: 'server_error' } } });
     expect(JSON.stringify(out.body)).not.toContain('secret-host');
+  });
+
+  describe('without the route A key (route B only)', () => {
+    const routeBOnly = () => setup(undefined, ['b']);
+
+    it('reports only route B as available', async () => {
+      const s = routeBOnly();
+      expect((await s.call('list', reqOf())).body).toMatchObject({ availableRoutes: ['b'] });
+    });
+
+    it('builds only route B by default and never touches route A', async () => {
+      const s = routeBOnly();
+      const id = await uploaded(s);
+      const begin = jest.spyOn(s.db, 'beginClipStudioVoiceRoute');
+      const built = await s.call('build', withId(id));
+      expect(built.status).toBe(202);
+      expect(begin.mock.calls.map(([, route]) => route)).toEqual(['b']);
+      await Promise.all(s.pending);
+      expect(s.eleven.addVoice).not.toHaveBeenCalled();
+      expect(s.eleven.speak).not.toHaveBeenCalled();
+      expect(s.audit).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ action: 'clip_voice.built', metadata: { routes: 'b' } }),
+      );
+      expect((await s.call('get', withId(id))).body).toMatchObject({
+        status: 'ready',
+        routes: { a: { state: 'idle', hasSample: false }, b: { state: 'ready', hasSample: true } },
+      });
+    });
+
+    it.each([[['a']], [['a', 'b']]])(
+      'refuses an explicit build request for %j and claims nothing',
+      async (routes) => {
+        const s = routeBOnly();
+        const id = await uploaded(s);
+        const begin = jest.spyOn(s.db, 'beginClipStudioVoiceRoute');
+        expect(await s.call('build', withId(id, { routes }))).toMatchObject({
+          status: 409,
+          body: { error: { code: 'route_unavailable' } },
+        });
+        expect(begin).not.toHaveBeenCalled();
+        expect(s.pending).toHaveLength(0);
+        expect(s.db.rows.get(id)?.routeA.state).toBe('idle');
+      },
+    );
+
+    it('refuses to choose route A, even one that was built while the key was set', async () => {
+      const s = routeBOnly();
+      const id = await uploaded(s);
+      await s.call('build', withId(id));
+      await Promise.all(s.pending);
+      await s.db.updateClipStudioVoice(id, { routeA: { state: 'ready' } });
+      await s.db.setClipStudioVoiceSample(id, 'a', { mime: 'audio/mpeg', base64: 'eA==' });
+      expect(await s.call('choose', withId(id, { route: 'a' }))).toMatchObject({
+        status: 409,
+        body: { error: { code: 'route_unavailable' } },
+      });
+      expect(s.db.rows.get(id)?.chosenRoute).toBeNull();
+    });
+
+    it('refuses to publish a voice still chosen on route A', async () => {
+      const s = routeBOnly();
+      const id = await uploaded(s);
+      await s.db.updateClipStudioVoice(id, { chosenRoute: 'a', routeA: { state: 'ready' } });
+      await s.db.setClipStudioVoiceSample(id, 'a', { mime: 'audio/mpeg', base64: 'eA==' });
+      expect(await s.call('publish', withId(id))).toMatchObject({
+        status: 409,
+        body: { error: { code: 'route_unavailable' } },
+      });
+      expect(s.db.rows.get(id)?.published).toBe(false);
+    });
+
+    it('still builds, chooses and publishes route B', async () => {
+      const s = routeBOnly();
+      const id = await uploaded(s);
+      await s.call('build', withId(id, { routes: ['b'] }));
+      await Promise.all(s.pending);
+      expect((await s.call('choose', withId(id, { route: 'b' }))).body).toMatchObject({
+        chosenRoute: 'b',
+      });
+      expect((await s.call('publish', withId(id))).body).toMatchObject({ published: true });
+    });
+  });
+
+  describe('route availability from the environment', () => {
+    it.each([
+      [{}, ['b']],
+      [{ ELEVENLABS_API_KEY: '' }, ['b']],
+      [{ ELEVENLABS_API_KEY: '   ' }, ['b']],
+      [{ ELEVENLABS_API_KEY: 'xi-key' }, ['a', 'b']],
+    ])('%j offers %j', (env, routes) => {
+      expect(studioRoutesFor(env)).toEqual(routes);
+    });
+
+    it.each([
+      [{ CLIP_VOICES_DIR: '/tmp/clip-voices-test' }, ['b']],
+      [{ CLIP_VOICES_DIR: '/tmp/clip-voices-test', ELEVENLABS_API_KEY: 'xi-key' }, ['a', 'b']],
+    ])('createStudioVoices wires %j into the list response', async (env, routes) => {
+      const { handlers } = createStudioVoices({ db: fakeDb(), env });
+      const { res, out } = resOf();
+      await handlers.list(reqOf(), res);
+      expect(out.body).toMatchObject({ enabled: true, availableRoutes: routes });
+    });
   });
 });
