@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "title", "label": "What the steps achieve", "type": "string", "default": "چهار گام برای شروع یک کسب\u200cوکار", "maxLength": 100}, {"id": "steps", "label": "Short steps in order separated by |", "type": "string", "default": "ایده را روی کاغذ بنویسید|با ده مشتری واقعی حرف بزنید|نسخهٔ کوچک بسازید|بازخورد بگیرید و بهتر کنید", "maxLength": 500, "maxItems": 6}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #title { font-size: 6.8vmin; line-height: 1.5; font-weight: 900; }
+      #list { position: relative; display: flex; flex-direction: column; gap: 3vmin; }
+      #rail { position: absolute; right: 4.4vmin; top: 4vmin; bottom: 4vmin; width: 0.8vmin; background: var(--bg2); border-radius: 1vmin; }
+      #railfill { position: absolute; inset: 0; background: var(--accent); transform-origin: center top; border-radius: 1vmin; }
+      .step { position: relative; display: flex; align-items: center; gap: 3vmin; }
+      .n { flex: none; width: 9.6vmin; height: 9.6vmin; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--bg2); color: var(--fg); font-size: 5vmin; font-weight: 900; border: 0.6vmin solid var(--accent); position: relative; z-index: 1; }
+      .card { flex: 1; background: var(--bg2); border-radius: 2vmin; padding: 2.4vmin 3.4vmin; font-size: 4.6vmin; line-height: 1.6; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="title"></div>
+        <div id="list"><div id="rail"><div id="railfill"></div></div></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const steps = HF.list(HF.v.steps, 6);
+      HF.rise(HF.words(document.getElementById('title'), HF.v.title), 0.1, 0.07, { y: 20 });
+      const list = document.getElementById('list');
+      const start = 0.9;
+      const step = Math.max(0.6, (HF.at(0.85) - start) / Math.max(1, steps.length));
+      tl.fromTo('#railfill', { scaleY: 0 }, { scaleY: 1, duration: step * steps.length, ease: 'none' }, start);
+      const css = getComputedStyle(document.documentElement);
+      steps.forEach((s, i) => {
+        const row = HF.el('div', 'step', list);
+        const n = HF.el('div', 'n', row);
+        n.textContent = HF.num(i + 1, 0);
+        HF.text(HF.el('div', 'card', row), s);
+        const at = start + i * step;
+        HF.enter(row, at, { x: 70, duration: 0.5 });
+        tl.fromTo(n, { scale: 0.5 }, { scale: 1, duration: 0.45, ease: 'back.out(3)' }, at);
+        tl.to(n, { backgroundColor: css.getPropertyValue('--accent').trim(), color: css.getPropertyValue('--bg').trim(), duration: 0.3 }, at + 0.3);
+      });
+      HF.done();
+    </script>
+  </body>
+</html>

@@ -302,4 +302,34 @@ describe('clip projects endpoints', () => {
     expect((await wizard.projects.remove(req('u1', {}, { id }))).status).toBe(200);
     expect(rows).toHaveLength(0);
   });
+
+  it('removes the uploaded videos of a deleted project, and only after it is deleted', async () => {
+    const { store, rows } = fakeStore(20);
+    const uploads = {
+      ingest: jest.fn(),
+      resolve: jest.fn(),
+      cleanup: jest.fn(),
+      removeProject: jest.fn(async () => ({ removed: 2 })),
+    };
+    const wizard = createClipWizard({
+      createMediaJob: jest.fn(),
+      countPendingMediaJobs: jest.fn(async () => 0),
+      findBalanceByUser: async () => ({ packId: 'starter' }),
+      loadImage: jest.fn(async () => null),
+      loadAudio: jest.fn(async () => null),
+      projects: store,
+      uploads,
+    });
+    const made = await wizard.projects.create(req('u1', { title: 'T', source: 'topic text' }));
+    const id = (made.body as { project: { id: string } }).project.id;
+    expect((await wizard.projects.remove(req('u2', {}, { id }))).status).toBe(404);
+    expect(uploads.removeProject).not.toHaveBeenCalled();
+    expect((await wizard.projects.remove(req('u1', {}, { id }))).status).toBe(200);
+    expect(rows).toHaveLength(0);
+    expect(uploads.removeProject).toHaveBeenCalledWith(
+      expect.objectContaining({ dir: '/data/clip-assets' }),
+      'u1',
+      id,
+    );
+  });
 });

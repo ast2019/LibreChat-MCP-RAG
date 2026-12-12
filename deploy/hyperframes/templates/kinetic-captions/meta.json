@@ -1,0 +1,12 @@
+{
+  "family": "captions-text",
+  "needsFootage": "none",
+  "label": "کپشن متحرک",
+  "description": "متن گفتار کلمه‌به‌کلمه و هم‌زمان با صدا روی پس‌زمینهٔ ساده؛ کلمه‌ای که گفته می‌شود روشن یا بزرگ می‌شود.",
+  "use": "When the spoken words themselves are the message (a strong statement, a story line). Leave text empty to show the narration.",
+  "minSec": 3,
+  "maxSec": 20,
+  "narrationProp": "text",
+  "ownCaptions": true,
+  "upstream": ["caption-pill-karaoke", "caption-weight-shift"]
+}

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "title", "label": "Chart title", "type": "string", "default": "رشد کاربران در شش ماه", "maxLength": 100}, {"id": "labels", "label": "Point labels (periods) separated by |", "type": "string", "default": "فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور", "maxLength": 300, "maxItems": 12}, {"id": "values", "label": "Numbers separated by |, same count as labels", "type": "string", "default": "1200|1800|1650|2600|3400|5100", "maxLength": 200, "maxItems": 12}, {"id": "unit", "label": "Unit of the values", "type": "string", "default": "کاربر", "maxLength": 30}, {"id": "direction", "label": "Time runs rtl (right to left, Persian) or ltr", "type": "string", "default": "rtl", "maxLength": 3, "options": ["rtl", "ltr"]}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #title { font-size: 7vmin; line-height: 1.5; font-weight: 900; }
+      #chart { position: relative; width: 100%; flex: 1; max-height: 60vmin; min-height: 40vmin; }
+      #chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+      .axis { stroke: var(--bg2); stroke-width: 2; }
+      #line { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+      #area { fill: var(--accent); opacity: 0.12; }
+      .dot { fill: var(--bg); stroke: var(--accent); stroke-width: 4; }
+      .xl { position: absolute; bottom: -6vmin; font-size: 3vmin; color: var(--muted); white-space: nowrap; }
+      #chart { margin-bottom: 6vmin; }
+      #badge { position: absolute; padding: 1vmin 2.4vmin; border-radius: 1.2vmin; background: var(--accent); color: var(--bg); font-size: 4.4vmin; font-weight: 900; transform: translateY(-130%); white-space: nowrap; direction: rtl; unicode-bidi: isolate; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="title"></div>
+        <div id="chart"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      const labels = HF.list(V.labels, 12);
+      const values = HF.nums(V.values, 12).slice(0, labels.length);
+      const words = HF.words(document.getElementById('title'), V.title);
+      HF.rise(words, 0.1, 0.08, { y: 20 });
+      const chart = document.getElementById('chart');
+      const W = chart.clientWidth, H = chart.clientHeight;
+      const min = Math.min(0, ...values), max = Math.max(...values, min + 1);
+      const rtl = V.direction !== 'ltr';
+      const n = Math.max(2, values.length);
+      const xs = values.map((_, i) => { const share = i / (n - 1); return (rtl ? 1 - share : share) * W; });
+      const ys = values.map((v) => H - ((v - min) / (max - min)) * H * 0.85);
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      chart.appendChild(svg);
+      const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; };
+      mk('line', { x1: 0, y1: H, x2: W, y2: H, class: 'axis' });
+      const pts = xs.map((x, i) => x + ',' + ys[i]).join(' ');
+      const area = mk('polygon', { id: 'area', points: pts + ' ' + xs[xs.length - 1] + ',' + H + ' ' + xs[0] + ',' + H });
+      const line = mk('polyline', { id: 'line', points: pts });
+      const len = xs.reduce((s, x, i) => (i ? s + Math.hypot(x - xs[i - 1], ys[i] - ys[i - 1]) : 0), 0);
+      line.style.strokeDasharray = len; line.style.strokeDashoffset = len;
+      const draw = Math.max(1.2, HF.at(0.55) - 0.8);
+      tl.to(line, { strokeDashoffset: 0, duration: draw, ease: 'power1.inOut' }, 0.8);
+      tl.fromTo(area, { opacity: 0 }, { opacity: 0.12, duration: draw }, 0.8);
+      xs.forEach((x, i) => {
+        const dot = mk('circle', { cx: x, cy: ys[i], r: 9, class: 'dot' });
+        const at = 0.8 + (draw * i) / (n - 1);
+        tl.fromTo(dot, { scale: 0, transformOrigin: x + 'px ' + ys[i] + 'px' }, { scale: 1, duration: 0.3, ease: 'back.out(3)' }, at);
+        const xl = HF.text(HF.el('div', 'xl', chart), labels[i]);
+        const lw = xl.offsetWidth;
+        xl.style.right = Math.max(0, Math.min(W - lw, W - x - lw / 2)) + 'px';
+        tl.fromTo(xl, { opacity: 0 }, { opacity: 1, duration: 0.3 }, at);
+      });
+      const badge = HF.el('div', '', chart); badge.id = 'badge';
+      badge.textContent = HF.num(values[values.length - 1] || 0) + (V.unit ? ' ' + HF.digits(V.unit) : '');
+      const bw = badge.offsetWidth;
+      badge.style.left = Math.max(0, Math.min(W - bw, xs[xs.length - 1] - bw / 2)) + 'px';
+      badge.style.top = ys[ys.length - 1] + 'px';
+      tl.fromTo(badge, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(2)' }, 0.9 + draw);
+      HF.done();
+    </script>
+  </body>
+</html>

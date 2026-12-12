@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "label", "label": "One or two words shown during the wipe (the next section name)", "type": "string", "default": "بخش دوم", "maxLength": 40}, {"id": "color2", "label": "Second panel colour", "type": "color", "default": "#3fc1c9"}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      .panel { position: absolute; top: 0; bottom: 0; right: 0; width: 100%; }
+      #label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12vmin; font-weight: 900; color: var(--bg); z-index: 3; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      const root = document.getElementById('root');
+      const stage = document.getElementById('stage');
+      const p1 = HF.el('div', 'panel', stage); p1.style.background = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+      const p2 = HF.el('div', 'panel', stage); p2.style.background = V.color2;
+      const holder = HF.el('div', '', stage); holder.id = 'label';
+      const label = HF.el('div', '', holder);
+      const d = HF.dur;
+      // Panels sweep from right to left: in, hold with the label, out to the left.
+      tl.fromTo(p2, { xPercent: 100 }, { xPercent: 0, duration: d * 0.3, ease: 'power3.inOut' }, 0);
+      tl.fromTo(p1, { xPercent: 100 }, { xPercent: 0, duration: d * 0.3, ease: 'power3.inOut' }, d * 0.08);
+      const words = HF.words(label, V.label);
+      HF.rise(words, d * 0.3, 0.1, { x: 60, y: 0, duration: 0.4 });
+      tl.to(words, { opacity: 0, x: -60, duration: 0.3, stagger: 0.05 }, d * 0.68);
+      tl.to(p1, { xPercent: -100, duration: d * 0.28, ease: 'power3.inOut' }, d * 0.7);
+      tl.to(p2, { xPercent: -100, duration: d * 0.28, ease: 'power3.inOut' }, d * 0.72);
+      HF.done({ noFade: true });
+    </script>
+  </body>
+</html>

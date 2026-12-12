@@ -3,15 +3,27 @@ import { clipWizardRenderRequestSchema } from 'librechat-data-provider';
 import type { TClipWizardRenderResponse } from 'librechat-data-provider';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
+import { effectsCheckScenes, parseEffects } from '../effects/validate';
+import { resolveImages, imageRefusalCode } from './effect';
 import { openWizard, renderAvailable } from './access';
+import { RemotionServiceError } from '../client';
+import { effectsAvailable } from '../config';
 import { projectLimits } from './projects';
 import { applyOwnVoice } from './ownVoice';
-import { resolveImages, imageRefusalCode } from './effect';
-import { RemotionServiceError } from '../client';
 import { parseClipInput } from '../scene';
 import { startClipJob } from '../start';
 import { toIssue } from './validate';
 import { fail } from './types';
+
+/** TTS with the picked voice and tone, or no narration. */
+const voiceAudio = (settings: { voiceId?: string; toneId?: string }) =>
+  settings.voiceId
+    ? {
+        mode: 'tts',
+        voice: settings.voiceId,
+        ...(settings.toneId ? { tone: settings.toneId } : {}),
+      }
+    : { mode: 'none' };
 
 /** POST render: reserve credit, record the clip job, answer with the job the MediaJob card polls. */
 export async function startWizardRender(
@@ -31,6 +43,11 @@ export async function startWizardRender(
     return fail('invalid_request');
   }
   const { storyboard, settings, project } = body.data;
+  /** «افکت‌دار»: templates instead of pictures; the job goes to the effects worker */
+  const effectsMode = settings.mode === 'effects';
+  if (effectsMode && !effectsAvailable(gate.config, env)) {
+    return fail('unavailable');
+  }
   const userId = String((req.user as { id?: string } | undefined)?.id ?? '');
   /** A part of a project is checked before anything is held or charged; other users' projects are 404 */
   if (project) {
@@ -45,7 +62,8 @@ export async function startWizardRender(
       return fail('busy');
     }
   }
-  const resolved = resolveImages(req, gate.config, deps, settings.images);
+  /** An effects clip shows no scene pictures, so none is made, fetched or charged */
+  const resolved = resolveImages(req, gate.config, deps, effectsMode ? undefined : settings.images);
   if (!resolved.ok) {
     return resolved.reply;
   }
@@ -64,27 +82,33 @@ export async function startWizardRender(
   if (own && !own.ok) {
     return fail(own.code);
   }
+  const ownScenes = own ? { scenes: own.scenes } : {};
+  const audio = own ? { mode: 'upload', file_id: own.fileId } : voiceAudio(settings);
   const input = {
     ...storyboard,
-    ...(own ? { scenes: own.scenes } : {}),
+    ...(effectsMode
+      ? { scenes: effectsCheckScenes(own ? own.scenes : storyboard.scenes) }
+      : ownScenes),
     ...(settings.aspectRatio ? { aspect_ratio: settings.aspectRatio } : {}),
     ...(settings.music ? { music: settings.music } : {}),
-    ...(settings.music && settings.musicVolume != null ? { music_volume: settings.musicVolume } : {}),
+    ...(settings.music && settings.musicVolume != null
+      ? { music_volume: settings.musicVolume }
+      : {}),
     ...(settings.music && settings.musicDuck != null ? { music_duck: settings.musicDuck } : {}),
-    audio: own
-      ? { mode: 'upload', file_id: own.fileId }
-      : settings.voiceId
-        ? {
-            mode: 'tts',
-            voice: settings.voiceId,
-            ...(settings.toneId ? { tone: settings.toneId } : {}),
-          }
-        : { mode: 'none' },
+    audio,
     preview: false,
   };
-  const parsed = parseClipInput(input, config);
-  if ('errors' in parsed) {
-    return fail('invalid_storyboard', parsed.errors.map(toIssue));
+  const checked = parseClipInput(input, config);
+  if ('errors' in checked) {
+    return fail('invalid_storyboard', checked.errors.map(toIssue));
+  }
+  let parsed = checked;
+  if (effectsMode) {
+    const effects = parseEffects(storyboard.scenes, config);
+    if (!effects.ok) {
+      return fail('invalid_storyboard', effects.errors.map(toIssue));
+    }
+    parsed = { ...checked, engine: 'hyperframes', effects: effects.effects, images: [] };
   }
   try {
     const started = await startClipJob(req, config, parsed, deps, env, undefined, {

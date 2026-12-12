@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Spinner } from '@librechat/client';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import type {
+  TClipWizardConfigResponse,
   TClipWizardErrorCode,
   TClipWizardIssue,
   TClipWizardRenderRequest,
@@ -19,6 +20,7 @@ import {
   clipWizardStoryboardAtom,
   clipWizardEstimateAtom,
   clipWizardEstimateKey,
+  clipWizardVoiceSettings,
   clipWizardToneIdAtom,
   clipWizardVoiceIdAtom,
   resetClipWizardAtom,
@@ -26,12 +28,19 @@ import {
 import { clipWizardErrorCode, clipWizardErrorIssues } from './errors';
 import MediaJob from '~/components/Chat/Messages/Content/MediaJob';
 import { useStartClipRenderMutation } from '~/data-provider';
+import { useClipBuildMode } from './ModeCards';
+import { effectsReady } from './Effects';
 import { useLocalize } from '~/hooks';
 import Notice from './Notice';
 
 /** Starts the render (credit is held first on the server) and then follows the job's card. */
-export default function Render() {
+export default function Render({
+  config,
+}: {
+  config?: Pick<TClipWizardConfigResponse, 'effects'>;
+}) {
   const localize = useLocalize();
+  const buildMode = useClipBuildMode(config);
   const storyboard = useAtomValue(clipWizardStoryboardAtom);
   const settings = useAtomValue(clipWizardSettingsAtom);
   const voiceId = useAtomValue(clipWizardVoiceIdAtom);
@@ -55,9 +64,17 @@ export default function Render() {
     estimated &&
     estimated.storyboard === storyboard &&
     estimated.key ===
-      clipWizardEstimateKey(ownVoice ? `own:${ownVoice.fileId}` : voiceId, toneId, images)
+      clipWizardEstimateKey(
+        ownVoice ? `own:${ownVoice.fileId}` : voiceId,
+        toneId,
+        images,
+        buildMode,
+      )
       ? estimated.result
       : null;
+
+  /** An effects clip needs an animation on every scene before it can render */
+  const blocked = buildMode === 'effects' && !effectsReady(storyboard);
 
   const start = () => {
     if (!storyboard) {
@@ -69,18 +86,10 @@ export default function Render() {
       {
         storyboard,
         settings: {
+          ...(buildMode !== 'storyboard' ? { mode: buildMode } : {}),
           aspectRatio: settings.aspectRatio,
-          ...(ownVoice
-            ? {
-                ownVoice: {
-                  fileId: ownVoice.fileId,
-                  ...(ownVoice.markers?.length ? { markers: ownVoice.markers } : {}),
-                },
-              }
-            : voiceId
-              ? { voiceId, ...(toneId ? { toneId } : {}) }
-              : {}),
-          ...(images.source !== 'builtin' ? { images } : {}),
+          ...clipWizardVoiceSettings(ownVoice, voiceId, toneId),
+          ...(images.source !== 'builtin' && buildMode !== 'effects' ? { images } : {}),
           ...(music ? { music: music as TClipWizardRenderRequest['settings']['music'] } : {}),
           ...(music && music !== 'none' && musicVolume != null ? { musicVolume } : {}),
           ...(music && music !== 'none' && musicDuck != null ? { musicDuck } : {}),
@@ -127,6 +136,15 @@ export default function Render() {
               {localize('com_clipwizard_render_cost_stale')}
             </p>
           )}
+          {blocked ? (
+            <p
+              role="alert"
+              className="text-text-secondary text-sm"
+              data-testid="clipwizard-render-effects"
+            >
+              {localize('com_clipwizard_effects_needed')}
+            </p>
+          ) : null}
           {error ? <Notice code={error} /> : null}
           {issues.length > 0 ? (
             <ul className="text-text-destructive text-xs">
@@ -141,7 +159,7 @@ export default function Render() {
             <Button variant="outline" onClick={() => setStep('preview')}>
               {localize('com_clipwizard_back')}
             </Button>
-            <Button onClick={start} disabled={render.isLoading || !storyboard}>
+            <Button onClick={start} disabled={render.isLoading || !storyboard || blocked}>
               {render.isLoading ? <Spinner className="size-4" /> : null}
               {localize(error ? 'com_clipwizard_retry' : 'com_clipwizard_render_start')}
             </Button>

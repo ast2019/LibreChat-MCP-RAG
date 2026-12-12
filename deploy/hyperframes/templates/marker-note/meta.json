@@ -1,0 +1,10 @@
+{
+  "family": "handdrawn",
+  "needsFootage": "none",
+  "label": "علامت دست‌نویس",
+  "description": "جمله‌ای که روی صفحه می‌آید و بخش مهمش با خط دست‌نویس دور گرفته، زیرش خط کشیده یا در کادر می‌رود.",
+  "use": "Stress the one key phrase of a sentence (a number, a deadline, a warning).",
+  "minSec": 4,
+  "maxSec": 12,
+  "upstream": ["hw-callout-circle", "hw-underline", "hw-box-label"]
+}

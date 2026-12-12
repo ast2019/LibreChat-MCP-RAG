@@ -9,6 +9,8 @@ import type {
   TClipWizardErrorCode,
   TClipWizardScriptLimits,
   TClipWizardScriptResult,
+  TClipWizardStockSearchHit,
+  TClipWizardBuildMode,
 } from 'librechat-data-provider';
 
 export const CLIP_WIZARD_STEPS = ['topic', 'settings', 'storyboard', 'preview', 'render'] as const;
@@ -47,6 +49,11 @@ export function draftDurationSettings(
 
 export const clipWizardStepAtom = atom<ClipWizardStep>('topic');
 export const clipWizardTopicAtom = atom('');
+/**
+ * How the clip is made: «استوری‌بورد» (a picture or video per scene), «افکت‌دار» (motion
+ * templates, no footage) or «سریع» (the storyboard way with every default).
+ */
+export const clipWizardBuildModeAtom = atom<TClipWizardBuildMode>('storyboard');
 /** `topic`: a subject to write about; `script`: the user's own text, kept as written */
 export const clipWizardModeAtom = atom<'topic' | 'script'>('topic');
 /** The user's own script, kept apart from the topic so switching tabs loses nothing */
@@ -77,8 +84,9 @@ export function clipWizardEstimateKey(
   voice: string,
   toneId: string,
   images: TClipWizardImages,
+  mode: TClipWizardBuildMode = 'storyboard',
 ): string {
-  return `${voice}|${toneId}|${JSON.stringify(images)}`;
+  return `${voice}|${toneId}|${JSON.stringify(images)}|${mode}`;
 }
 /**
  * The user's own narration, saved on the server as their file. When set it replaces the catalogue
@@ -90,6 +98,22 @@ export const clipWizardOwnVoiceAtom = atom<{
   /** Seconds where each scene after the first starts, tapped while the audio plays */
   markers?: number[];
 } | null>(null);
+/** The narration part of the render and estimate settings: the user's own voice, a catalogue voice or none. */
+export function clipWizardVoiceSettings(
+  ownVoice: { fileId: string; markers?: number[] } | null,
+  voiceId: string,
+  toneId: string,
+): { ownVoice?: { fileId: string; markers?: number[] }; voiceId?: string; toneId?: string } {
+  if (ownVoice) {
+    return {
+      ownVoice: {
+        fileId: ownVoice.fileId,
+        ...(ownVoice.markers?.length ? { markers: ownVoice.markers } : {}),
+      },
+    };
+  }
+  return voiceId ? { voiceId, ...(toneId ? { toneId } : {}) } : {};
+}
 /** Background music: empty keeps the storyboard's own choice, `none` turns it off, else a bundled track id */
 export const clipWizardMusicAtom = atom('');
 
@@ -106,13 +130,17 @@ export const DEFAULT_CLIP_WIZARD_IMAGES: TClipWizardImages = { source: 'builtin'
 export const clipWizardImagesAtom = atom<TClipWizardImages>(DEFAULT_CLIP_WIZARD_IMAGES);
 
 /** Where each scene's picture comes from (svg, stock, ai or upload), kept across step switches */
-export const clipWizardSceneImageKindAtom = atom<Record<number, 'svg' | 'ai' | 'upload' | 'stock'>>(
-  {},
-);
+export const clipWizardSceneImageKindAtom = atom<
+  Record<number, 'svg' | 'ai' | 'upload' | 'stock' | 'footage'>
+>({});
 /** The picture description typed (or written on request) for each scene; empty until the user acts */
 export const clipWizardSceneImagePromptAtom = atom<Record<number, string>>({});
 /** Data-URL previews of pictures the user already approved (AI/stock/upload), for the storyboard step */
 export const clipWizardSceneImagePreviewAtom = atom<Record<number, string>>({});
+/** Footage candidates found for each scene (with licence and credit), kept across step switches */
+export const clipWizardFootageHitsAtom = atom<Record<number, TClipWizardStockSearchHit[]>>({});
+/** Upload progress (0 to 100) of the video being sent for each scene; absent when none is */
+export const clipWizardFootageProgressAtom = atom<Record<number, number>>({});
 
 /** The AI edit prompt box that is open: what it targets and what the user has typed so far */
 export const clipWizardAiEditAtom = atom<{
@@ -177,8 +205,10 @@ export function projectSettingsOf(
   toneId = '',
   musicVolume: number | null = null,
   musicDuck: number | null = null,
+  mode: TClipWizardBuildMode = 'storyboard',
 ): TClipProjectSettings {
   return {
+    ...(mode !== 'storyboard' ? { mode } : {}),
     aspectRatio: settings.aspectRatio,
     durationMode: settings.durationMode,
     targetDurationSec: settings.targetDurationSec,
@@ -204,6 +234,7 @@ export const loadClipWizardProjectAtom = atom(
     set(clipWizardTopicAtom, project.mode === 'topic' ? project.source : '');
     set(clipWizardScriptAtom, project.mode === 'script' ? project.source : '');
     set(clipWizardModeAtom, project.mode);
+    set(clipWizardBuildModeAtom, saved.mode ?? 'storyboard');
     set(clipWizardScriptResultAtom, null);
     set(clipWizardSettingsAtom, {
       aspectRatio: saved.aspectRatio ?? DEFAULT_CLIP_WIZARD_SETTINGS.aspectRatio,
@@ -229,6 +260,10 @@ export const loadClipWizardProjectAtom = atom(
     set(clipWizardSceneImageKindAtom, {});
     set(clipWizardSceneImagePromptAtom, {});
     set(clipWizardSceneImagePreviewAtom, {});
+    set(clipWizardFootageHitsAtom, {});
+    set(clipWizardFootageProgressAtom, {});
+    set(clipWizardFootageHitsAtom, {});
+    set(clipWizardFootageProgressAtom, {});
     set(
       clipWizardStoryboardAtom,
       (part?.storyboard as ClipWizardStoryboardState | undefined) ?? null,
@@ -249,6 +284,7 @@ export const resetClipWizardAtom = atom(null, (_get, set) => {
   set(clipWizardStepAtom, 'topic');
   set(clipWizardTopicAtom, '');
   set(clipWizardModeAtom, 'topic');
+  set(clipWizardBuildModeAtom, 'storyboard');
   set(clipWizardScriptAtom, '');
   set(clipWizardScriptResultAtom, null);
   set(clipWizardSettingsAtom, DEFAULT_CLIP_WIZARD_SETTINGS);

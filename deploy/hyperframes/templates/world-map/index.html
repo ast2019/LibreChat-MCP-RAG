@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "title", "label": "Map title", "type": "string", "default": "مسیر صادرات زعفران ایران", "maxLength": 100}, {"id": "countries", "label": "Country names in English as in Natural Earth (e.g. Iran, Turkey, United Arab Emirates, Spain), separated by |; the first is the main one", "type": "string", "default": "Iran|United Arab Emirates|Spain|China|Afghanistan", "maxLength": 400, "maxItems": 10}, {"id": "labels", "label": "Persian label for each country, same order, separated by |", "type": "string", "default": "ایران|امارات|اسپانیا|چین|افغانستان", "maxLength": 400, "maxItems": 10}, {"id": "flow", "label": "yes draws arcs from the first country to the others, no only marks them", "type": "string", "default": "yes", "maxLength": 3, "options": ["yes", "no"]}, {"id": "note", "label": "Footnote or source", "type": "string", "default": "داده\u200cها نمونه است", "maxLength": 100}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <script src="world.js"></script>
+    <style>
+      #title { font-size: 6.6vmin; line-height: 1.5; font-weight: 900; }
+      #map { position: relative; flex: 1; width: 100%; min-height: 40vmin; max-height: 72vmin; }
+      #map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .land { fill: #1d2a45; stroke: #0b1220; stroke-width: 0.4; }
+      .hot { fill: var(--accent); }
+      .arc { fill: none; stroke: var(--accent); stroke-linecap: round; }
+      .pin { position: absolute; transform: translate(50%, -50%); display: flex; align-items: center; gap: 1vmin; white-space: nowrap; }
+      .pin .dot { width: 2.2vmin; height: 2.2vmin; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0.8vmin rgba(255, 255, 255, 0.15); flex: none; }
+      .pin .tag { font-size: 3.6vmin; font-weight: 700; padding: 0.4vmin 1.6vmin; background: rgba(11, 18, 32, 0.85); border-radius: 1vmin; }
+      #note { font-size: 3.2vmin; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="title"></div>
+        <div id="map"></div>
+        <div id="note"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      const WORLD = window.HF_WORLD;
+      const names = HF.list(V.countries, 10).filter((n) => WORLD.countries[n]);
+      const labels = HF.list(V.labels, 10);
+      HF.rise(HF.words(document.getElementById('title'), V.title), 0.1, 0.07, { y: 20 });
+      HF.text(document.getElementById('note'), V.note);
+      const box = document.getElementById('map');
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      box.appendChild(svg);
+      const g = document.createElementNS(NS, 'g');
+      svg.appendChild(g);
+      const paths = {};
+      for (const [name, c] of Object.entries(WORLD.countries)) {
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', c.d); p.setAttribute('class', 'land');
+        g.appendChild(p); paths[name] = p;
+      }
+      // Frame the marked countries (with a margin), keeping the box's aspect ratio.
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const n of names) { const b = WORLD.countries[n].b; x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); }
+      if (!names.length) { x0 = 0; y0 = 0; x1 = WORLD.w; y1 = WORLD.h; }
+      const BW = box.clientWidth, BH = box.clientHeight;
+      let w = Math.max(60, x1 - x0) * 1.35, h = Math.max(40, y1 - y0) * 1.35;
+      if (w / h > BW / BH) h = (w * BH) / BW; else w = (h * BW) / BH;
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const view = [cx - w / 2, cy - h / 2, w, h];
+      const full = [0, 0, WORLD.w, WORLD.h];
+      const fit = (v) => { const s = Math.max(v[2] / BW, v[3] / BH); return [v[0] - (BW * s - v[2]) / 2, v[1] - (BH * s - v[3]) / 2, BW * s, BH * s]; };
+      const from = fit(full);
+      const cam = { t: 0 };
+      const setView = () => svg.setAttribute('viewBox', from.map((v, i) => v + (view[i] - v) * cam.t).join(' '));
+      setView();
+      tl.to(cam, { t: 1, duration: Math.min(2.2, HF.at(0.3)), ease: 'power2.inOut', onUpdate: setView }, 0.5);
+      const toBox = (x, y) => { const s = BW / view[2]; return [(x - view[0]) * s, (y - view[1]) * s]; };
+      const start = Math.min(2.8, HF.at(0.35));
+      const step = Math.min(0.7, (HF.at(0.8) - start) / Math.max(1, names.length));
+      const origin = names[0] ? WORLD.countries[names[0]].c : null;
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      names.forEach((n, i) => {
+        const c = WORLD.countries[n];
+        const at = start + i * step;
+        paths[n].style.fill = '#1d2a45';
+        tl.to(paths[n], { fill: accent, duration: 0.5 }, at);
+        if (V.flow === 'yes' && i > 0 && origin) {
+          const arc = document.createElementNS(NS, 'path');
+          const mx = (origin[0] + c.c[0]) / 2, my = Math.min(origin[1], c.c[1]) - Math.hypot(c.c[0] - origin[0], c.c[1] - origin[1]) * 0.3;
+          arc.setAttribute('d', 'M' + origin.join(',') + ' Q' + mx + ',' + my + ' ' + c.c.join(','));
+          arc.setAttribute('class', 'arc');
+          arc.setAttribute('stroke-width', (view[2] / BW) * 4);
+          g.appendChild(arc);
+          const len = arc.getTotalLength();
+          arc.style.strokeDasharray = len; arc.style.strokeDashoffset = len;
+          tl.to(arc, { strokeDashoffset: 0, duration: 0.8, ease: 'power1.inOut' }, at - 0.3);
+        }
+        const pin = HF.el('div', 'pin', box);
+        HF.el('span', 'dot', pin);
+        HF.text(HF.el('span', 'tag', pin), labels[i] || n);
+        const [px, py] = toBox(c.c[0], c.c[1]);
+        pin.style.right = BW - px + 'px'; pin.style.top = py + 'px';
+        tl.fromTo(pin, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(2)' }, at + 0.2);
+      });
+      HF.enter(document.getElementById('note'), Math.min(HF.at(0.85), start + names.length * step + 0.3), { x: 0 });
+      HF.done();
+    </script>
+  </body>
+</html>

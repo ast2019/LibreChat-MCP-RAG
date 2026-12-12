@@ -1,0 +1,10 @@
+{
+  "family": "typography",
+  "needsFootage": "none",
+  "label": "نقل‌قول خط‌به‌خط",
+  "description": "یک جمله یا نقل‌قول که خط‌به‌خط از راست می‌آید، با نام گوینده یا منبع.",
+  "use": "A quote, a principle or a short sentence split into 2-5 short lines.",
+  "minSec": 4,
+  "maxSec": 15,
+  "upstream": ["line-by-line-slide"]
+}

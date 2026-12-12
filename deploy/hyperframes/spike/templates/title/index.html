@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id":"badge","label":"Badge","type":"string","default":"HiveGPT"},{"id":"title","label":"Title","type":"string","default":"ساخت ویدیوی حرکتی با هوش مصنوعی"},{"id":"subtitle","label":"Subtitle","type":"string","default":"کلیپ\u200cساز فارسی: فقط متن شما و ۱۲۰ ثانیه"},{"id":"footer","label":"Footer","type":"string","default":"نسخه 0.40.50 در ۱۴۰۵/۰۹/۲۰ برای همه"},{"id":"accent","label":"Accent","type":"color","default":"#ffb703"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=720, height=1280" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: 'Vazirmatn';
+        font-weight: 400;
+        src: url('fonts/Vazirmatn-Regular.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Vazirmatn';
+        font-weight: 700;
+        src: url('fonts/Vazirmatn-Bold.ttf') format('truetype');
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 720px; height: 1280px; overflow: hidden;
+        background: #0b1220; color: #f4f6fb;
+        font-family: 'Vazirmatn', sans-serif;
+        direction: rtl;
+      }
+      /* Latin runs and numbers inside Persian text keep their own order. */
+      .t { unicode-bidi: plaintext; text-align: start; }
+      #stage { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 64px; gap: 36px; }
+      #badge { align-self: flex-start; font-size: 34px; font-weight: 700; letter-spacing: 2px; padding: 8px 26px; border: 3px solid var(--accent); border-radius: 999px; color: var(--accent); }
+      #title { font-size: 84px; line-height: 1.55; font-weight: 700; }
+      #subtitle { font-size: 44px; line-height: 1.7; color: #b9c4dc; }
+      #rule { height: 8px; width: 592px; background: var(--accent); transform-origin: right center; border-radius: 4px; }
+      #footer { position: absolute; bottom: 90px; right: 64px; left: 64px; font-size: 32px; color: #8a97b4; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="720" data-height="1280">
+      <div id="stage" class="clip" data-start="0" data-duration="30" data-track-index="0">
+        <div id="badge" class="t"></div>
+        <div id="title" class="t"></div>
+        <div id="rule"></div>
+        <div id="subtitle" class="t"></div>
+        <div id="footer" class="t"></div>
+      </div>
+    </div>
+    <script>
+      const V = window.__hyperframes.getVariables();
+      const FA = '\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9';
+      const toFa = (s) => String(s).replace(/[0-9]/g, (d) => FA[d]);
+      const faNum = (n) => toFa(Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u066c'));
+      document.documentElement.style.setProperty('--accent', V.accent);
+      const put = (id, text) => { document.getElementById(id).textContent = text; };
+      put('badge', V.badge);
+      put('title', V.title);
+      put('subtitle', V.subtitle);
+      put('footer', V.footer);
+      // Line-level motion only: every text block moves as one piece, so letters stay joined.
+      const tl = gsap.timeline({ paused: true });
+      tl.from('#badge', { x: 120, opacity: 0, duration: 0.8, ease: 'power3.out' }, 0.3)
+        .from('#title', { x: 160, opacity: 0, duration: 1.0, ease: 'power3.out' }, 0.7)
+        .from('#rule', { scaleX: 0, duration: 1.0, ease: 'power2.inOut' }, 1.3)
+        .from('#subtitle', { x: 120, opacity: 0, duration: 0.9, ease: 'power3.out' }, 1.8)
+        .from('#footer', { opacity: 0, duration: 0.8 }, 2.6)
+        .to('#stage', { scale: 1.04, duration: 27, ease: 'none', transformOrigin: '50% 50%' }, 2.8)
+        .to('#title', { color: V.accent, duration: 1.2, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 6);
+      window.__timelines = window.__timelines || {};
+      window.__timelines['main'] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

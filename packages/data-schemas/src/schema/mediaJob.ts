@@ -9,7 +9,11 @@ const mediaJobSchema: Schema<IMediaJob> = new Schema<IMediaJob>(
   {
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     kind: { type: String, enum: ['video', 'clip'], required: true },
-    provider: { type: String, enum: ['openrouter', 'higgsfield', 'remotion'], required: true },
+    provider: {
+      type: String,
+      enum: ['openrouter', 'higgsfield', 'remotion', 'hyperframes'],
+      required: true,
+    },
     providerJobId: { type: String, required: true },
     providerModel: { type: String, required: true },
     label: { type: String },

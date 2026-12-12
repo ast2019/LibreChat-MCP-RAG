@@ -12,6 +12,8 @@ import type {
   TClipWizardChatRequest,
   TClipWizardChatResponse,
   TClipWizardEditRequest,
+  TClipWizardEffectsPlanRequest,
+  TClipWizardEffectsPlanResponse,
   TClipWizardEditResponse,
   TClipWizardConfigResponse,
   TClipWizardDraftRequest,
@@ -36,6 +38,7 @@ import type {
   TClipWizardStockPickResponse,
   TClipWizardStockSearchRequest,
   TClipWizardStockSearchResponse,
+  TClipWizardUploadResponse,
   TClipWizardVoiceUploadRequest,
   TClipWizardVoiceUploadResponse,
   TClipWizardStyleSampleRequest,
@@ -148,6 +151,16 @@ export const useEditClipWizardMutation = (): UseMutationResult<
     dataService.editClipWizard(payload),
   );
 
+/** Effects mode: the model picks a template and props for every scene; charged after a usable result. */
+export const usePlanClipEffectsMutation = (): UseMutationResult<
+  TClipWizardEffectsPlanResponse,
+  unknown,
+  TClipWizardEffectsPlanRequest
+> =>
+  useMutation([MutationKeys.clipWizardEffects], (payload: TClipWizardEffectsPlanRequest) =>
+    dataService.planClipWizardEffects(payload),
+  );
+
 /** What the render would cost; nothing is charged or held. */
 export const useEstimateClipWizardMutation = (): UseMutationResult<
   TClipWizardEstimateResponse,
@@ -247,6 +260,22 @@ export const useStockPickClipWizardMutation = (): UseMutationResult<
   useMutation([MutationKeys.clipWizardStockPick], (payload: TClipWizardStockPickRequest) =>
     dataService.stockPickClipWizard(payload),
   );
+
+/** The user's own video, streamed to the server; `onProgress` gets 0 to 100 while the bytes go up. */
+export const useUploadVideoClipWizardMutation = (): UseMutationResult<
+  TClipWizardUploadResponse,
+  unknown,
+  { file: File; onProgress?: (percent: number) => void }
+> =>
+  useMutation([MutationKeys.clipWizardUpload], ({ file, onProgress }) => {
+    const form = new FormData();
+    form.append('file', file);
+    return dataService.uploadVideoClipWizard(form, (event) => {
+      if (event.total) {
+        onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    });
+  });
 
 /** The user's own narration audio, saved as their file; the server reads its length. */
 export const useVoiceUploadClipWizardMutation = (): UseMutationResult<

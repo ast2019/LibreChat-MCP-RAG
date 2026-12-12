@@ -1,0 +1,10 @@
+{
+  "family": "data-charts",
+  "needsFootage": "none",
+  "label": "نمودار میله‌ای",
+  "description": "میله‌های افقی که از راست رشد می‌کنند، با برچسب فارسی و عدد فارسی کنار هر میله.",
+  "use": "Compare 2-8 named quantities (shares, prices, counts).",
+  "minSec": 4,
+  "maxSec": 15,
+  "upstream": ["data-chart", "animated-bar-chart"]
+}

@@ -25,6 +25,7 @@ import type {
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { MediaUser } from '~/media/types';
 import type { ServerRequest } from '~/types';
+import { getSafeErrorMetadata } from '~/utils/errors';
 import { extractJson, type LlmParsed } from './llm';
 import { boardNarration, isObj } from './board';
 import { findWizardModel } from './models';
@@ -496,5 +497,13 @@ export async function deleteProject(req: ServerRequest, deps: ClipWizardDeps): R
   }
   const id = idParam(req);
   const removed = id ? await door.store.deleteClipProject(id, door.userId) : false;
+  if (removed && id && deps.uploads) {
+    /** The project's uploaded videos go with it; a failure here is left to the TTL cleanup */
+    await deps.uploads
+      .removeProject(door.config.uploads, door.userId, id)
+      .catch((error: unknown) =>
+        logger.warn('[clip] project upload cleanup failed', getSafeErrorMetadata(error)),
+      );
+  }
   return removed ? { status: 200, body: { ok: true } } : fail('not_found');
 }

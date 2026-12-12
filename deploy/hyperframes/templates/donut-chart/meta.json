@@ -1,0 +1,10 @@
+{
+  "family": "data-charts",
+  "needsFootage": "none",
+  "label": "نمودار دایره‌ای و حلقه‌ای",
+  "description": "سهم هر بخش از کل، به شکل دایره یا حلقه که بخش‌به‌بخش کشیده می‌شود، با درصد فارسی.",
+  "use": "Parts of a whole: 2-6 shares that add up to a total (budget, market share).",
+  "minSec": 4,
+  "maxSec": 15,
+  "upstream": ["data-chart", "conic-progress-ring"]
+}

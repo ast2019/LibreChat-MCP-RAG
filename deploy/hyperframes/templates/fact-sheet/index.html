@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "title", "label": "Topic of the summary", "type": "string", "default": "آب در ایران، در یک نگاه", "maxLength": 100}, {"id": "stat", "label": "The key number", "type": "number", "default": 90, "min": -1000000000000.0, "max": 1000000000000.0}, {"id": "statLabel", "label": "What the number means", "type": "string", "default": "درصد آب صرف کشاورزی می\u200cشود", "maxLength": 100}, {"id": "points", "label": "Two to four short facts separated by |", "type": "string", "default": "بارش سالانه کمتر از یک\u200cسوم میانگین جهان|سطح آب\u200cهای زیرزمینی هر سال پایین\u200cتر می\u200cرود|آبیاری قطره\u200cای مصرف را تا نصف کم می\u200cکند", "maxLength": 500, "maxItems": 4}, {"id": "source", "label": "Source line", "type": "string", "default": "منبع: داده\u200cهای نمونه", "maxLength": 80}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #title { font-size: 6.6vmin; line-height: 1.5; font-weight: 900; }
+      #hero { display: flex; align-items: center; gap: 3vmin; background: var(--bg2); border-radius: 2.4vmin; padding: 3vmin 4vmin; }
+      #stat { font-size: 15vmin; line-height: 1.1; font-weight: 900; color: var(--accent); direction: rtl; unicode-bidi: isolate; white-space: nowrap; }
+      #statLabel { font-size: 4.6vmin; line-height: 1.6; font-weight: 700; }
+      #points { display: flex; flex-direction: column; gap: 2.4vmin; }
+      .pt { display: flex; gap: 2.4vmin; align-items: flex-start; font-size: 4.4vmin; line-height: 1.6; }
+      .pt::before { content: ''; flex: none; width: 2.4vmin; height: 2.4vmin; margin-top: 1.6vmin; border-radius: 0.6vmin; background: var(--accent); }
+      #source { font-size: 3.2vmin; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+        <div id="title"></div>
+        <div id="hero"><div id="stat"></div><div id="statLabel"></div></div>
+        <div id="points"></div>
+        <div id="source"></div>
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      HF.rise(HF.words(document.getElementById('title'), V.title), 0.1, 0.07, { y: 20 });
+      const stat = document.getElementById('stat');
+      const st = { v: 0 };
+      const show = () => { stat.textContent = HF.num(st.v, Number.isInteger(V.stat) ? 0 : 1); };
+      show();
+      HF.enter(document.getElementById('hero'), 0.7, { x: 60 });
+      tl.to(st, { v: V.stat, duration: Math.min(2, HF.at(0.25)), ease: 'power2.out', onUpdate: show }, 0.9);
+      HF.text(document.getElementById('statLabel'), V.statLabel);
+      const pts = HF.list(V.points, 4);
+      const box = document.getElementById('points');
+      const start = Math.min(HF.at(0.35), 2.8);
+      const step = Math.max(0.5, (HF.at(0.85) - start) / Math.max(1, pts.length));
+      pts.forEach((p, i) => HF.enter(HF.text(HF.el('div', 'pt', box), p), start + i * step, { x: 60 }));
+      HF.text(document.getElementById('source'), V.source);
+      HF.enter(document.getElementById('source'), Math.min(HF.dur - 0.8, start + pts.length * step), { x: 0 });
+      HF.done();
+    </script>
+  </body>
+</html>

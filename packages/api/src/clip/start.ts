@@ -2,15 +2,16 @@ import { logger } from '@librechat/data-schemas';
 import { CLIP_FILE_CONTEXT } from 'librechat-data-provider';
 import type { MediaJobCreateData, MediaJobKind, MediaJobRecord } from '@librechat/data-schemas';
 import type { TClipToolsConfig } from 'librechat-data-provider';
-import type { ClipNarrationHold, ClipNarrationService } from './narration';
 import type { ClipImageHold, ClipImagePick, ClipImageRefusal, ClipImageService } from './images';
+import type { ClipNarrationHold, ClipNarrationService } from './narration';
+import type { UploadService } from './wizard/upload';
 import type { ClipJobPayload } from './jobs';
 import type { ServerRequest } from '~/types';
 import type { ClipRequest } from './scene';
 import { CLIP_JOB_KIND, CLIP_POLL_MS } from './jobs';
 import { recordClipEvent } from './diagnostics';
-import { debugTrace } from '~/debug/recorder';
 import { enabledStockProviders } from './stock';
+import { debugTrace } from '~/debug/recorder';
 
 const FILE_ID = /^[A-Za-z0-9_-]{6,100}$/;
 /** Audio the worker can decode (its AUDIO_EXT table in deploy/remotion/src/server.mjs). */
@@ -54,6 +55,8 @@ export interface ClipStartDeps {
   images?: ClipImageService;
   /** Narration by a billed speech model (voices with provider `openrouter`); absent when not wired */
   narration?: ClipNarrationService;
+  /** Uploaded videos (`assetRef` scenes); absent when not wired */
+  uploads?: Pick<UploadService, 'resolve'>;
 }
 
 /** Why a clip job was not started. Nothing is charged or held after any of these. */
@@ -107,7 +110,7 @@ export function clipFilename(title: string, version: number): string {
 /** Files exist, audio is a format the worker reads, and the assets fit the worker's limit. */
 export async function checkClipFiles(
   req: ServerRequest,
-  deps: Pick<ClipStartDeps, 'loadImage' | 'loadAudio'>,
+  deps: Pick<ClipStartDeps, 'loadImage' | 'loadAudio' | 'uploads'>,
   request: ClipRequest,
   config: TClipToolsConfig,
 ): Promise<string | null> {
@@ -123,6 +126,16 @@ export async function checkClipFiles(
     }
     if (ref.source === 'svg') {
       bytes += Buffer.byteLength(ref.svg, 'utf8');
+      continue;
+    }
+    if (ref.source === 'assetRef') {
+      const userId = String((req.user as { id?: string } | undefined)?.id ?? '');
+      const found = deps.uploads
+        ? await deps.uploads.resolve(config.uploads, userId, ref.assetId)
+        : null;
+      if (!found) {
+        return `the uploaded video ${ref.assetId} was not found or has expired. Upload it again.`;
+      }
       continue;
     }
     const file = await deps.loadImage(req, ref.fileId);
@@ -259,11 +272,14 @@ export async function startClipJob(
     ) {
       return { ok: false, code: 'stock_off', message: 'Stock photos are off on this deployment.' };
     }
+    /** Effects jobs have their own worker and render budget; the price rules are the same. */
+    const effects = request.engine === 'hyperframes';
+    const renderTimeoutSec = effects ? config.hyperframes.timeoutSec : config.renderTimeoutSec;
     const payload: ClipJobPayload = {
       request,
       shortSide: config.height,
       maxDurationSec: config.maxDurationSec,
-      renderTimeoutMs: config.renderTimeoutSec * 1000,
+      renderTimeoutMs: renderTimeoutSec * 1000,
       filename: clipFilename(request.storyboard.title, request.version),
       ...(imageOptions.pick && aiCount > 0 ? { imagePick: imageOptions.pick } : {}),
     };
@@ -271,18 +287,18 @@ export async function startClipJob(
     const job = await deps.createMediaJob({
       user: userId,
       kind: CLIP_JOB_KIND,
-      provider: 'remotion',
+      provider: effects ? 'hyperframes' : 'remotion',
       providerJobId: 'pending',
-      providerModel: 'remotion',
+      providerModel: effects ? 'hyperframes' : 'remotion',
       label: `${Math.round(request.durationSec)}s`,
-      endpoint: 'remotion',
+      endpoint: effects ? 'hyperframes' : 'remotion',
       context: CLIP_FILE_CONTEXT,
       ...(conversationId ? { conversationId } : {}),
       fallbackUsd: 0,
       priceMultiplier: 1,
       pollIntervalMs: CLIP_POLL_MS,
       nextPollAt: new Date(created),
-      deadline: new Date(created + (config.queueTimeoutSec + config.renderTimeoutSec + 120) * 1000),
+      deadline: new Date(created + (config.queueTimeoutSec + renderTimeoutSec + 120) * 1000),
       progress: 0,
       stage: 'queued',
       payload: payload as unknown as Record<string, unknown>,
@@ -294,7 +310,7 @@ export async function startClipJob(
     voiceHold?.keep(job.id, new Date(job.deadline).getTime());
     voiceHold = undefined;
     logger.info(
-      `[clip] job.created job=${job.id} scenes=${request.storyboard.scenes.length} durationSec=${request.durationSec} audio=${request.audio.narration ? 'narration' : request.audio.mode} images=${request.images.length}`,
+      `[clip] job.created job=${job.id} engine=${effects ? 'effects' : 'storyboard'} scenes=${request.storyboard.scenes.length} durationSec=${request.durationSec} audio=${request.audio.narration ? 'narration' : request.audio.mode} images=${request.images.length}`,
     );
     recordClipEvent({
       event: 'job.created',

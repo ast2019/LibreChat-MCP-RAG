@@ -1,0 +1,10 @@
+{
+  "family": "data-charts",
+  "needsFootage": "none",
+  "label": "نمودار خطی",
+  "description": "خطی که نقطه‌به‌نقطه کشیده می‌شود (پیش‌فرض از راست به چپ)، با برچسب دوره‌ها و آخرین مقدار.",
+  "use": "A trend over time: 3-12 periods with one value each.",
+  "minSec": 4,
+  "maxSec": 15,
+  "upstream": ["mk-line-graph", "chart-story"]
+}

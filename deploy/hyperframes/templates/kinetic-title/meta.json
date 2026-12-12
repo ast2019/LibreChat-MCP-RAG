@@ -1,0 +1,10 @@
+{
+  "family": "typography",
+  "needsFootage": "none",
+  "label": "عنوان متحرک",
+  "description": "عنوان درشت که کلمه‌به‌کلمه از راست وارد می‌شود، با یک خط کوچک بالا و یک جملهٔ توضیحی.",
+  "use": "Opening or key message of a scene: one strong sentence plus a supporting line.",
+  "minSec": 3,
+  "maxSec": 15,
+  "upstream": ["per-word-rise", "staggered-fade-up"]
+}

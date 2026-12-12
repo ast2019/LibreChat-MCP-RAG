@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-composition-variables='[{"id": "text", "label": "The words to show; leave empty to use the scene narration", "type": "string", "default": "هر کلمه درست وقتی گفته می\u200cشود روی صفحه روشن می\u200cشود", "maxLength": 600}, {"id": "perPage", "label": "Words on screen at once, 2 to 6", "type": "number", "default": 3, "min": 2, "max": 6}, {"id": "style", "label": "pill highlights the spoken word, grow enlarges it", "type": "string", "default": "pill", "maxLength": 4, "options": ["pill", "grow"]}, {"id": "accent", "label": "Accent colour", "type": "color", "default": "#ffb703"}, {"id": "background", "label": "Background colour", "type": "color", "default": "#0b1220"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{W}}, height={{H}}" />
+    <link rel="stylesheet" href="shared/hf.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      #stage { align-items: center; }
+      .page { position: absolute; inset: 7vmin; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2vmin 3vmin; opacity: 0; direction: rtl; }
+      .page .w { font-size: 11vmin; line-height: 1.5; font-weight: 900; color: var(--muted); padding: 0 2vmin; border-radius: 2vmin; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="{{W}}" data-height="{{H}}">
+      <div id="stage" class="clip" data-start="0" data-duration="{{DUR}}" data-track-index="0">
+
+      </div>
+    </div>
+    <script src="shared/hf.js"></script>
+    <script>
+      const tl = HF.tl;
+      const V = HF.v;
+      let timed = [];
+      try { timed = JSON.parse(String(V.hfWords || '[]')); } catch (e) { timed = []; }
+      const text = String(V.text || '').trim();
+      // Without word times (no narration), the words share the scene evenly.
+      if (!timed.length || (text && text.split(/\s+/).length !== timed.length)) {
+        const words = (text || timed.map((w) => w[0]).join(' ')).split(/\s+/).filter(Boolean);
+        const span = (HF.dur - 0.6) / Math.max(1, words.length);
+        timed = words.map((w, i) => [w, 0.3 + i * span, 0.3 + (i + 1) * span]);
+      }
+      const stage = document.getElementById('stage');
+      const per = Math.max(2, Math.min(6, Math.round(V.perPage)));
+      const css = getComputedStyle(document.documentElement);
+      const accent = css.getPropertyValue('--accent').trim(), fg = css.getPropertyValue('--fg').trim(), bg = css.getPropertyValue('--bg').trim();
+      for (let p = 0; p * per < timed.length; p++) {
+        const slice = timed.slice(p * per, p * per + per);
+        const page = HF.el('div', 'page', stage);
+        const spans = HF.words(page, slice.map((w) => w[0]).join(' '));
+        const first = slice[0][1];
+        const next = timed[(p + 1) * per];
+        const last = next ? next[1] : Math.min(HF.dur - 0.05, slice[slice.length - 1][2] + 0.5);
+        tl.set(page, { opacity: 1 }, first).set(page, { opacity: 0 }, last);
+        spans.forEach((span, i) => {
+          const s = slice[i][1], e = slice[i][2];
+          tl.fromTo(span, { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.2, ease: 'back.out(2)' }, Math.max(first, s - 0.1));
+          if (V.style === 'grow') {
+            tl.to(span, { scale: 1.18, color: accent, duration: 0.15 }, s).to(span, { scale: 1, color: fg, duration: 0.15 }, Math.max(s + 0.15, e));
+          } else {
+            tl.to(span, { backgroundColor: accent, color: bg, duration: 0.1 }, s).to(span, { backgroundColor: 'rgba(0,0,0,0)', color: fg, duration: 0.1 }, Math.max(s + 0.1, e));
+          }
+        });
+      }
+      HF.done();
+    </script>
+  </body>
+</html>

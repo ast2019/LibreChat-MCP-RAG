@@ -457,3 +457,153 @@ Mongo، Docker، مسیر موفق Higgsfield، و تعامل واقعی منو�
 | LottieFiles | باندل نشد | [Lottie Simple License](https://lottiefiles.com/page/license): استفادهٔ تجاری آزاد است ولی بازتوزیع باید با همان مجوز باشد و جمعآوری برای سرویس رقیب ممنوع است؛ نیاز به تأیید مالک |
 | Open Peeps | باندل نشد | [CC0](https://www.openpeeps.com/)؛ بستهٔ SVG دانلود و بررسی نشده است |
 | Phosphor، Lucide، Tabler | باندل با npm | MIT، ISC، MIT؛ در `LICENSES.md` |
+
+### منبع‌های فوتیج بدون کلید (فاز 2)
+
+- **اهرم‌ها:** `clipTools.footage.sources.{wikimedia,nasa,archive}` (هر سه پیش‌فرض خاموش)، `footage.archiveCollections` (فهرست سفید شناسهٔ مجموعه‌های Internet Archive؛ خالی یعنی آرشیو خاموش)، `footage.archiveMaxMb` (پیش‌فرض 25) و `footage.thumbMaxKb` (پیش‌فرض 400)، `footage.maxCandidates` (پیش‌فرض 6)، `footage.contact` (ایمیل یا نشانی که به User-Agent اضافه می‌شود)، `footage.timeoutSec` و `footage.minIntervalMs` (فاصلهٔ دو فراخوانی به یک میزبان).
+- **فعال بودن هر منبع فقط از محیط و yaml:** `PEXELS_API_KEY`، `UNSPLASH_ACCESS_KEY` و `PIXABAY_API_KEY` اگر ست باشند همان منبع روشن است (به شرط سوئیچ yaml)؛ Openverse، Wikimedia و NASA بدون کلید هستند. `GET /api/clip/wizard/config` در `imageSources.stockProviders` منبع‌های کلیددار و در `imageSources.footageSources` منبع‌های بدون کلید فعال را برمی‌گرداند.
+- **مجوز:** فقط CC0، Public Domain، CC BY و CC BY-SA. Wikimedia از `LicenseShortName` خوانده می‌شود و NC، ND، GFDL و Fair use رد می‌شوند. Archive از `licenseurl` خود آیتم خوانده می‌شود و باید در مجموعهٔ فهرست سفید باشد. NASA با اعتبار «Source: NASA» و یادداشت عدم تأیید از سوی NASA می‌آید؛ کتابخانهٔ NASA برای هر فایل مجوز جداگانه نمی‌دهد و مواد شخص ثالث را علامت نمی‌زند (تأیید نشده که هیچ آیتمی شخص ثالث نباشد).
+- **CC BY و CC BY-SA** اعتبار را روی خود ویدیو می‌گیرند (حداکثر 80 نویسه در رندر؛ متن کامل در `MediaJob.credits` می‌ماند). شرط Share-Alike برای ویدیوی ساخته‌شده بررسی حقوقی نشده است.
+- **جستجو:** یک فراخوانی `stock-search` همهٔ منبع‌های فعال را می‌پرسد، یکی‌یکی از هر منبع برمی‌دارد و تا `maxCandidates` نامزد برمی‌گرداند. هر نامزد `licence` و اعتبار دارد. `stock-pick` همان آیتم را با `provider` و `sourceIndex` از سمت سرور دانلود می‌کند و اعتبار و مجوز را روی صحنه (`image.credit`) نگه می‌دارد.
+- **Wikimedia ویدیو:** فقط `video/mp4` پذیرفته می‌شود؛ بیشتر ویدیوهای Commons webm هستند و کنار گذاشته می‌شوند. دانلود فقط از `upload.wikimedia.org`، `thumb.wikimedia.org`، `images-assets.nasa.gov` و `archive.org`.
+- **آزمون روی production:** `PEXELS_API_KEY=... UNSPLASH_ACCESS_KEY=... PIXABAY_API_KEY=... FOOTAGE_ARCHIVE_COLLECTIONS=id1,id2 FOOTAGE_CONTACT=ops@example.com node scripts/footage-probe.mjs "sea waves"` (با `--json` خروجی ماشینی). منبعی که کلیدش ست نیست رد می‌شود؛ تعداد نتیجه و مجوزها چاپ می‌شود؛ هیچ فایلی دانلود نمی‌شود.
+
+## فیلم آماده و آپلود ویدیو در صحنه (۰.۴۰.۵۱)
+
+در مرحلهٔ استوری‌بورد، هر صحنهٔ تصویری گزینهٔ تازهٔ «فیلم (آرشیو یا فیلم خودم)» دارد (`client/src/components/ClipWizard/Footage.tsx`، داخل `SceneImage.tsx`).
+
+- **جست‌وجوی فیلم:** یک عبارت می‌نویسید؛ سرور همهٔ منبع‌های فعال را می‌پرسد (`stock-search` با `media: 'video'`) و تا ۶ نامزد برمی‌گرداند. زیر هر نامزد نام سازنده و مجوز دیده می‌شود. با «استفاده از این فیلم» همان آیتم از سمت سرور دانلود می‌شود (`stock-pick` با `provider` و `sourceIndex`). وقتی آپلود روشن است، فیلم به proxy تبدیل می‌شود و صحنه `{ source: 'assetRef', asset_id, credit }` می‌گیرد؛ وگرنه `{ source: 'file', file_id, credit }`. مجوز و اعتبار روی صحنه می‌ماند و CC BY و CC BY-SA زیر ویدیو چاپ می‌شود (برای `assetRef` هم، از ۰.۴۰.۵۱).
+- **آپلود ویدیوی خودم:** فایل با فرم چندبخشی به `POST /api/clip/wizard/upload` می‌رود؛ نوار پیشرفت درصد ارسال را نشان می‌دهد و پس از ۱۰۰٪ پیام «در حال آماده‌سازی» تا پایان تبدیل ffmpeg دیده می‌شود. فایل بزرگ‌تر از `uploads.maxUploadMb` در مرورگر هم رد می‌شود. خطاهای سرور (`invalid_video`، `upload_too_large`، `upload_too_long`، `upload_quota`) با متن فارسی نشان داده می‌شوند. صدای ویدیوی کاربر استفاده نمی‌شود.
+- **بدون فیلم:** وقتی صحنه تصویر دارد، دکمهٔ «بدون فیلم برای این صحنه» آن را برمی‌دارد.
+- **چه چیزی پنهان می‌شود:** `GET config` حالا `uploads: { enabled, maxUploadMb, maxSeconds }` هم می‌دهد. اگر `uploads.enabled` خاموش باشد (پیش‌فرض)، دکمهٔ آپلود نیست؛ اگر نه کلید Pexels و نه هیچ `imageSources.footageSources` فعال نباشد، جست‌وجوی فیلم نیست؛ اگر هیچ‌کدام نباشد، گزینهٔ «فیلم» در فهرست نمی‌آید.
+- **وضعیت پیشرفت و نامزد‌ها** در اتم‌های Jotai (`clipWizardFootageHitsAtom`، `clipWizardFootageProgressAtom`) می‌مانند و با بازنشانی ویزارد پاک می‌شوند.
+- **آزموده نشده:** ظاهر صفحه در مرورگر دیده نشد؛ فقط Jest (`__tests__/Footage.spec.tsx`). آپلود واقعی ۲۰۰ مگابایتی روی production با `scripts/upload-probe.mjs` باید اجرا شود.
+
+
+### یادداشت بازبینی فاز ۲ (امضای اعتبار)
+
+- هنگام انتخاب فایل، سرور `credit` را با HMAC (کلید `CREDS_KEY` یا `JWT_SECRET`) امضا می‌کند و `sig` را همراه صحنه برمی‌گرداند. در ساخت ویدیو فقط اعتبار امضاشده می‌تواند بدون حک‌شدن روی ویدیو بماند؛ اعتبار بدون امضا یا دستکاری‌شده همیشه روی ویدیو حک می‌شود.
+- پروندهٔ آپلودی که به پروژه‌ای موجود وصل است بعد از TTL هم قابل استفاده می‌ماند؛ پروندهٔ منقضی بدون پروژه شمرده نمی‌شود و حذف می‌شود.
+- امضای اعتبار به خود فایل هم بسته است (`file:<file_id>` برای فایل ذخیره‌شده و `asset:<asset_id>` برای proxy). اعتبار امضاشدهٔ CC0 یا NASA که روی صحنهٔ فایل دیگری گذاشته شود تأیید نمی‌شود و اعتبار آن فایل حک می‌شود. چرخش `CREDS_KEY` یا `JWT_SECRET` امضاهای ذخیره‌شده را باطل می‌کند؛ پیش‌نویس‌های قدیمی اعتبارشان حک می‌شود (جهت امن).
+- وقتی آپلود رد می‌شود (مثلاً `upload_too_large`) و بدنه کامل خوانده نشده، سرور پاسخ را با `Connection: close` می‌فرستد و تا ۲ ثانیه پس از ارسال پاسخ سوکت را نمی‌بندد؛ خواندن بدنه بعد از ۱ مگابایت متوقف می‌شود، پس کلاینت کد خطا را می‌گیرد و ریست نمی‌بیند.
+- `ffprobe` هم مثل `ffmpeg` داخل `uploads.maxConversions` اجرا می‌شود. پروندهٔ آپلودی که یک کار صف‌بسته یا در حال اجرا به آن ارجاع دارد (`assetRef`) با گذشت TTL حذف نمی‌شود و بعد از پایان کار پاک می‌شود.
+- ریدایرکت دانلود ویدیو فقط داخل میزبان‌های همان منبع دنبال می‌شود (Pexels فقط Pexels/Vimeo CDN، Wikimedia فقط Wikimedia، Archive فقط archive.org، NASA فقط NASA).
+- **دسترسی حجم مشترک `clip-assets`:** `api` (کاربر `node`) روی آن می‌نویسد و `remotion` فقط می‌خواند. پوشهٔ ریشه در ایمیج `1777` (Dockerfile.multi) یا مالک `node` (Dockerfile) است؛ پوشهٔ هر کاربر `0755` و هر فایل `0644` ساخته می‌شود تا کاربر دیگرِ remotion بتواند بخواند. اگر حجم را قبلاً با مالک `root` ساخته باشید، `api` نمی‌تواند بنویسد: `docker compose run --rm --user root api chown -R node:node /data/clip-assets`.
+- **`busboy`:** `packages/api` آن را import می‌کند ولی فقط `multer` (در `api/package.json`) آن را اعلام می‌کند. `package-lock.json` فقط یک نسخه دارد، `node_modules/busboy` 1.6.0، و `Dockerfile.multi` با `npm ci` از ریشهٔ workspace نصب می‌کند (همهٔ `package.json`های workspace کپی می‌شوند)، پس در ایمیج همان نسخه بالا می‌آید و `npm ci --omit=dev` هم آن را نگه می‌دارد چون وابستگی تولیدی multer است. اعلام مستقیم در `packages/api/package.json` به تغییر قفل نیاز دارد و اینجا انجام نشد؛ تست `busboy dependency` در `upload.spec.ts` اگر نسخهٔ قابل دسترس از `packages/api` دیگر 1.x نباشد می‌شکند.
+- ویدیوی Wikimedia فقط `video/mp4` را می‌پذیرد؛ با شبکهٔ واقعی تأیید نشد (Commons به محدودیت نرخ خورد)، پس نتیجهٔ جست‌وجوی ویدیو در تولید باید دیده شود.
+
+## حالت «افکت‌دار» (۰.۴۰.۵۲، فاز ۴ نقشهٔ موتورها)
+
+کاربر در مرحلهٔ «موضوع» یکی از سه کارت را برمی‌گزیند: «استوری‌بورد»، «افکت‌دار» و «سریع». زیر هر کارت یک خط توضیح مدل کار آمده است (متن‌ها در `client/src/locales/fa/translation.json`، کلیدهای `com_clipwizard_build_*`). نام موتور در هیچ متن، پاسخ API یا خطایی نمی‌آید. در کد داخلی موتور «افکت‌دار» با نام HyperFrames شناخته می‌شود و «استوری‌بورد» و «سریع» با Remotion.
+
+- **استوری‌بورد**: همان جریان قبلی.
+- **افکت‌دار**: هر صحنه یک قالب حرکتی بررسی‌شده دارد (متن متحرک، نمودار، مرحله‌ها، نقشه و غیره). فوتیج و تصویر لازم نیست و ساخته، دریافت یا شارژ نمی‌شود. در مرحلهٔ استوری‌بورد دکمهٔ «انتخاب حرکت‌ها با هوش مصنوعی» برای هر صحنه یک قالب و props انتخاب می‌کند. مرحلهٔ پیش‌نمایش برای این حالت فریم نشان نمی‌دهد و ساخت تا وقتی همهٔ صحنه‌ها حرکت دارند غیرفعال است.
+- **سریع**: همان استوری‌بورد، با یک صدای رایگان فارسی و اولین موسیقی به‌عنوان پیش‌فرض؛ نوشتن با هوش مصنوعی بدون رفتن به مرحلهٔ تنظیمات شروع می‌شود.
+
+### مسیرها
+
+| مسیر | کار |
+| --- | --- |
+| `GET /api/clip/wizard/config` | فیلد تازهٔ `effects: { enabled, templates: [{ id, family, label, description, needsFootage }] }`. وقتی حالت خاموش است `enabled: false` و فهرست خالی است و کارت پنهان می‌شود |
+| `POST /api/clip/wizard/effects` | بدنه: `{ modelId, storyboard, footage? }`. مدل برای هر صحنه فقط `{ template, props }` می‌دهد؛ با کاتالوگ سنجیده می‌شود و خطاها با همان حلقهٔ اصلاح `llm.ts` به مدل برمی‌گردد. پاسخ: استوری‌بورد با `scenes[i].effect` و اعتبار مصرف‌شده. همان محدودیت نرخ `/draft` |
+| `POST /api/clip/wizard/render` | `settings.mode: 'storyboard' \| 'effects' \| 'quick'`. نبودِ `mode` یعنی `storyboard` (پروژه‌ها و کلاینت قدیمی). در `effects` هر صحنه باید `effect` معتبر داشته باشد، وگرنه `422 invalid_storyboard` |
+| `POST /api/clip/wizard/estimate` | `settings.mode` اختیاری؛ قیمت به حالت بستگی ندارد |
+
+کار در `MediaJob` با `provider: 'hyperframes'` ثبت می‌شود و `payload.request.engine` و `payload.request.effects` را دارد. کار بدون `engine` (همهٔ کارهای پیش از این نسخه) کار استوری‌بورد است. کارت `MediaJob.tsx` همان مرحله‌ها را می‌بیند (`assets`، `tts`، `render`، `encode`).
+
+### کارگر `deploy/hyperframes`
+
+همان شکل API کارگر Remotion: `GET /health` (بدون توکن)، `GET /status` و `GET /logs` و `POST /jobs` (با `Idempotency-Key` برابر شناسهٔ کار)، `GET /jobs/:id`، `GET /jobs/:id/video` و `DELETE /jobs/:id` که رندر و Chrome آن را با کل گروه پردازه می‌کشد. صف با `HYPERFRAMES_MAX_CONCURRENT` (پیش‌فرض ۱) و `HYPERFRAMES_MAX_QUEUE` (پیش‌فرض ۴)؛ سقف زمان هر کار از `timeoutMs` کار (برابر `clipTools.hyperframes.timeoutSec`).
+
+بدنهٔ کار فقط این‌هاست: `scenes: [{ template, props, durationSec, narration? }]`، `aspectRatio`، `shortSide`، `captions`، `lang`، `music`، `assets` (فقط صدای base64) و `audio` (`none`، `scenes` با چند تکه برای هر صحنه، یا `upload`). هر فیلد دیگر، از جمله `html`، با `422` رد می‌شود. هر صحنه جدا با CLI رندر می‌شود و ffmpeg صحنه‌ها را بدون رمزگذاری دوباره به هم می‌چسباند، صدای گوینده را سر جایش می‌گذارد و موسیقی را زیر گفتار پایین می‌آورد. زیرنویس کلمه‌ای از روی متن گوینده و طول صدا پخش می‌شود (مثل صدای پولی در Remotion).
+
+صدای رایگان (Edge) را کارگر افکت نمی‌تواند بسازد چون شبکه ندارد؛ api هر خط را با مسیر `POST /tts-sample` کارگر Remotion (حداکثر ۳۰۰ نویسه در هر تکه، `splitForSpeech`) می‌سازد و مثل صدای پولی می‌فرستد. پس برای حالت افکت‌دار با صدای رایگان، سرویس `remotion` هم باید بالا باشد.
+
+### اهرم‌ها
+
+| اهرم | پیش‌فرض شِما | `config/librechat.saas.yaml` |
+| --- | --- | --- |
+| `clipTools.hyperframes.enabled` | `false` | `true` (تصمیم ۳) |
+| `clipTools.hyperframes.templates` | `[]` (هیچ) | همهٔ ۱۹ قالب جدول پایین |
+| `clipTools.hyperframes.timeoutSec` | `600` | `600` |
+| `clipTools.hyperframes.maxConcurrent` / `maxQueue` | `1` / `4` (اطلاعاتی؛ کارگر از متغیر محیطی می‌خواند) | `1` / `4` |
+| `HYPERFRAMES_SERVICE_URL` / `HYPERFRAMES_SERVICE_TOKEN` | خالی = حالت پنهان | در compose: `http://hyperframes:3300` و `SERVICE_HEX_64_HYPERFRAMES` |
+| `HYPERFRAMES_CPUS` / `HYPERFRAMES_MEMORY` | `4` / `6g` | `docker-compose.yml` |
+| `HYPERFRAMES_JOB_TIMEOUT_MAX_MS`، `HYPERFRAMES_BODY_LIMIT_MB`، `HYPERFRAMES_QUALITY` | `1800000`، `40`، `standard` | کارگر |
+
+حالت فقط وقتی دیده می‌شود که هر سه برقرار باشد: `enabled`، دست‌کم یک قالب در فهرست، و آدرس و توکن (۳۲ نویسه یا بیشتر). `renderConcurrency` و `REMOTION_MAX_CONCURRENT` تغییر نکردند (تصمیم ۲۰).
+
+### قیمت و بازپرداخت
+
+قیمت برای همان صحنه‌ها و همان مدت برابر استوری‌بورد است (تصمیم ۱۹، بی‌ضریب): فقط صدای پولی و مدل نوشتن شارژ می‌شوند. چون حالت افکت‌دار تصویر صحنه نمی‌سازد، هزینهٔ تصویر هوش مصنوعی هم ندارد. اگر کارگر یا ارائه‌دهنده شکست بخورد (`render_failed`، `worker_lost`، `unavailable`، `timeout`، `narration_failed`)، آنچه برای همان کار شارژ شده با همان سازوکار نشانه‌گذاری و بازپرداخت یک‌باره برمی‌گردد. کار استوری‌بورد قاعدهٔ قبلی خودش را نگه می‌دارد (فقط خطای ارائه‌دهنده بازپرداخت می‌شود).
+
+### ایمنی
+
+- مدل هرگز HTML یا کد نمی‌نویسد. فقط شناسهٔ قالب از فهرست مجاز و props به شکل JSON. api و کارگر هر دو props را با متغیرهای اعلام‌شدهٔ قالب (`data-composition-variables`) می‌سنجند: کلید ناشناس، نوع غلط، طول یا تعداد بیش از حد، رنگ غیر `#rrggbb`، گزینهٔ خارج از فهرست، `<` یا `>`، `javascript:` و نشانی `http(s)` رد می‌شوند. کلیدهای `hf*` فقط مال خود کارگر است.
+- قالب‌ها متن را فقط با `textContent` می‌گذارند، هیچ نشانی بیرونی ندارند و هیچ `fetch` یا `innerHTML` در آن‌ها نیست (`test/catalog.test.mjs`). CLI با `--strict-variables` و `--refuse-outside-files` اجرا می‌شود و تله‌متری، بررسی به‌روزرسانی و نصب خودکار آن خاموش است.
+- کانتینر فقط روی شبکهٔ `effects` با `internal: true` است (بدون راه به بیرون)، ریشهٔ فقط‌خواندنی، `/tmp` روی tmpfs، `cap_drop: ALL`، `no-new-privileges` و `pids_limit`. حجم `clip-assets` به آن mount نشده چون هیچ قالب این نسخه فوتیج نمی‌خواهد.
+- **یافتهٔ آزمون منفی:** یک قالب آزمایشی با تصویر از نشانی بیرونی، با `PRODUCER_RESTRICT_PAGE_NETWORK=true` و حتی با `http_proxy`/`all_proxy` مرده، باز هم به `208.80.154.224:443` وصل شد. پس این متغیرها جلوی شبکهٔ عمومی را نمی‌گیرند و تنها مانع واقعی شبکهٔ کانتینر است. بعد از استقرار با `docker inspect` بررسی کنید که سرویس `hyperframes` فقط به شبکهٔ `effects` وصل است؛ اگر Coolify شبکهٔ خودش را به همهٔ سرویس‌ها می‌دهد، این مانع از بین می‌رود.
+
+### قالب‌ها و نتیجهٔ بررسی
+
+هر قالب در `deploy/hyperframes/templates/<id>/` است (`index.html` و `meta.json` با خانواده، `needsFootage`، نام و توضیح فارسی و شناسه‌های رجیستری که از آن‌ها اقتباس شده). کاتالوگ api (`packages/api/src/clip/effects/catalog.ts`) با `node deploy/hyperframes/scripts/catalog.mjs` ساخته می‌شود و `effects.spec.ts` نمی‌گذارد با پوشه‌ها ناهم‌خوان شود.
+
+شرط ورود به فهرست مجاز: (۱) رندر فارسی و بررسی چشمی فریم‌ها، (۲) زمان رندر زیر سقف، (۳) آزمون props، (۴) `needsFootage` درست (با همان قاعدهٔ `scripts/hyperframes-audit.mjs` روی HTML خود قالب و روی بلوک‌های اقتباس‌شده). زمان‌ها از sandbox با ۸ هسته، Chrome headless shell 158 و `--quality standard` است، **نه از سرور**. هر صحنه ۸ ثانیه (گذار ۴ ثانیه)، یک بار اجرا. «فارسی» یعنی من سه فریم (۲۵٪، ۵۵٪، ۹۰٪) هر رندر را دیدم: حروف متصل، نیم‌فاصله، ترتیب ارقام و واژهٔ لاتین، ارقام فارسی و جهت راست‌به‌چپ. تصویر همهٔ قالب‌ها: `docs/saas/clip-effects/catalog-9x16.png`؛ داده‌ها: `check-9x16.json` و `check-16x9.json`.
+
+| خانواده | شناسه | نام فارسی | needsFootage | رندر ۹:۱۶ | رندر ۱۶:۹ | فارسی |
+| --- | --- | --- | --- | --- | --- | --- |
+| typography | `kinetic-title` | عنوان متحرک | none | ۴٫۴ ث | ۴٫۴ ث | عبور |
+| typography | `quote` | نقل‌قول خط‌به‌خط | none | ۴٫۲ ث | ۴٫۰ ث | عبور |
+| titlecards | `title-card` | کارت عنوان آرام | none | ۴٫۱ ث | ۴٫۰ ث | عبور |
+| titlecards | `end-card` | کارت پایانی و دعوت | none | ۴٫۴ ث | ۴٫۴ ث | عبور |
+| lower-thirds | `lower-third` | زیرنویس نام (بدون ویدیو) | none | ۴٫۲ ث | ۳٫۹ ث | عبور |
+| data-charts | `bar-chart` | نمودار میله‌ای | none | ۴٫۱ ث | ۴٫۳ ث | عبور |
+| data-charts | `line-chart` | نمودار خطی (پیش‌فرض راست‌به‌چپ) | none | ۴٫۲ ث | ۴٫۲ ث | عبور |
+| data-charts | `donut-chart` | نمودار دایره‌ای و حلقه‌ای (`hole: 0` = دایره) | none | ۴٫۳ ث | ۴٫۲ ث | عبور |
+| data-charts | `counter` | شمارندهٔ عدد | none | ۴٫۲ ث | ۴٫۳ ث | عبور |
+| data-charts | `bar-race` | مسابقهٔ نمودار | none | ۴٫۲ ث | ۴٫۴ ث | عبور (در لحظهٔ جابه‌جایی دو میله لحظه‌ای روی هم می‌روند؛ طبیعی این قالب) |
+| maps | `world-map` | نقشهٔ جهان | none | ۴٫۶ ث | ۴٫۷ ث | عبور (برچسب کشورهای نزدیک ممکن است روی هم بیفتند) |
+| steps-timeline | `steps` | مرحله‌ها | none | ۴٫۴ ث | ۴٫۳ ث | عبور |
+| steps-timeline | `timeline` | خط زمان | none | ۴٫۲ ث | ۴٫۲ ث | عبور |
+| handdrawn | `marker-note` | علامت دست‌نویس | none | ۴٫۳ ث | ۴٫۳ ث | عبور (عبارتی که دو خط می‌شود، دو علامت جدا می‌گیرد) |
+| backgrounds | `gradient-message` | پس‌زمینهٔ رنگی متحرک (بدون WebGL) | none | ۷٫۱ ث | ۶٫۱ ث | عبور |
+| transitions | `wipe` | گذار پرده‌ای | none | ۳٫۷ ث | ۳٫۶ ث | عبور |
+| motion-atoms | `keywords` | کلیدواژه‌های پرشی | none | ۴٫۴ ث | ۴٫۲ ث | عبور |
+| captions-text | `kinetic-captions` | کپشن متحرک (بدون ویدیو) | none | ۳٫۸ ث | ۳٫۹ ث | عبور |
+| examples | `fact-sheet` | خلاصهٔ یک‌نگاه | none | ۴٫۳ ث | ۴٫۲ ث | عبور |
+
+همهٔ قالب‌ها `needsFootage: none` هستند و با خروجی audit بلوک‌های مبدأ (`deploy/hyperframes/upstream-audit.json`) می‌خوانند. برنامه‌ریز فقط قالب‌هایی را پیشنهاد می‌دهد که به فوتیجِ موجود بخورد (`none` همیشه؛ `optional` و `required` فقط با فوتیج). در این نسخه کاربر در حالت افکت‌دار فوتیج نمی‌فرستد، پس فقط `none` پیشنهاد می‌شود.
+
+### پنج متن نمونه (معیار پذیرش ۱)
+
+`deploy/hyperframes/samples/fa.json` پنج متن فارسی دارد (صرفه‌جویی آب، رشد فروش آنلاین، اینترنت در ایران، خواب خوب، زبان‌های برنامه‌نویسی)، هر کدام هفت صحنه شامل دست‌کم یک تایپوگرافی، یک نمودار یا شمارنده و یک مرحله‌ها یا خط زمان. اجرا: `node scripts/samples.mjs <out> --edge-tts <edge-tts>` در `deploy/hyperframes`. صدا با Edge (`fa-IR-DilaraNeural`) برای هر صحنه ساخته شد و کار با `POST /jobs` واقعی روی همین کارگر رندر شد. **برنامهٔ صحنه‌ها دستی نوشته شده، نه با مدل**، چون در sandbox کلید OpenRouter نبود.
+
+| متن | مدت ویدیو | زمان کل | رندر صحنه‌ها | ترکیب صدا | حجم | فریم‌ها |
+| --- | --- | --- | --- | --- | --- | --- |
+| water | ۵۸٫۲ ث | ۳۴٫۱ ث | ۳۲٫۸ ث | ۱٫۲ ث | ۳٫۸ MB | `clip-effects/sample-water.png` |
+| sales | ۵۷٫۰ ث | ۳۱٫۱ ث | ۲۹٫۸ ث | ۱٫۱ ث | ۲٫۹ MB | `clip-effects/sample-sales.png` |
+| internet | ۶۰٫۰ ث | ۳۱٫۶ ث | ۳۰٫۱ ث | ۱٫۲ ث | ۳٫۷ MB | `clip-effects/sample-internet.png` |
+| sleep | ۵۷٫۵ ث | ۳۲٫۶ ث | ۳۱٫۴ ث | ۱٫۱ ث | ۳٫۱ MB | `clip-effects/sample-sleep.png` |
+| languages | ۶۰٫۵ ث | ۳۱٫۶ ث | ۳۰٫۱ ث | ۱٫۲ ث | ۳٫۰ MB | `clip-effects/sample-languages.png` |
+
+هر خروجی H.264 با صدای AAC (گوینده و موسیقی) است. فریم‌ها را من دیدم (یک فریم در ۶۰٪ هر صحنه)؛ این‌که ویدیو «پیام را می‌رساند» را مالک باید با دیدن خود ویدیوها تأیید کند.
+
+### هنوز در فهرست نیست و چرا
+
+| خانواده یا بلوک | چرا |
+| --- | --- |
+| `hf-kinetic-type-parts` حرف‌به‌حرف (`typewriter`، `scramble-reveal`، `char-slam-explode` و مانند آن) | اتصال حروف فارسی را می‌شکند؛ فقط شکل کلمه‌ای و خطی ساخته شد |
+| `hf-captions-video` و هر قالب `optional`/`required` | فوتیج در حالت افکت‌دار به کارگر نمی‌رود؛ فاز ۵ (پاسخ ۹) |
+| `hf-ui-mock` و قالب‌های علامت تجاری (ChatGPT، Slack، Instagram، X، YouTube و غیره) | ریسک علامت تجاری؛ نیاز به بازبینی حقوقی |
+| `hf-code`، `hf-3d-product`، `hf-carousels`، `hf-explainer-styles`، `hf-flat-explainer`، `hf-site-intro`، `hf-pr-docs`، `hf-slides`، `hf-lottie-svg` | فاز ۵ نقشه |
+| پس‌زمینه‌های شیدری و WebGL (`aurora` شیدری، `plasma`، `nebula` و غیره) | روی CPU بی‌GPU زمان‌سنجی نشد؛ پس‌زمینهٔ این نسخه با CSS است |
+| گذارهای واقعی بین دو صحنه (`transitions-*` با شیدر) | کارگر صحنه‌ها را جدا رندر می‌کند و پشت هم می‌چسباند؛ `wipe` یک صحنهٔ کوتاه گذار است، نه ترکیب دو صحنه |
+| نقشه‌های کشوری (`us-map`، `spain-map`) | داده‌ی جغرافیایی جدا لازم دارد؛ `world-map` روی هر کشور بزرگ‌نمایی می‌کند |
+| بقیهٔ ۴۵۶ شناسهٔ رجیستری | بازنویسی فارسی هر کدام کار جدا دارد؛ این نسخه دست‌کم یک قالب برای هر خانوادهٔ فاز ۴ دارد |
+
+### افزودن قالب تازه
+
+1. پوشهٔ `deploy/hyperframes/templates/<id>/` با `index.html` (از `_shared/hf.css` و `_shared/hf.js` استفاده کند، متن فقط با `HF.text` یا `HF.words`، حرکت فقط کلمه‌ای یا خطی) و `meta.json`.
+2. `node scripts/check.mjs <out> <id> --captions` و همین با `--aspect 16:9`؛ فریم‌ها را ببینید.
+3. `node --test test/*.test.mjs`، سپس `node scripts/catalog.mjs` و آزمون‌های `packages/api` (`effects.spec.ts`).
+4. شناسه را به `clipTools.hyperframes.templates` در `config/librechat.saas.yaml` اضافه کنید.

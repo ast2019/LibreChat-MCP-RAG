@@ -3,6 +3,8 @@ export {
   getEnabledClipTools,
   getClipStartupConfig,
   getRemotionServiceTarget,
+  getEffectsServiceTarget,
+  effectsAvailable,
   buildClipToolContext,
 } from './config';
 export type { RemotionServiceTarget } from './config';
@@ -23,6 +25,10 @@ export { createClipTools, clipFilename } from './tools';
 export { getClipAttachments } from './attachments';
 export { clipToolDefinitions } from './definitions';
 export { createRemotionServiceClient, RemotionServiceError } from './client';
+export { createEffectsServiceClient } from './effects/client';
+export type { EffectsServiceClient, EffectsJobRequest } from './effects/client';
+export { EFFECT_TEMPLATES } from './effects/catalog';
+export { allowedEffectTemplates, parseEffects } from './effects/validate';
 export type { RemotionServiceClient, WorkerJobView, WorkerJobState } from './client';
 export { createClipJobRunner, CLIP_JOB_KIND, CLIP_POLL_MS } from './jobs';
 export type { ClipJobRunnerDeps, ClipJobPayload, ClipJobErrorCode } from './jobs';
@@ -32,8 +38,22 @@ export type { ClipImageService, ClipImageServiceDeps, ClipImagePick } from './im
 export { createClipNarrationService, chunkNarration } from './narration';
 export type { ClipNarrationService, ClipNarrationServiceDeps } from './narration';
 export { resolveClipVoice, describeClipVoices } from './voices';
-export { createClipWizard, createWizardLlm } from './wizard';
-export type { ClipWizard, ClipWizardDeps, WizardLlm, WizardLlmDeps } from './wizard';
+export {
+  createClipWizard,
+  createWizardLlm,
+  createUploadService,
+  createFfmpegRunners,
+  ffmpegPathsFromEnv,
+  sendWizardReply,
+} from './wizard';
+export type {
+  ClipWizard,
+  ClipWizardDeps,
+  UploadService,
+  UploadSettings,
+  WizardLlm,
+  WizardLlmDeps,
+} from './wizard';
 export type { ClipFile, ClipToolDeps } from './tools';
 export type { ClipAttachment } from './attachments';
 export type {
