@@ -11,7 +11,7 @@ import urllib.request
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from app import BadAudio, Config, Limiter, Busy, VoicesApp, split_segments  # noqa: E402
+from app import BadAudio, Config, Limiter, Busy, VoicesApp, probe_seconds, split_segments  # noqa: E402
 
 TOKEN = "t" * 40
 WAV = b"RIFF....WAVEfake"
@@ -320,6 +320,51 @@ class Ffmpeg(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(BadAudio):
                 split_segments("in.wav", tmp, run=run)
+
+
+class Probe(unittest.TestCase):
+    """ffprobe prints N/A for the container duration of browser recordings (MediaRecorder webm)."""
+
+    @staticmethod
+    def fake(probe_out, decode_out=b"", fail_decode=False):
+        import subprocess
+
+        calls = []
+
+        def run(argv, **kwargs):
+            calls.append(argv[0])
+            if argv[0] == "ffprobe":
+                return subprocess.CompletedProcess(argv, 0, stdout=probe_out)
+            if fail_decode:
+                raise subprocess.CalledProcessError(1, argv)
+            return subprocess.CompletedProcess(argv, 0, stdout=decode_out)
+
+        return run, calls
+
+    def test_plain_duration(self):
+        run, calls = self.fake(b"12.5\n")
+        self.assertEqual(probe_seconds("x", run=run), 12.5)
+        self.assertEqual(calls, ["ffprobe"])
+
+    def test_na_format_duration_uses_stream_duration(self):
+        run, calls = self.fake(b"7.25\nN/A\n")
+        self.assertEqual(probe_seconds("x", run=run), 7.25)
+        self.assertEqual(calls, ["ffprobe"])
+
+    def test_na_everywhere_falls_back_to_decoding(self):
+        run, calls = self.fake(b"N/A\nN/A\n", b"out_time=00:00:03.500000\nprogress=continue\nout_time=00:01:02.250000\nprogress=end\n")
+        self.assertEqual(probe_seconds("x", run=run), 62.25)
+        self.assertEqual(calls, ["ffprobe", "ffmpeg"])
+
+    def test_undecodable_is_bad_audio(self):
+        run, _ = self.fake(b"N/A\n", fail_decode=True)
+        with self.assertRaises(BadAudio):
+            probe_seconds("x", run=run)
+
+    def test_silent_zero_length_is_bad_audio(self):
+        run, _ = self.fake(b"N/A\n", b"out_time=00:00:00.000000\n")
+        with self.assertRaises(BadAudio):
+            probe_seconds("x", run=run)
 
 
 class Contract(unittest.TestCase):

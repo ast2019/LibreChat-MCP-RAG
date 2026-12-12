@@ -104,13 +104,47 @@ def split_segments(path, folder, run=subprocess.run, timeout=300):
     return pieces
 
 
+def _finite_seconds(text):
+    """Largest positive finite number among the lines of ffprobe output ("N/A", "inf", "" are skipped)."""
+    best = 0.0
+    for line in text.splitlines():
+        for part in line.split(","):
+            try:
+                value = float(part.strip())
+            except ValueError:
+                continue
+            if value == value and value != float("inf") and value > best:
+                best = value
+    return best
+
+
+def _decoded_seconds(path, run, timeout):
+    """Length found by decoding the whole file: the last `out_time=HH:MM:SS.ffffff` of ffmpeg -progress."""
+    out = run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-nostats", "-progress", "pipe:1", "-i", path, "-vn", "-f", "null", "-"],
+        check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout,
+    ).stdout.decode(errors="replace")
+    seconds = 0.0
+    for line in out.splitlines():
+        match = re.fullmatch(r"out_time=(\d+):(\d\d):(\d\d(?:\.\d+)?)", line.strip())
+        if match:
+            hours, minutes, secs = match.groups()
+            seconds = int(hours) * 3600 + int(minutes) * 60 + float(secs)
+    return seconds
+
+
 def probe_seconds(path, run=subprocess.run, timeout=60):
+    """Length in seconds. Browser recordings (MediaRecorder webm/opus) and some streamed mp3/m4a carry
+    no container duration: ffprobe prints "N/A", which used to be rejected as bad_audio. Then the
+    stream duration is tried, then a full decode."""
     try:
         out = run(
-            ["ffprobe", "-nostdin", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+            ["ffprobe", "-nostdin", "-v", "error", "-show_entries", "format=duration:stream=duration", "-of", "csv=p=0", path],
             check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout,
         ).stdout
-        seconds = float(out.decode().strip())
+        seconds = _finite_seconds(out.decode(errors="replace"))
+        if not seconds > 0:
+            seconds = _decoded_seconds(path, run, max(timeout, 300))
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError) as error:
         raise BadAudio() from error
     if not seconds > 0:

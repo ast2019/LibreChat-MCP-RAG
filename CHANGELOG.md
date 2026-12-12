@@ -7,6 +7,14 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.60] - 2026-12-12
+### Fixed
+- **Studio voice builds failed with `detail=bad_audio` on valid recordings:** the voices service read the length with
+  `ffprobe format=duration` and treated `N/A` (browser recordings in webm/opus, some streamed mp3/m4a have no container
+  duration) as unreadable audio. `deploy/voices/app.py` `probe_seconds` now falls back to the stream duration, then to a
+  full ffmpeg decode, and only rejects files ffmpeg cannot decode or that are empty. Tests in `deploy/voices/test/test_app.py`.
+  After deploying, press rebuild on each failed voice in `/admin?tab=voices`.
+
 ## [0.40.59] - 2026-12-12
 ### Fixed
 - **Studio voice builds said only `failure=rejected`:** route B failed with `rejected` (any 4xx from the voices service) and
