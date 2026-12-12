@@ -29,6 +29,13 @@ services:
       - default
       - effects
       - voices
+    # The api sits on three networks, two of them internal (no route out). Coolify's proxy
+    # (Traefik) is attached only to the Coolify network (named after the resource UUID), so it
+    # must be told to use that one; otherwise it can pick the api's address on `effects` or
+    # `voices`, which it cannot reach, and the site answers "Gateway Timeout" while the api is
+    # healthy. Coolify adds its own routing labels next to this one. Empty when run locally.
+    labels:
+      - traefik.docker.network=${COOLIFY_RESOURCE_UUID:-}
     depends_on:
       mongodb:
         condition: service_healthy
