@@ -2,8 +2,15 @@ import { logger } from '@librechat/data-schemas';
 import { CLIP_FILE_CONTEXT, MEDIA_TRANSACTION_CONTEXTS } from 'librechat-data-provider';
 import type { MediaJobKind, MediaJobRecord, MediaJobUpdate } from '@librechat/data-schemas';
 import type { TClipToolsConfig, TMediaCredit } from 'librechat-data-provider';
-import type { ClipFileCredit, ClipImageRef, ClipRequest, WorkerJobRequest } from './scene';
-import type { RemotionServiceClient, WorkerJobView } from './client';
+import type {
+  ClipEngine,
+  ClipFileCredit,
+  ClipImageRef,
+  ClipRequest,
+  WorkerJobRequest,
+} from './scene';
+import type { ClipWorkerClient, RemotionServiceClient, WorkerJobView } from './client';
+import type { EffectsJobRequest, EffectsServiceClient } from './effects/client';
 import type { ClipImagePick, ClipImageService } from './images';
 import type { ClipNarrationService } from './narration';
 import type { UploadService } from './wizard/upload';
@@ -18,6 +25,7 @@ import {
 } from './stock';
 import { creditFile, verifyCredit } from './footage/creditSig';
 import { getSafeErrorMetadata } from '~/utils/errors';
+import { splitForSpeech } from './effects/client';
 import { creditLicence } from './footage/licence';
 import { RemotionServiceError } from './client';
 import { recordClipEvent } from './diagnostics';
@@ -85,6 +93,8 @@ export interface ClipJobRunnerDeps {
   ) => Promise<{ buffer: Buffer; type: string } | null>;
   /** The worker client; null when REMOTION_SERVICE_URL/TOKEN are missing */
   client: () => RemotionServiceClient | null;
+  /** The effects worker client; null when HYPERFRAMES_SERVICE_URL/TOKEN are missing */
+  effectsClient?: () => EffectsServiceClient | null;
   images?: ClipImageService;
   /** Narration by a billed speech model; absent when not wired */
   narration?: ClipNarrationService;
@@ -206,6 +216,24 @@ function terminalSubmitCode(error: RemotionServiceError): ClipJobErrorCode | nul
   return 'render_failed';
 }
 
+/** The engine a job renders on; jobs stored before the effects mode have none and are storyboard jobs. */
+export const engineOf = (payload: Pick<ClipJobPayload, 'request'> | undefined): ClipEngine =>
+  payload?.request.engine === 'hyperframes' ? 'hyperframes' : 'remotion';
+
+/**
+ * Failures that are the service's fault, not the user's: an effects job refunds what it charged
+ * for them (decision 19 keeps its price equal to a storyboard clip, and a failed render is not
+ * a delivered one). Storyboard jobs keep their existing rule (only provider failures refund).
+ */
+const EFFECTS_REFUNDABLE: ReadonlySet<ClipJobErrorCode> = new Set([
+  'narration_failed',
+  'image_failed',
+  'render_failed',
+  'worker_lost',
+  'unavailable',
+  'timeout',
+]);
+
 const assetBytes = (assets: WorkerJobRequest['assets']): number =>
   Object.values(assets).reduce(
     (sum, asset) => sum + ('base64' in asset ? Math.floor((asset.base64.length * 3) / 4) : 0),
@@ -316,7 +344,10 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
    */
   async function fail(job: MediaJobRecord, code: ClipJobErrorCode, reason?: string): Promise<void> {
     const payload = job.payload ? payloadOf(job) : undefined;
-    const refundable = code === 'narration_failed' || code === 'image_failed';
+    const refundable =
+      engineOf(payload) === 'hyperframes'
+        ? EFFECTS_REFUNDABLE.has(code)
+        : code === 'narration_failed' || code === 'image_failed';
     const spent = payload ? spentCredits(payload) : 0;
     /** What is still charged after the refund; everything for a failure that keeps its files. */
     let owed: RefundOwed | undefined;
@@ -361,7 +392,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
 
   /** Stops the worker's render; one retry, then the failure is logged and recorded. */
   async function stopWorker(
-    client: RemotionServiceClient | null,
+    client: Pick<ClipWorkerClient<unknown>, 'cancel'> | null,
     job: MediaJobRecord,
   ): Promise<void> {
     if (!client || !job.workerJobId) {
@@ -764,10 +795,100 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
     recordClipEvent({ event: 'job.retry', level: 'warn', jobId: job.id, code, failures });
   }
 
+  /**
+   * Free (Edge) narration for an effects job: the effects worker has no network, so each line is
+   * spoken by the storyboard worker's sample route (300 characters at a time) and sent as audio.
+   * Nothing is charged; a failure ends the job as `narration_failed`.
+   */
+  async function makeEdgeLines(
+    job: MediaJobRecord,
+  ): Promise<{ assets: EffectsJobRequest['assets']; lines: Record<string, string[]> }> {
+    const { request } = payloadOf(job);
+    const assets: EffectsJobRequest['assets'] = {};
+    const lines: Record<string, string[]> = {};
+    if (request.audio.mode !== 'tts' || request.audio.narration) {
+      return { assets, lines };
+    }
+    const speaker = deps.client();
+    if (!speaker) {
+      throw new ClipJobError('narration_failed', 'edge_unavailable');
+    }
+    const lang = request.storyboard.lang === 'en' ? 'en' : 'fa';
+    for (const [index, scene] of request.storyboard.scenes.entries()) {
+      const parts = splitForSpeech(typeof scene.narration === 'string' ? scene.narration : '');
+      for (const [n, text] of parts.entries()) {
+        const spoken = await speaker
+          .speak({ text, lang, ...(request.audio.voice ? { voice: request.audio.voice } : {}) })
+          .catch((error: unknown) => {
+            logger.warn(`[clip] free narration failed job=${job.id}`, getSafeErrorMetadata(error));
+            throw new ClipJobError('narration_failed', 'edge_tts');
+          });
+        const id = `nar-${index}-${n}`;
+        assets[id] = { kind: 'audio', mime: spoken.mime, base64: spoken.base64 };
+        (lines[index] ??= []).push(id);
+      }
+    }
+    return { assets, lines };
+  }
+
+  /** The effects worker's body: each scene's template and props, its narration audio and music. */
+  async function effectsBody(
+    req: ServerRequest,
+    job: MediaJobRecord,
+    config: TClipToolsConfig,
+  ): Promise<EffectsJobRequest> {
+    const { assets: loaded, audioAsset } = await buildAssets(req, payloadOf(job), config);
+    const spoken = await makeNarration(req, job);
+    const free = await makeEdgeLines(job);
+    const { request, shortSide, maxDurationSec, renderTimeoutMs } = payloadOf(job);
+    const effects = request.effects ?? [];
+    if (effects.length !== request.storyboard.scenes.length) {
+      throw new ClipJobError('invalid_storyboard', 'effects_missing');
+    }
+    const assets: EffectsJobRequest['assets'] = { ...free.assets };
+    for (const [id, asset] of Object.entries({ ...loaded, ...spoken.assets })) {
+      if (asset.kind === 'audio' && 'base64' in asset) {
+        assets[id] = { kind: 'audio', mime: asset.mime, base64: asset.base64 };
+      }
+    }
+    if (assetBytes(assets) > config.maxAssetMb * 1024 * 1024) {
+      throw new ClipJobError('assets_too_large', 'asset_bytes');
+    }
+    const lines: Record<string, string[]> = { ...free.lines };
+    for (const [index, id] of Object.entries(spoken.lines)) {
+      lines[index] = [id];
+    }
+    let audio: EffectsJobRequest['audio'] = { mode: 'none' };
+    if (Object.keys(lines).length > 0) {
+      audio = { mode: 'scenes', lines };
+    } else if (audioAsset) {
+      audio = { mode: 'upload', asset: audioAsset };
+    }
+    return {
+      scenes: request.storyboard.scenes.map((scene, i) => ({
+        template: effects[i].template,
+        props: effects[i].props,
+        durationSec: scene.durationSec,
+        ...(typeof scene.narration === 'string' && scene.narration
+          ? { narration: scene.narration }
+          : {}),
+      })),
+      aspectRatio: request.storyboard.aspectRatio,
+      shortSide,
+      captions: request.storyboard.captions,
+      lang: request.storyboard.lang === 'en' ? 'en' : 'fa',
+      ...(request.storyboard.music ? { music: request.storyboard.music } : {}),
+      assets,
+      audio,
+      maxDurationSec,
+      timeoutMs: renderTimeoutMs,
+    };
+  }
+
   async function submit(
     job: MediaJobRecord,
     req: ServerRequest,
-    client: RemotionServiceClient,
+    client: RemotionServiceClient | EffectsServiceClient,
     config: TClipToolsConfig,
   ): Promise<void> {
     /** Nothing is generated or uploaded for a worker that would answer busy. */
@@ -784,6 +905,18 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
       progress: 0.01,
       nextPollAt: later(LEASE_MS),
     });
+    let view: WorkerJobView;
+    if (engineOf(payloadOf(job)) === 'hyperframes') {
+      const effects = await effectsBody(req, job, config);
+      try {
+        view = await (client as EffectsServiceClient).submit(effects, { idempotencyKey: job.id });
+      } catch (error) {
+        await submitFailed(job, config, error);
+        return;
+      }
+      await submitted(job, view);
+      return;
+    }
     const { assets: loaded, audioAsset, credits } = await buildAssets(req, payloadOf(job), config);
     if (credits.length > 0) {
       await deps.updateMediaJob(job.id, { credits: credits.slice(0, 40) });
@@ -811,24 +944,36 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
       maxDurationSec: payload.maxDurationSec,
       timeoutMs: payload.renderTimeoutMs,
     };
-    let view: WorkerJobView;
     try {
-      view = await client.submit(body, { idempotencyKey: job.id });
+      view = await (client as RemotionServiceClient).submit(body, { idempotencyKey: job.id });
     } catch (error) {
-      if (!(error instanceof RemotionServiceError)) {
-        throw error;
-      }
-      if (error.code === 'busy' || error.status === 429) {
-        await deps.updateMediaJob(job.id, { stage: 'waiting', nextPollAt: later(BUSY_RETRY_MS) });
-        return;
-      }
-      const terminal = terminalSubmitCode(error);
-      if (terminal) {
-        throw new ClipJobError(terminal, `submit_${error.status}`);
-      }
-      await retrySubmit(job, config, `${error.status}`);
+      await submitFailed(job, config, error);
       return;
     }
+    await submitted(job, view);
+  }
+
+  /** A rejected submit: busy waits, a 4xx ends the job, a 5xx or network failure is retried. */
+  async function submitFailed(
+    job: MediaJobRecord,
+    config: TClipToolsConfig,
+    error: unknown,
+  ): Promise<void> {
+    if (!(error instanceof RemotionServiceError)) {
+      throw error;
+    }
+    if (error.code === 'busy' || error.status === 429) {
+      await deps.updateMediaJob(job.id, { stage: 'waiting', nextPollAt: later(BUSY_RETRY_MS) });
+      return;
+    }
+    const terminal = terminalSubmitCode(error);
+    if (terminal) {
+      throw new ClipJobError(terminal, `submit_${error.status}`);
+    }
+    await retrySubmit(job, config, `${error.status}`);
+  }
+
+  async function submitted(job: MediaJobRecord, view: WorkerJobView): Promise<void> {
     await deps.updateMediaJob(job.id, {
       workerJobId: view.jobId,
       stage: view.stage ?? 'queued',
@@ -846,7 +991,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
   async function follow(
     job: MediaJobRecord,
     req: ServerRequest,
-    client: RemotionServiceClient,
+    client: ClipWorkerClient<unknown>,
   ): Promise<void> {
     let view: WorkerJobView;
     try {
@@ -914,7 +1059,10 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
   }
 
   async function step(job: MediaJobRecord): Promise<void> {
-    const client = deps.client();
+    const client =
+      engineOf(job.payload ? payloadOf(job) : undefined) === 'hyperframes'
+        ? (deps.effectsClient?.() ?? null)
+        : deps.client();
     if (job.cancelRequested) {
       await stopWorker(client, job);
       await fail(job, 'cancelled');

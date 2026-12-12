@@ -5004,5 +5004,22 @@
   "com_clipwizard_footage_converting": "آپلود تمام شد. ویدیو در حال آماده‌سازی است…",
   "com_clipwizard_footage_too_big": "حجم این فایل از {{0}} مگابایت بیشتر است.",
   "com_clipwizard_footage_none": "بدون فیلم برای این صحنه",
-  "com_clipwizard_footage_current": "فیلم انتخاب‌شده"
+  "com_clipwizard_footage_current": "فیلم انتخاب‌شده",
+  "com_clipwizard_build_label": "کلیپ چطور ساخته شود؟",
+  "com_clipwizard_build_storyboard": "استوری‌بورد",
+  "com_clipwizard_build_storyboard_hint": "هر صحنه یک تصویر یا ویدیو و متن روی آن؛ مثل یک استوری‌بورد که صدا رویش می‌خواند.",
+  "com_clipwizard_build_effects": "افکت‌دار",
+  "com_clipwizard_build_effects_hint": "بدون نیاز به ویدیو: متن شما با حرکت، نمودار، نقشه و مرحله‌ها به ویدیو تبدیل می‌شود.",
+  "com_clipwizard_build_quick": "سریع",
+  "com_clipwizard_build_quick_hint": "کوتاه‌ترین راه: قالب آماده، صدای پیش‌فرض و یک رندر ساده.",
+  "com_clipwizard_effects_title": "حرکت هر صحنه",
+  "com_clipwizard_effects_hint": "هوش مصنوعی از روی متن گوینده برای هر صحنه یک حرکت انتخاب می‌کند: متن متحرک، نمودار، مرحله‌ها، نقشه و غیره. تصویر یا ویدیو لازم نیست.",
+  "com_clipwizard_effects_plan": "انتخاب حرکت‌ها با هوش مصنوعی",
+  "com_clipwizard_effects_again": "انتخاب دوباره",
+  "com_clipwizard_effects_working": "در حال انتخاب حرکت صحنه‌ها...",
+  "com_clipwizard_effects_scene": "صحنهٔ {{0}}:",
+  "com_clipwizard_effects_none": "هنوز انتخاب نشده",
+  "com_clipwizard_effects_unknown": "حرکتی که این سایت دیگر ندارد؛ دوباره انتخاب کنید",
+  "com_clipwizard_effects_needed": "پیش از ساخت، هر صحنه باید یک حرکت داشته باشد. در مرحلهٔ استوری‌بورد «انتخاب حرکت‌ها با هوش مصنوعی» را بزنید.",
+  "com_clipwizard_preview_effects": "برای کلیپ افکت‌دار پیش‌نمایش تصویری نشان داده نمی‌شود؛ حرکت‌ها را در کلیپ ساخته‌شده می‌بینید. می‌توانید به مرحلهٔ ساخت بروید."
 }

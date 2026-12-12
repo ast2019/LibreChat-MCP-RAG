@@ -7,7 +7,9 @@ const {
   createClipWizard,
   createWizardLlm,
   getRemotionServiceTarget,
+  getEffectsServiceTarget,
   createRemotionServiceClient,
+  createEffectsServiceClient,
   getAppConfigOptionsFromUser,
 } = require('@librechat/api');
 const { MEDIA_TRANSACTION_CONTEXTS } = require('librechat-data-provider');
@@ -149,6 +151,10 @@ const startClipJobWorker = () => {
     client: () => {
       const target = getRemotionServiceTarget();
       return target ? createRemotionServiceClient(target) : null;
+    },
+    effectsClient: () => {
+      const target = getEffectsServiceTarget();
+      return target ? createEffectsServiceClient(target) : null;
     },
   });
   let running = false;

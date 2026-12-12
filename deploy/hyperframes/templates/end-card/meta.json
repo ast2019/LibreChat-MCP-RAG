@@ -1,0 +1,10 @@
+{
+  "family": "titlecards",
+  "needsFootage": "none",
+  "label": "کارت پایانی و دعوت",
+  "description": "جملهٔ دعوت به کار، یک دکمهٔ رنگی با نشانی یا نام کاربری و نام برند.",
+  "use": "The last scene: what the viewer should do next and where.",
+  "minSec": 3,
+  "maxSec": 10,
+  "upstream": ["cta-close", "cta-lockup"]
+}

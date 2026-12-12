@@ -4,6 +4,8 @@ import type {
   TClipWizardChatResponse,
   TClipWizardEditRequest,
   TClipWizardEditResponse,
+  TClipWizardEffectsPlanRequest,
+  TClipWizardEffectsPlanResponse,
   TClipWizardConfigResponse,
   TClipWizardDraftRequest,
   TClipWizardDraftResponse,
@@ -256,6 +258,13 @@ export function previewClipWizard(
   payload: TClipWizardPreviewRequest,
 ): Promise<TClipWizardPreviewResponse> {
   return request.post(endpoints.clipWizardPreview(), payload);
+}
+
+/** Effects mode: a template and props for every scene, chosen by the model from the narration. */
+export function planClipWizardEffects(
+  payload: TClipWizardEffectsPlanRequest,
+): Promise<TClipWizardEffectsPlanResponse> {
+  return request.post(endpoints.clipWizardEffects(), payload);
 }
 
 export function draftClipWizardStoryboard(

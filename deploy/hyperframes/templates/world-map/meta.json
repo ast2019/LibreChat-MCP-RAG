@@ -1,0 +1,11 @@
+{
+  "family": "maps",
+  "needsFootage": "none",
+  "label": "نقشهٔ جهان",
+  "description": "نقشهٔ جهان که روی کشورهای انتخاب‌شده بزرگ‌نمایی می‌کند، آن‌ها را رنگی می‌کند و با برچسب فارسی و خط مسیر نشان می‌دهد.",
+  "use": "Places: where something happens, comes from or goes to (1-10 countries).",
+  "minSec": 5,
+  "maxSec": 15,
+  "files": ["world.js"],
+  "upstream": ["world-map"]
+}

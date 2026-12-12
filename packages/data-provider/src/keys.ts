@@ -166,6 +166,7 @@ export enum MutationKeys {
   clipWizardDraft = 'clipWizardDraft',
   clipWizardChat = 'clipWizardChat',
   clipWizardEdit = 'clipWizardEdit',
+  clipWizardEffects = 'clipWizardEffects',
   clipWizardEstimate = 'clipWizardEstimate',
   clipWizardSceneSvg = 'clipWizardSceneSvg',
   clipWizardSceneAi = 'clipWizardSceneAi',

@@ -1,12 +1,16 @@
 {
   "name": "hivegpt-hyperframes",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "HiveGPT clip engines phase 1 spike: HyperFrames render worker for vetted templates with JSON props (not wired to the app)",
+  "description": "HiveGPT effects render worker: vetted Persian/RTL HyperFrames templates with JSON props, joined into one MP4 with narration and music",
   "type": "module",
   "scripts": {
-    "render": "node scripts/render.mjs",
-    "test": "node --test test/*.test.mjs"
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "scene": "node scripts/scene.mjs",
+    "world": "node scripts/world.mjs",
+    "render": "node scripts/render.mjs"
   },
   "engines": {
     "node": ">=22.19"
@@ -14,5 +18,11 @@
   "dependencies": {
     "gsap": "3.14.2",
     "hyperframes": "0.10.35"
-  }
+  },
+  "devDependencies": {
+    "d3-geo": "3.1.1",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
+  },
+  "main": "src/server.mjs"
 }

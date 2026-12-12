@@ -272,11 +272,14 @@ export async function startClipJob(
     ) {
       return { ok: false, code: 'stock_off', message: 'Stock photos are off on this deployment.' };
     }
+    /** Effects jobs have their own worker and render budget; the price rules are the same. */
+    const effects = request.engine === 'hyperframes';
+    const renderTimeoutSec = effects ? config.hyperframes.timeoutSec : config.renderTimeoutSec;
     const payload: ClipJobPayload = {
       request,
       shortSide: config.height,
       maxDurationSec: config.maxDurationSec,
-      renderTimeoutMs: config.renderTimeoutSec * 1000,
+      renderTimeoutMs: renderTimeoutSec * 1000,
       filename: clipFilename(request.storyboard.title, request.version),
       ...(imageOptions.pick && aiCount > 0 ? { imagePick: imageOptions.pick } : {}),
     };
@@ -284,18 +287,18 @@ export async function startClipJob(
     const job = await deps.createMediaJob({
       user: userId,
       kind: CLIP_JOB_KIND,
-      provider: 'remotion',
+      provider: effects ? 'hyperframes' : 'remotion',
       providerJobId: 'pending',
-      providerModel: 'remotion',
+      providerModel: effects ? 'hyperframes' : 'remotion',
       label: `${Math.round(request.durationSec)}s`,
-      endpoint: 'remotion',
+      endpoint: effects ? 'hyperframes' : 'remotion',
       context: CLIP_FILE_CONTEXT,
       ...(conversationId ? { conversationId } : {}),
       fallbackUsd: 0,
       priceMultiplier: 1,
       pollIntervalMs: CLIP_POLL_MS,
       nextPollAt: new Date(created),
-      deadline: new Date(created + (config.queueTimeoutSec + config.renderTimeoutSec + 120) * 1000),
+      deadline: new Date(created + (config.queueTimeoutSec + renderTimeoutSec + 120) * 1000),
       progress: 0,
       stage: 'queued',
       payload: payload as unknown as Record<string, unknown>,
@@ -307,7 +310,7 @@ export async function startClipJob(
     voiceHold?.keep(job.id, new Date(job.deadline).getTime());
     voiceHold = undefined;
     logger.info(
-      `[clip] job.created job=${job.id} scenes=${request.storyboard.scenes.length} durationSec=${request.durationSec} audio=${request.audio.narration ? 'narration' : request.audio.mode} images=${request.images.length}`,
+      `[clip] job.created job=${job.id} engine=${effects ? 'effects' : 'storyboard'} scenes=${request.storyboard.scenes.length} durationSec=${request.durationSec} audio=${request.audio.narration ? 'narration' : request.audio.mode} images=${request.images.length}`,
     );
     recordClipEvent({
       event: 'job.created',

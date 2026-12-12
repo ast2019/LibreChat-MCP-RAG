@@ -15,6 +15,7 @@ import {
   clipWizardProjectAtom,
   clipWizardVoiceIdAtom,
   clipWizardToneIdAtom,
+  clipWizardBuildModeAtom,
   projectSettingsOf,
   clipWizardScriptAtom,
   clipWizardScriptResultAtom,
@@ -25,8 +26,8 @@ import {
   clipWizardTopicAtom,
   draftDurationSettings,
 } from '~/store/clipWizard';
-import { clipWizardErrorCode, clipWizardScriptLimits } from './errors';
 import { useDraftClipWizardMutation, useSaveClipProjectMutation } from '~/data-provider';
+import { clipWizardErrorCode, clipWizardScriptLimits } from './errors';
 import { useClipWizardModel } from './Model';
 
 /**
@@ -135,13 +136,24 @@ export function useClipProjectAutosave(): void {
   const musicDuck = useAtomValue(clipWizardMusicDuckAtom);
   const modelId = useAtomValue(clipWizardModelIdAtom);
   const images = useAtomValue(clipWizardImagesAtom);
+  const buildMode = useAtomValue(clipWizardBuildModeAtom);
   const storyboard = useAtomValue(clipWizardStoryboardAtom);
   const save = useSaveClipProjectMutation();
   const saved = useRef<{ token: number; key: string } | null>(null);
   const latest = useRef(project);
   latest.current = project;
 
-  const body = projectSettingsOf(settings, voiceId, music, modelId, images, toneId, musicVolume, musicDuck);
+  const body = projectSettingsOf(
+    settings,
+    voiceId,
+    music,
+    modelId,
+    images,
+    toneId,
+    musicVolume,
+    musicDuck,
+    buildMode,
+  );
   const key = JSON.stringify({ body, storyboard, part: project?.part });
   const token = project?.token;
   const status = project?.status;

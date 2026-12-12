@@ -7,6 +7,36 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.52] - 2026-12-11
+### Added
+- **«افکت‌دار» clips** (phase 4 of `docs/saas/clip-engines-map-fa.md`): a new render worker, `deploy/hyperframes`, turns a
+  Persian text into a motion video with no footage. It has the storyboard worker's API shape (queue, bearer token, `/health`,
+  `/status`, `/logs`, job submit, poll, download and cancel, idempotency by job id, per-job timeout; cancel kills the render and
+  its browser) and accepts only allow-listed template ids with JSON props checked against each template's declared variables.
+  Anything else, HTML included, is refused with 422. Scenes render one by one and ffmpeg joins them with the narration and music.
+- Nineteen vetted Persian/RTL templates covering every phase 4 family: typography, title and end cards, a no-footage lower
+  third, bar, line, pie/donut, counter and chart-race charts, a world map, steps and a timeline, hand-drawn marks, a moving
+  colour background, a wipe transition, keyword pops, kinetic captions and a one-scene summary. Word or line motion only,
+  half-spaces kept, an explicit direction per element, Persian digits and right-to-left motion. GSAP, Vazirmatn, the map data,
+  the music and the browser ship in the image. Adapted from HyperFrames registry blocks (Apache 2.0, `deploy/hyperframes/LICENSES.md`).
+- `clipTools.hyperframes` (`enabled`, `templates`, `timeoutSec`, `maxConcurrent`, `maxQueue`; off with no templates by default,
+  on with every template in `config/librechat.saas.yaml`), `HYPERFRAMES_SERVICE_URL`/`HYPERFRAMES_SERVICE_TOKEN`, and a
+  `hyperframes` compose service on an internal network with its own limits (`HYPERFRAMES_CPUS` 4, `HYPERFRAMES_MEMORY` 6g).
+- Mode cards in the clip wizard: «استوری‌بورد», «افکت‌دار» and «سریع», each with a one-line explanation. The effects card is
+  hidden while the mode is off. In effects mode the AI picks a template and props for every scene (`POST
+  /api/clip/wizard/effects`), validated with the existing repair loop; `GET config` reports the mode without naming the engine.
+- Tests: worker (`deploy/hyperframes/test`, 34), api (`jobsEffects.spec.ts`, `effects/effects.spec.ts`, `wizard/effects.spec.ts`,
+  including drift guards against the worker's templates and a check that no engine name reaches a user), data-provider
+  (`specs/clip.spec.ts`) and client (`ClipWizard/__tests__/Effects.spec.tsx`).
+### Changed
+- Clip jobs carry an internal `engine`; jobs stored without one stay storyboard jobs. `MediaJob.provider` also accepts `hyperframes`.
+- An effects clip costs the same as a storyboard clip of the same scenes and length, and a worker failure refunds what it charged.
+- `docs/saas/clip-wizard-fa.md` has a section on the effects mode (endpoints, levers, safety, the template table with each
+  template's check) and `docs/saas/clip-engines-map-fa.md` the phase 4 status and what is still unverified.
+### Notes
+- Free narration for effects clips is spoken by the storyboard worker, so it must be running too.
+- Docker builds and a render without network could not run in the build sandbox; check `docker inspect` after deploying.
+
 ## [0.40.51] - 2026-12-12
 ### Added
 - **Footage step in the clip wizard** (phase 2 of `docs/saas/clip-engines-map-fa.md`): a new "Video footage" picture kind

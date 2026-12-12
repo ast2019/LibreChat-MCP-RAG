@@ -7,6 +7,7 @@ import type {
   TClipWizardConfigResponse,
   TClipWizardDraftResponse,
   TClipWizardEditResponse,
+  TClipWizardEffectsPlanResponse,
   TClipWizardEstimateResponse,
   TClipWizardPreviewResponse,
   TClipWizardSceneAiResponse,
@@ -59,6 +60,7 @@ import { previewTtsText } from './ttsText';
 import { getWizardConfig } from './config';
 import { getClipConfig } from '../config';
 import { editStoryboard } from './edit';
+import { planEffects } from './planner';
 
 export type { ClipWizardDeps, ClipProjectStore, WizardReply, WizardErrorBody } from './types';
 export { createWizardLlm } from './llm';
@@ -90,6 +92,10 @@ export interface ClipWizard {
   draft: (req: ServerRequest) => Promise<WizardReply<TClipWizardDraftResponse | WizardErrorBody>>;
   chat: (req: ServerRequest) => Promise<WizardReply<TClipWizardChatResponse | WizardErrorBody>>;
   edit: (req: ServerRequest) => Promise<WizardReply<TClipWizardEditResponse | WizardErrorBody>>;
+  /** Effects mode: a template and props for every scene, written by the model */
+  effects: (
+    req: ServerRequest,
+  ) => Promise<WizardReply<TClipWizardEffectsPlanResponse | WizardErrorBody>>;
   estimate: (
     req: ServerRequest,
   ) => Promise<WizardReply<TClipWizardEstimateResponse | WizardErrorBody>>;
@@ -188,6 +194,7 @@ export function createClipWizard(base: ClipWizardDeps): ClipWizard {
     draft: (req: ServerRequest) => draftStoryboard(req, deps),
     chat: (req: ServerRequest) => chatStoryboard(req, deps),
     edit: (req: ServerRequest) => editStoryboard(req, deps),
+    effects: (req: ServerRequest) => planEffects(req, deps),
     estimate: (req: ServerRequest) => estimateStoryboard(req, deps),
     scenePrompt: (req: ServerRequest) => generateScenePrompt(req, deps),
     sceneSvg: (req: ServerRequest) => generateSceneSvg(req, deps),

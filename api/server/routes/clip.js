@@ -73,6 +73,11 @@ router.post(
   handle('edit', (req) => clipWizard.edit(req)),
 );
 router.post(
+  '/wizard/effects',
+  clipWizardLlmLimiter,
+  handle('effects', (req) => clipWizard.effects(req)),
+);
+router.post(
   '/wizard/scene-prompt',
   clipWizardLlmLimiter,
   handle('scene-prompt', (req) => clipWizard.scenePrompt(req)),

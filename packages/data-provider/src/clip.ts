@@ -216,6 +216,27 @@ export const clipToolsSchema = z.object({
       timeoutSec: z.number().int().min(10).max(3600).default(600),
     })
     .default({}),
+  /**
+   * The effects engine (HyperFrames worker, HYPERFRAMES_SERVICE_URL/TOKEN): vetted templates with
+   * JSON props, no footage needed. Off by default so other deployments keep the storyboard engine
+   * only; the user never sees the engine's name («افکت‌دار» in the wizard).
+   */
+  hyperframes: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** Template ids the planner and the worker may use; empty allows none */
+      templates: z
+        .array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/))
+        .max(100)
+        .default([]),
+      /** Render budget per effects clip on its worker, in seconds */
+      timeoutSec: z.number().int().min(60).max(1800).default(600),
+      /** Effects renders the worker runs at once (informational; the worker reads HYPERFRAMES_MAX_CONCURRENT) */
+      maxConcurrent: z.number().int().min(1).max(4).default(1),
+      /** Effects jobs that may wait on the worker (informational; the worker reads HYPERFRAMES_MAX_QUEUE) */
+      maxQueue: z.number().int().min(1).max(40).default(4),
+    })
+    .default({}),
   /** Remotion renders the worker runs at once (informational; the worker reads REMOTION_MAX_CONCURRENT) */
   maxConcurrent: z.number().int().min(1).max(4).default(1),
   /** The dedicated clip builder page (a step-by-step wizard) */

@@ -5007,5 +5007,22 @@
   "com_clipwizard_footage_converting": "Upload finished. Preparing the video…",
   "com_clipwizard_footage_too_big": "This file is larger than {{0}} MB.",
   "com_clipwizard_footage_none": "No footage for this scene",
-  "com_clipwizard_footage_current": "Video footage chosen"
+  "com_clipwizard_footage_current": "Video footage chosen",
+  "com_clipwizard_build_label": "How should the clip be made?",
+  "com_clipwizard_build_storyboard": "Storyboard",
+  "com_clipwizard_build_storyboard_hint": "Each scene is a picture or video with text over it, like a storyboard the voice reads over.",
+  "com_clipwizard_build_effects": "With effects",
+  "com_clipwizard_build_effects_hint": "No video needed: your text becomes a video with motion, charts, maps and steps.",
+  "com_clipwizard_build_quick": "Quick",
+  "com_clipwizard_build_quick_hint": "The shortest way: a ready layout, the default voice and one simple render.",
+  "com_clipwizard_effects_title": "Animations for each scene",
+  "com_clipwizard_effects_hint": "The AI picks an animation for each scene from its narration: moving text, a chart, steps, a map and more. No picture or video is needed.",
+  "com_clipwizard_effects_plan": "Choose animations with AI",
+  "com_clipwizard_effects_again": "Choose again",
+  "com_clipwizard_effects_working": "Choosing animations for the scenes...",
+  "com_clipwizard_effects_scene": "Scene {{0}}:",
+  "com_clipwizard_effects_none": "not chosen yet",
+  "com_clipwizard_effects_unknown": "an animation this site no longer offers; choose again",
+  "com_clipwizard_effects_needed": "Every scene needs an animation before the clip can be made. Use «Choose animations with AI» on the storyboard step.",
+  "com_clipwizard_preview_effects": "Key frames are not shown for clips with effects; you will see the animations in the finished clip. You can continue to the render step."
 }

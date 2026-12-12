@@ -1,0 +1,10 @@
+{
+  "family": "backgrounds",
+  "needsFootage": "none",
+  "label": "پس‌زمینهٔ رنگی متحرک",
+  "description": "لکه‌های رنگی نرم که آرام حرکت می‌کنند (بدون WebGL)، با یک پیام کوتاه وسط صفحه.",
+  "use": "A mood or emotional statement, a pause between sections, or a closing thought.",
+  "minSec": 3,
+  "maxSec": 15,
+  "upstream": ["aurora", "blob", "mesh-gradient", "flowing-gradient"]
+}

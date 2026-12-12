@@ -1,5 +1,6 @@
 import type { TClipToolsConfig } from 'librechat-data-provider';
 import type { ClipOpenRouterVoice } from './voices';
+import type { ClipEffect } from './effects/types';
 import type { ClipTheme } from './themes';
 import { creditLicence } from './footage/licence';
 import { resolveClipTheme } from './themes';
@@ -117,9 +118,19 @@ export interface ClipAudioSpec {
   narration?: ClipOpenRouterVoice;
 }
 
+/**
+ * Which worker renders a clip. Internal only (never shown to a user); a job stored without it is
+ * a storyboard clip, as every job before the effects mode was.
+ */
+export type ClipEngine = 'remotion' | 'hyperframes';
+
 /** The validated tool call: what the job stores (no bytes) and later sends to the worker. */
 export interface ClipRequest {
   storyboard: ClipStoryboard;
+  /** Absent means `remotion` */
+  engine?: ClipEngine;
+  /** `hyperframes` only: the template and props of each scene, by scene index */
+  effects?: ClipEffect[];
   images: ClipImageRef[];
   audio: ClipAudioSpec;
   durationSec: number;

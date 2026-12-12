@@ -23,6 +23,10 @@ services:
       args:
         NODE_MAX_OLD_SPACE_SIZE: ${NODE_MAX_OLD_SPACE_SIZE:-6144}
     restart: unless-stopped
+    # `default` is every other service's network; `effects` reaches only the effects worker.
+    networks:
+      - default
+      - effects
     depends_on:
       mongodb:
         condition: service_healthy
@@ -91,6 +95,10 @@ services:
       # Remotion clip builder («کلیپ‌ساز»): short MP4s on the `remotion` service below.
       REMOTION_SERVICE_URL: http://remotion:3200
       REMOTION_SERVICE_TOKEN: ${SERVICE_HEX_64_REMOTION}
+      # «افکت‌دار» clips (motion templates, no footage): the `hyperframes` service below. The mode
+      # also needs clipTools.hyperframes.enabled and its template list in librechat.saas.yaml.
+      HYPERFRAMES_SERVICE_URL: ${HYPERFRAMES_SERVICE_URL:-http://hyperframes:3300}
+      HYPERFRAMES_SERVICE_TOKEN: ${SERVICE_HEX_64_HYPERFRAMES}
       # Optional stock photos for clips (Pexels); empty = off
       PEXELS_API_KEY: ${PEXELS_API_KEY:-}
       # Optional stock photos from Unsplash and Pixabay; empty = that source is off
@@ -329,6 +337,50 @@ services:
         limits:
           cpus: ${REMOTION_CPUS:-6}
           memory: ${REMOTION_MEMORY:-8g}
+
+  # Effects render worker («افکت‌دار» clips, docs/saas/clip-wizard-fa.md): vetted Persian/RTL
+  # templates with JSON props, joined into one MP4 with the narration and music the api sends.
+  # It needs no network at all (GSAP, fonts, map data, music and its browser are in the image),
+  # so it sits only on the internal `effects` network, which has no route out; the api joins
+  # that network to reach it. Leave its domain empty. Its own limits: HYPERFRAMES_CPUS and
+  # HYPERFRAMES_MEMORY; the storyboard worker's concurrency is not affected.
+  # After a deploy, `docker inspect` the container and check it lists only the effects network
+  # (a platform that attaches its own network to every service would give it a way out).
+  hyperframes:
+    build:
+      context: .
+      dockerfile: deploy/hyperframes/Dockerfile
+    restart: unless-stopped
+    environment:
+      HYPERFRAMES_SERVICE_TOKEN: ${SERVICE_HEX_64_HYPERFRAMES}
+      HYPERFRAMES_MAX_CONCURRENT: ${HYPERFRAMES_MAX_CONCURRENT:-1}
+      HYPERFRAMES_MAX_QUEUE: ${HYPERFRAMES_MAX_QUEUE:-4}
+      HYPERFRAMES_JOB_TIMEOUT_MAX_MS: ${HYPERFRAMES_JOB_TIMEOUT_MAX_MS:-1800000}
+    networks:
+      - effects
+    read_only: true
+    tmpfs:
+      - /tmp:size=4g,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3300/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: ${HYPERFRAMES_CPUS:-4}
+          memory: ${HYPERFRAMES_MEMORY:-6g}
 
   # Agent browser (experimental): one headless Chromium per session, each behind its own
   # filtering proxy, so pages reach only public addresses on ports 80 and 443 (never this
@@ -683,3 +735,9 @@ volumes:
   code-jwt-data:
   clip-assets:
   code-jwt-public:
+
+networks:
+  default:
+  # No route out: only the api and the effects worker are on it.
+  effects:
+    internal: true
