@@ -41,3 +41,7 @@ VOICES_E2E=1 OPENVOICE_DIR=... CONVERTER_DIR=... VOICES_E2E_REFERENCE=ref.wav VO
 ## Not verified when this was written
 
 No container image was built and `docker compose up` was not run (no docker daemon). No real OpenVoice conversion ran, so quality, CPU time and the memory of the 16g limit are unmeasured, and the pinned dependency set in `requirements.txt` has not been installed in the image. The piper command line was run locally with the real `amir` model (piper-tts 1.9.1) and produced audio. Everything else is covered by unit tests with fakes.
+
+## Backups
+
+The uploaded recordings live in the `clip-voices` volume (api only, `/data/clip-voices`). Database rows point at those files, so back the volume up together with the database. Losing it leaves voices that cannot be rebuilt.

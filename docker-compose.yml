@@ -105,6 +105,7 @@ services:
       # clipTools.studioVoices.enabled and a voice built in the back office.
       VOICES_SERVICE_URL: ${VOICES_SERVICE_URL:-http://voices:3400}
       VOICES_SERVICE_TOKEN: ${SERVICE_HEX_64_VOICES}
+      CLIP_VOICES_DIR: /data/clip-voices
       # Optional stock photos for clips (Pexels); empty = off
       PEXELS_API_KEY: ${PEXELS_API_KEY:-}
       # Optional stock photos from Unsplash and Pixabay; empty = that source is off
@@ -221,6 +222,11 @@ services:
       # with a write error; fix once with:
       #   docker compose run --rm --user root api chown -R node:node /data/clip-assets
       - clip-assets:/data/clip-assets
+      # Studio voice recordings (uploaded consent + reference audio). Only the api mounts this;
+      # voices/piper/remotion/hyperframes get audio over HTTP. Database rows point at these files,
+      # so back this volume up with the database. A root-owned new volume needs once:
+      #   docker compose run --rm --user root api chown -R node:node /data/clip-voices
+      - clip-voices:/data/clip-voices
     healthcheck:
       test: ['CMD', 'curl', '--fail', '--silent', 'http://localhost:80/health']
       interval: 30s
@@ -823,6 +829,7 @@ volumes:
   code-minio-data:
   code-jwt-data:
   clip-assets:
+  clip-voices:
   code-jwt-public:
 
 networks:
