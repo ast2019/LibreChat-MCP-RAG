@@ -16,10 +16,12 @@ import {
   clipWizardStoryboardAtom,
   clipWizardStepAtom,
   clipWizardToneIdAtom,
+  clipWizardVoiceFilterAtom,
   clipWizardVoiceIdAtom,
   clipWizardOwnVoiceAtom,
 } from '~/store/clipWizard';
 import { useClipVoiceSampleMutation } from '~/data-provider';
+import VoiceFilters, { filterVoices } from './VoiceFilters';
 import StyleSamples, { StyleSample } from './StyleSamples';
 import { useClipWizardDraft } from './useDraft';
 import { clipWizardErrorCode } from './errors';
@@ -391,6 +393,7 @@ export default function Settings({ config }: { config: TClipWizardConfigResponse
   const [settings, setSettings] = useAtom(clipWizardSettingsAtom);
   const [voiceId, setVoiceId] = useAtom(clipWizardVoiceIdAtom);
   const toneId = useAtomValue(clipWizardToneIdAtom);
+  const voiceFilter = useAtomValue(clipWizardVoiceFilterAtom);
   const [ownVoice, setOwnVoice] = useAtom(clipWizardOwnVoiceAtom);
   const setStep = useSetAtom(clipWizardStepAtom);
   const setConfirmed = useSetAtom(clipWizardSettingsConfirmedAtom);
@@ -401,6 +404,12 @@ export default function Settings({ config }: { config: TClipWizardConfigResponse
   const [state, setState] = useState<SampleState | undefined>();
   /** Samples already fetched in this visit; replaying one asks the server for nothing. */
   const heard = useRef(new Map<string, string>());
+
+  const matching = filterVoices(config.voices, voiceFilter);
+  /** The chosen voice stays in the list when a filter would hide it, so a choice is never lost silently */
+  const shownVoices = config.voices.filter(
+    (voice) => matching.includes(voice) || (voice.id === voiceId && !ownVoice),
+  );
 
   const play = (src: string) => {
     const audio = new Audio(src);
@@ -466,35 +475,46 @@ export default function Settings({ config }: { config: TClipWizardConfigResponse
         {config.voices.length === 0 ? (
           <p className="text-text-secondary text-sm">{localize('com_clipwizard_voice_empty')}</p>
         ) : (
-          <ul className="flex flex-col gap-2">
-            <li className="border-border-light rounded-lg border px-3 py-2">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="clipwizard-voice"
-                  checked={voiceId === '' && !ownVoice}
-                  onChange={() => {
-                    setVoiceId('');
+          <>
+            <VoiceFilters config={config} />
+            {matching.length === 0 ? (
+              <p
+                className="text-text-secondary text-sm"
+                data-testid="clipwizard-voice-filter-empty"
+              >
+                {localize('com_clipwizard_voice_filter_empty')}
+              </p>
+            ) : null}
+            <ul className="flex flex-col gap-2">
+              <li className="border-border-light rounded-lg border px-3 py-2">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="clipwizard-voice"
+                    checked={voiceId === '' && !ownVoice}
+                    onChange={() => {
+                      setVoiceId('');
+                      setOwnVoice(null);
+                    }}
+                  />
+                  {localize('com_clipwizard_voice_none')}
+                </label>
+              </li>
+              {shownVoices.map((voice) => (
+                <VoiceRow
+                  key={voice.id}
+                  voice={voice}
+                  selected={voiceId === voice.id && !ownVoice}
+                  onSelect={() => {
+                    setVoiceId(voice.id);
                     setOwnVoice(null);
                   }}
+                  state={state?.voiceId === voice.id ? state : undefined}
+                  onPlay={() => onPlay(voice.id)}
                 />
-                {localize('com_clipwizard_voice_none')}
-              </label>
-            </li>
-            {config.voices.map((voice) => (
-              <VoiceRow
-                key={voice.id}
-                voice={voice}
-                selected={voiceId === voice.id && !ownVoice}
-                onSelect={() => {
-                  setVoiceId(voice.id);
-                  setOwnVoice(null);
-                }}
-                state={state?.voiceId === voice.id ? state : undefined}
-                onPlay={() => onPlay(voice.id)}
-              />
-            ))}
-          </ul>
+              ))}
+            </ul>
+          </>
         )}
         <ToneSettings config={config} />
         {config.voices.some((voice) => voice.id === voiceId && voice.textMode === 'optimized') &&

@@ -5,6 +5,7 @@ import type {
 } from 'librechat-data-provider';
 import type { ClipProjectMethods, MediaJobRecord } from '@librechat/data-schemas';
 import type { ClipNarrationService } from '../narration';
+import type { StudioCatalog } from '../studio/catalog';
 import type { WorkerJobRequest } from '../scene';
 import type { MediaFetch } from '~/media/types';
 import type { ClipStartDeps } from '../start';
@@ -58,7 +59,15 @@ export type ClipProjectStore = Pick<
   | 'deleteClipProject'
 >;
 
+/** Published studio voices: the cached list the catalogue merges and the stored listening samples. */
+export interface ClipStudioVoiceSource {
+  catalog: StudioCatalog;
+  sample: (id: string, route: 'a' | 'b') => Promise<{ mime: string; base64: string } | null>;
+}
+
 export interface ClipWizardDeps extends ClipStartDeps {
+  /** The owner's studio voices; the catalogue is the yaml voices alone when absent */
+  studioVoices?: ClipStudioVoiceSource;
   /** Saved multi-part projects; absent when not wired */
   projects?: ClipProjectStore;
   /** A render job when it belongs to the user (refreshes a project part's status) */

@@ -23,10 +23,12 @@ services:
       args:
         NODE_MAX_OLD_SPACE_SIZE: ${NODE_MAX_OLD_SPACE_SIZE:-6144}
     restart: unless-stopped
-    # `default` is every other service's network; `effects` reaches only the effects worker.
+    # `default` is every other service's network; `effects` reaches only the effects worker and
+    # `voices` only the voices service (the piper service is behind it, not reachable from here).
     networks:
       - default
       - effects
+      - voices
     depends_on:
       mongodb:
         condition: service_healthy
@@ -99,6 +101,10 @@ services:
       # also needs clipTools.hyperframes.enabled and its template list in librechat.saas.yaml.
       HYPERFRAMES_SERVICE_URL: ${HYPERFRAMES_SERVICE_URL:-http://hyperframes:3300}
       HYPERFRAMES_SERVICE_TOKEN: ${SERVICE_HEX_64_HYPERFRAMES}
+      # Studio voices, route B (self-hosted, CPU): the `voices` service below. Needs
+      # clipTools.studioVoices.enabled and a voice built in the back office.
+      VOICES_SERVICE_URL: ${VOICES_SERVICE_URL:-http://voices:3400}
+      VOICES_SERVICE_TOKEN: ${SERVICE_HEX_64_VOICES}
       # Optional stock photos for clips (Pexels); empty = off
       PEXELS_API_KEY: ${PEXELS_API_KEY:-}
       # Optional stock photos from Unsplash and Pixabay; empty = that source is off
@@ -381,6 +387,89 @@ services:
         limits:
           cpus: ${HYPERFRAMES_CPUS:-4}
           memory: ${HYPERFRAMES_MEMORY:-6g}
+
+  # Studio voices, route B («صدای استودیو», self-hosted on CPU): OpenVoice v2 moves the timbre of
+  # base Persian speech to the recording the owner uploaded in the back office. It needs no
+  # network at run time (code, checkpoint and torch are in the image), so it sits on the internal
+  # `voices` network with the `piper` service and the api; that network has no route out.
+  # Leave its domain empty. Limits: VOICES_CPUS, VOICES_MEMORY, VOICES_THREADS (torch threads),
+  # VOICES_MAX_CONCURRENT and VOICES_MAX_QUEUE. Recordings' speaker data lives on the tmpfs and
+  # is rebuilt from the stored recording when the container restarts (see deploy/voices/README.md).
+  # After a deploy, `docker inspect` the container and check it lists only the voices network
+  # (a platform that attaches its own network to every service would give it a way out).
+  voices:
+    build:
+      context: ./deploy/voices
+    restart: unless-stopped
+    environment:
+      VOICES_SERVICE_TOKEN: ${SERVICE_HEX_64_VOICES}
+      PIPER_SERVICE_URL: http://piper:3500
+      PIPER_SERVICE_TOKEN: ${SERVICE_HEX_64_PIPER}
+      VOICES_MAX_CONCURRENT: ${VOICES_MAX_CONCURRENT:-1}
+      VOICES_MAX_QUEUE: ${VOICES_MAX_QUEUE:-4}
+      VOICES_THREADS: ${VOICES_THREADS:-8}
+      OMP_NUM_THREADS: ${VOICES_THREADS:-8}
+    depends_on:
+      - piper
+    networks:
+      - voices
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://localhost:3400/health', timeout=4).status == 200 else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: ${VOICES_CPUS:-8}
+          memory: ${VOICES_MEMORY:-16g}
+
+  # Persian base voices for the voices service (Piper TTS, GPL-3.0-or-later, kept in its own
+  # container and reached over HTTP only; see deploy/piper/LICENSES.md). Same isolation as above.
+  piper:
+    build:
+      context: ./deploy/piper
+    restart: unless-stopped
+    environment:
+      PIPER_SERVICE_TOKEN: ${SERVICE_HEX_64_PIPER}
+    networks:
+      - voices
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://localhost:3500/health', timeout=4).status == 200 else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: ${PIPER_CPUS:-2}
+          memory: ${PIPER_MEMORY:-2g}
 
   # Agent browser (experimental): one headless Chromium per session, each behind its own
   # filtering proxy, so pages reach only public addresses on ports 80 and 443 (never this
@@ -740,4 +829,7 @@ networks:
   default:
   # No route out: only the api and the effects worker are on it.
   effects:
+    internal: true
+  # No route out: only the api, the voices service and the piper service are on it.
+  voices:
     internal: true

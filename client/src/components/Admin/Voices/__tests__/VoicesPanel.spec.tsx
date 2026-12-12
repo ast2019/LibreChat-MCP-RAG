@@ -1,0 +1,284 @@
+import { Provider, createStore } from 'jotai';
+import userEvent from '@testing-library/user-event';
+import { render as baseRender, screen, waitFor, within } from '@testing-library/react';
+import type { TStudioVoice } from 'librechat-data-provider';
+import VoicesPanel from '../VoicesPanel';
+
+const render = (ui: React.ReactElement) =>
+  baseRender(<Provider store={createStore()}>{ui}</Provider>);
+
+const mockList = jest.fn();
+const mockCreate = jest.fn();
+const mockChoose = jest.fn();
+const mockPublish = jest.fn();
+const mockRemove = jest.fn();
+const mockBuild = jest.fn();
+let mockCreateLoading = false;
+
+jest.mock('~/hooks', () => ({
+  useLocalize: jest.requireActual('~/hooks/useLocalize').default,
+}));
+
+jest.mock('@librechat/client', () => ({
+  ...jest.requireActual('@librechat/client'),
+  useToastContext: () => ({ showToast: jest.fn() }),
+}));
+
+jest.mock('~/data-provider', () => ({
+  useAdminVoicesQuery: () => mockList(),
+  useAdminVoiceAudioQuery: () => ({ data: undefined, isError: false }),
+  useAdminCreateVoiceMutation: () => ({ mutate: mockCreate, isLoading: mockCreateLoading }),
+  useAdminUpdateVoiceMutation: () => ({ mutate: jest.fn(), isLoading: false }),
+  useAdminBuildVoiceMutation: () => ({ mutate: mockBuild, isLoading: false }),
+  useAdminChooseVoiceRouteMutation: () => ({ mutate: mockChoose, isLoading: false }),
+  useAdminPublishVoiceMutation: () => ({ mutate: mockPublish, isLoading: false }),
+  useAdminDeleteVoiceMutation: () => ({ mutate: mockRemove, isLoading: false }),
+}));
+
+const limits = { maxUploadMb: 100, minSeconds: 10, maxSeconds: 600, maxVoices: 30 };
+
+const voice = (patch: Partial<TStudioVoice> = {}): TStudioVoice => ({
+  id: 'studio-sara',
+  label: 'Sara',
+  lang: 'fa',
+  gender: 'female',
+  tone: 'calm',
+  status: 'ready',
+  published: false,
+  chosenRoute: null,
+  recording: { durationSec: 90, bytes: 1000, sha256: 'abc' },
+  routes: {
+    a: { state: 'ready', hasSample: true },
+    b: { state: 'ready', hasSample: true },
+  },
+  ...patch,
+});
+
+const listOf = (voices: TStudioVoice[], enabled = true) => ({
+  isLoading: false,
+  isError: false,
+  data: { enabled, voices, limits },
+});
+
+const PROVIDER_NAMES = /elevenlabs|openvoice|piper|openrouter/i;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockCreateLoading = false;
+  mockList.mockReturnValue(listOf([]));
+});
+
+describe('VoicesPanel', () => {
+  it('shows the recording guidance without naming any provider', () => {
+    const { container } = render(<VoicesPanel />);
+    const guidance = screen.getByTestId('voices-guidance');
+    expect(guidance).toHaveTextContent('WAV, mono, 48 kHz, 24-bit');
+    expect(guidance).toHaveTextContent('-12 to -6 dB');
+    expect(guidance).toHaveTextContent('1 to 3 minutes');
+    expect(guidance).toHaveTextContent('10 to 30 seconds');
+    expect(guidance).toHaveTextContent('One tone per file');
+    expect(container.textContent).not.toMatch(PROVIDER_NAMES);
+  });
+
+  it('shows a loading state', () => {
+    mockList.mockReturnValue({ isLoading: true, isError: false, data: undefined });
+    render(<VoicesPanel />);
+    expect(screen.getByRole('status', { name: 'Loading...' })).toBeInTheDocument();
+    expect(screen.queryByTestId('voices-upload')).not.toBeInTheDocument();
+  });
+
+  it('shows a load error', () => {
+    mockList.mockReturnValue({ isLoading: false, isError: true, data: undefined });
+    render(<VoicesPanel />);
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
+  });
+
+  it('shows the empty state and the upload form', () => {
+    render(<VoicesPanel />);
+    expect(screen.getByTestId('voices-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('voices-upload')).toBeInTheDocument();
+  });
+
+  it('says so when voices are turned off', () => {
+    mockList.mockReturnValue(listOf([], false));
+    render(<VoicesPanel />);
+    expect(screen.getByText('Voices are turned off on this server.')).toBeInTheDocument();
+    expect(screen.queryByTestId('voices-upload')).not.toBeInTheDocument();
+  });
+
+  it('lists voices with route badges and no provider names', () => {
+    mockList.mockReturnValue(
+      listOf([
+        voice({
+          status: 'building',
+          routes: {
+            a: { state: 'building', hasSample: false },
+            b: { state: 'failed', hasSample: false, errorCode: 'provider_failed' },
+          },
+        }),
+      ]),
+    );
+    const { container } = render(<VoicesPanel />);
+    const card = screen.getByTestId('voice-card-studio-sara');
+    expect(within(card).getByText('Sara')).toBeInTheDocument();
+    expect(within(card).getByText('Route A')).toBeInTheDocument();
+    expect(within(card).getByText('Route B')).toBeInTheDocument();
+    const routeA = screen.getByTestId('voice-route-studio-sara-a');
+    expect(within(routeA).getByText('Building')).toBeInTheDocument();
+    expect(within(routeA).getByRole('status')).toHaveTextContent('refreshes by itself');
+    const routeB = screen.getByTestId('voice-route-studio-sara-b');
+    expect(within(routeB).getByText('Failed')).toBeInTheDocument();
+    expect(within(routeB).getByRole('alert')).toHaveTextContent('voice service did not answer');
+    expect(container.textContent).not.toMatch(PROVIDER_NAMES);
+  });
+
+  it('explains a route B failure for an unsupported language', () => {
+    mockList.mockReturnValue(
+      listOf([
+        voice({
+          lang: 'en',
+          routes: {
+            a: { state: 'ready', hasSample: true },
+            b: { state: 'failed', hasSample: false, errorCode: 'unsupported_lang' },
+          },
+        }),
+      ]),
+    );
+    render(<VoicesPanel />);
+    const routeB = screen.getByTestId('voice-route-studio-sara-b');
+    expect(within(routeB).getByRole('alert')).toHaveTextContent('only has a Persian base voice');
+  });
+
+  it('retries a failed route only', async () => {
+    mockList.mockReturnValue(
+      listOf([
+        voice({
+          routes: {
+            a: { state: 'ready', hasSample: true },
+            b: { state: 'failed', hasSample: false, errorCode: 'provider_failed' },
+          },
+        }),
+      ]),
+    );
+    render(<VoicesPanel />);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mockBuild.mock.calls[0][0]).toEqual({ id: 'studio-sara', routes: ['b'] });
+  });
+
+  it('keeps a route radio disabled until that route is ready, and publish until one is chosen', async () => {
+    mockList.mockReturnValue(
+      listOf([
+        voice({
+          routes: {
+            a: { state: 'ready', hasSample: true },
+            b: { state: 'building', hasSample: false },
+          },
+        }),
+      ]),
+    );
+    render(<VoicesPanel />);
+    const [radioA, radioB] = screen.getAllByRole('radio');
+    expect(radioA).toBeEnabled();
+    expect(radioB).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    await userEvent.click(radioA);
+    expect(mockChoose.mock.calls[0][0]).toEqual({ id: 'studio-sara', route: 'a' });
+  });
+
+  it('publishes once a route with a sample is chosen, and unpublishes', async () => {
+    mockList.mockReturnValue(listOf([voice({ chosenRoute: 'a' })]));
+    const store = createStore();
+    const { rerender } = baseRender(
+      <Provider store={store}>
+        <VoicesPanel />
+      </Provider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(mockPublish.mock.calls[0][0]).toEqual({ id: 'studio-sara', publish: true });
+
+    mockList.mockReturnValue(listOf([voice({ chosenRoute: 'a', published: true })]));
+    rerender(
+      <Provider store={store}>
+        <VoicesPanel />
+      </Provider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
+    expect(mockPublish.mock.calls[1][0]).toEqual({ id: 'studio-sara', publish: false });
+  });
+
+  it('asks before deleting and only then deletes', async () => {
+    mockList.mockReturnValue(listOf([voice()]));
+    render(<VoicesPanel />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('cloud voice and all stored files');
+    expect(mockRemove).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete voice' }));
+    expect(mockRemove.mock.calls[0][0]).toBe('studio-sara');
+  });
+
+  describe('upload', () => {
+    const pick = async (file: File) => {
+      await userEvent.upload(screen.getByLabelText('Recording'), file);
+    };
+    const wav = new File(['x'], 'voice.wav', { type: 'audio/wav' });
+
+    it('stays disabled until a file and a name are given', async () => {
+      render(<VoicesPanel />);
+      const submit = screen.getByRole('button', { name: 'Upload' });
+      expect(submit).toBeDisabled();
+      await pick(wav);
+      expect(submit).toBeDisabled();
+      await userEvent.type(screen.getByLabelText('Name'), 'Sara');
+      expect(submit).toBeEnabled();
+    });
+
+    it('refuses a file over the size limit before sending it', async () => {
+      render(<VoicesPanel />);
+      const big = new File(['x'], 'big.wav', { type: 'audio/wav' });
+      Object.defineProperty(big, 'size', { value: 101 * 1024 * 1024 });
+      await pick(big);
+      await userEvent.type(screen.getByLabelText('Name'), 'Sara');
+      expect(screen.getByRole('alert')).toHaveTextContent('larger than 100 MB');
+      expect(screen.getByRole('button', { name: 'Upload' })).toBeDisabled();
+    });
+
+    it('sends the form and clears it on success', async () => {
+      mockCreate.mockImplementation((_body, options) => options.onSuccess());
+      render(<VoicesPanel />);
+      await pick(wav);
+      await userEvent.type(screen.getByLabelText('Name'), 'Sara');
+      await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+      const body = mockCreate.mock.calls[0][0] as FormData;
+      expect(body.get('label')).toBe('Sara');
+      expect(body.get('lang')).toBe('fa');
+      expect(body.get('gender')).toBe('female');
+      expect(body.get('file')).toBeInstanceOf(File);
+      await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue(''));
+    });
+
+    it.each([
+      ['audio_too_short', 'The recording is too short.'],
+      ['invalid_audio', 'not a supported audio file'],
+      ['limit_reached', 'Delete one first'],
+      ['something_new', 'Something went wrong'],
+    ])('maps the %s error code to copy', async (code, text) => {
+      mockCreate.mockImplementation((_body, options) =>
+        options.onError({ response: { data: { error: { code } } } }),
+      );
+      render(<VoicesPanel />);
+      await pick(wav);
+      await userEvent.type(screen.getByLabelText('Name'), 'Sara');
+      await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    });
+
+    it('disables the form and shows progress while uploading', () => {
+      mockCreateLoading = true;
+      render(<VoicesPanel />);
+      expect(screen.getByLabelText('Recording')).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Upload/ })).toBeDisabled();
+      expect(screen.getByRole('status')).toHaveTextContent('Uploading');
+    });
+  });
+});

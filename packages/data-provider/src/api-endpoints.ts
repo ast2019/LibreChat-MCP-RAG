@@ -630,6 +630,15 @@ export const adminDebugTrace = (traceId: string) =>
   `${adminDebug()}/traces/${encodeURIComponent(traceId)}`;
 export const adminDebugSystemLog = () => `${adminDebug()}/logs`;
 export const adminDebugShare = () => `${adminDebug()}/share`;
+/** Studio voices («صداها»): recordings, the two build routes, the listening comparison and publishing */
+export const adminVoices = () => `${BASE_URL}/api/admin/voices`;
+export const adminVoice = (id: string) => `${adminVoices()}/${encodeURIComponent(id)}`;
+export const adminVoiceBuild = (id: string) => `${adminVoice(id)}/build`;
+export const adminVoiceChoose = (id: string) => `${adminVoice(id)}/choose`;
+export const adminVoicePublish = (id: string) => `${adminVoice(id)}/publish`;
+export const adminVoiceUnpublish = (id: string) => `${adminVoice(id)}/unpublish`;
+export const adminVoiceAudio = (id: string, kind: string) =>
+  `${adminVoice(id)}/audio/${encodeURIComponent(kind)}`;
 export const adminUserApiAccess = (userId: string) =>
   `${BASE_URL}/api/admin/users/${encodeURIComponent(userId)}/api-access`;
 export const adminUserModelAccess = (userId: string) =>

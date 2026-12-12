@@ -113,6 +113,7 @@ import type { CodeSetupAttempt, CodeSetupApprovalRequest } from './codeSetup';
 import type { TReferralInfo, TReferralClaimResponse } from './referral';
 import type { TMediaAvailability, TMediaJobView } from './media';
 import type { TFileConfig } from './file-config';
+import type * as sv from './clipStudioVoice';
 import type * as tl from './types/tools';
 import type * as b from './browser';
 import type * as dbg from './debug';
@@ -566,6 +567,60 @@ export function createAdminDebugShare(
   body: dbg.TDebugShareCreateRequest = {},
 ): Promise<dbg.TDebugShareCreateResponse> {
   return request.post(endpoints.adminDebugShare(), body);
+}
+
+export function getAdminVoices(): Promise<sv.TStudioVoiceListResponse> {
+  return request.get(endpoints.adminVoices());
+}
+
+export function getAdminVoice(id: string): Promise<sv.TStudioVoice> {
+  return request.get(endpoints.adminVoice(id));
+}
+
+/** Multipart: the recording as `file`, the metadata as fields. */
+export function createAdminVoice(
+  data: FormData,
+  onUploadProgress?: (event: AxiosProgressEvent) => void,
+): Promise<sv.TStudioVoice> {
+  return request.postMultiPart(endpoints.adminVoices(), data, { onUploadProgress });
+}
+
+/** One recording or sample as a Blob, fetched with the admin's session so a player can use it. */
+export function getAdminVoiceAudio(id: string, kind: sv.TStudioAudioKind): Promise<Blob> {
+  return request.get(endpoints.adminVoiceAudio(id, kind), { responseType: 'blob' });
+}
+
+export function updateAdminVoice(
+  id: string,
+  update: sv.TStudioVoiceUpdate,
+): Promise<sv.TStudioVoice> {
+  return request.patch(endpoints.adminVoice(id), update);
+}
+
+export function buildAdminVoice(
+  id: string,
+  body: sv.TStudioVoiceBuildRequest = {},
+): Promise<sv.TStudioVoice> {
+  return request.post(endpoints.adminVoiceBuild(id), body);
+}
+
+export function chooseAdminVoiceRoute(
+  id: string,
+  body: sv.TStudioVoiceChooseRequest,
+): Promise<sv.TStudioVoice> {
+  return request.post(endpoints.adminVoiceChoose(id), body);
+}
+
+export function publishAdminVoice(id: string): Promise<sv.TStudioVoice> {
+  return request.post(endpoints.adminVoicePublish(id), {});
+}
+
+export function unpublishAdminVoice(id: string): Promise<sv.TStudioVoice> {
+  return request.post(endpoints.adminVoiceUnpublish(id), {});
+}
+
+export function deleteAdminVoice(id: string): Promise<{ deleted: boolean }> {
+  return request.delete(endpoints.adminVoice(id));
 }
 
 export function getInsightsAccess(): Promise<TInsightsAccessResponse> {

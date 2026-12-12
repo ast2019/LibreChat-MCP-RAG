@@ -7,9 +7,9 @@ import type { ClipVoiceChoice } from '../voices';
 import type { ServerRequest } from '~/types';
 import { createRemotionServiceClient } from '../client';
 import { getRemotionServiceTarget } from '../config';
+import { usesPersianTts } from '../tts/registry';
 import { resolveClipVoice } from '../voices';
 import { findClipTone } from '../tones';
-import { usesPersianTts } from '../tts/registry';
 import { openWizard } from './access';
 import { fail } from './types';
 
@@ -22,7 +22,7 @@ export const SAMPLE_TEXT: Record<'fa' | 'en', string> = {
 type Sample = { mime: string; base64: string };
 type SampleDeps = Pick<
   ClipWizardDeps,
-  'findBalanceByUser' | 'narration' | 'voiceSamples' | 'env' | 'speakEdge'
+  'findBalanceByUser' | 'narration' | 'voiceSamples' | 'env' | 'speakEdge' | 'studioVoices'
 >;
 type Reply = WizardReply<TClipWizardVoiceSampleResponse | WizardErrorBody>;
 
@@ -67,18 +67,30 @@ export function createVoiceSampler(now: () => number = () => Date.now()): VoiceS
     },
   };
 
-  const keyOf = (choice: ClipVoiceChoice, lang: 'fa' | 'en'): string =>
-    choice.provider === 'openrouter'
-      ? `openrouter|${choice.model}|${choice.voice}|${lang}${
-          usesPersianTts(choice)
-            ? `|${choice.personaId ?? ''}|${choice.stylePreset ?? ''}|${choice.textMode ?? ''}|${choice.format ?? ''}${
-                choice.toneId
-                  ? `|tone:${choice.toneId}|${choice.toneInstruction ?? ''}|${choice.toneTag ?? ''}`
-                  : ''
-              }`
-            : ''
-        }`
-      : `edge|${choice.voice ?? ''}|${lang}`;
+  const openrouterKey = (
+    choice: Extract<ClipVoiceChoice, { provider: 'openrouter' }>,
+    lang: 'fa' | 'en',
+  ): string => {
+    const base = `openrouter|${choice.model}|${choice.voice}|${lang}`;
+    if (!usesPersianTts(choice)) {
+      return base;
+    }
+    const persian = `|${choice.personaId ?? ''}|${choice.stylePreset ?? ''}|${choice.textMode ?? ''}|${choice.format ?? ''}`;
+    const tone = choice.toneId
+      ? `|tone:${choice.toneId}|${choice.toneInstruction ?? ''}|${choice.toneTag ?? ''}`
+      : '';
+    return `${base}${persian}${tone}`;
+  };
+
+  const keyOf = (choice: ClipVoiceChoice, lang: 'fa' | 'en'): string => {
+    if (choice.provider === 'elevenlabs' || choice.provider === 'selfhosted') {
+      return `studio|${choice.voice}|${choice.revision ?? ''}|${lang}`;
+    }
+    if (choice.provider === 'openrouter') {
+      return openrouterKey(choice, lang);
+    }
+    return `edge|${choice.voice ?? ''}|${lang}`;
+  };
 
   async function stored(deps: SampleDeps, key: string): Promise<Sample | null> {
     const hit = memo.get(key);
@@ -105,6 +117,9 @@ export function createVoiceSampler(now: () => number = () => Date.now()): VoiceS
     lang: 'fa' | 'en',
   ): Promise<Sample> {
     const text = SAMPLE_TEXT[lang];
+    if (choice.provider === 'elevenlabs' || choice.provider === 'selfhosted') {
+      throw new Error('studio samples are read, not made');
+    }
     if (choice.provider === 'edge') {
       if (deps.speakEdge) {
         return deps.speakEdge({ text, lang, ...(choice.voice ? { voice: choice.voice } : {}) });
@@ -192,6 +207,12 @@ export function createVoiceSampler(now: () => number = () => Date.now()): VoiceS
       status: 200,
       body: { voiceId, ...hit, cached },
     });
+    /** A studio voice's sample was made in the back office and is read from there, never kept here */
+    if (resolved.choice.provider === 'elevenlabs' || resolved.choice.provider === 'selfhosted') {
+      const route = resolved.choice.provider === 'elevenlabs' ? 'a' : 'b';
+      const found = await deps.studioVoices?.sample(voiceId, route).catch(() => null);
+      return found ? served(true, found) : fail('no_sample');
+    }
     const hit = await stored(deps, key);
     if (hit) {
       return served(true, hit);
@@ -217,7 +238,12 @@ export function createVoiceSampler(now: () => number = () => Date.now()): VoiceS
       let missing = false;
       for (const entry of gate.config.voices) {
         const resolved = resolveClipVoice(gate.config, entry.id, entry.lang);
-        if (!resolved.ok || (resolved.choice.provider === 'openrouter' && !deps.narration)) {
+        if (
+          !resolved.ok ||
+          resolved.choice.provider === 'elevenlabs' ||
+          resolved.choice.provider === 'selfhosted' ||
+          (resolved.choice.provider === 'openrouter' && !deps.narration)
+        ) {
           continue;
         }
         const key = keyOf(resolved.choice, entry.lang);

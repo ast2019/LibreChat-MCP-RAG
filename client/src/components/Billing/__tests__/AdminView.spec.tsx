@@ -34,6 +34,10 @@ jest.mock('@librechat/client', () => ({
   useToastContext: () => ({ showToast: jest.fn() }),
 }));
 
+jest.mock('~/components/Admin/Voices', () => ({
+  VoicesPanel: () => <div data-testid="voices-panel" />,
+}));
+
 jest.mock('~/data-provider', () => ({
   useAdminBillingSummaryQuery: () => mockSummary,
   useAdminBillingUsersQuery: (params: Record<string, unknown>) => {
@@ -197,6 +201,12 @@ describe('AdminView', () => {
     expect(screen.getByText('۱۳۴٬۷۵۰ تومان')).toBeInTheDocument();
     await openRowAction('Add credit');
     expect(await screen.findByRole('dialog')).toHaveTextContent('۵۳۹٬۰۰۰ تومان');
+  });
+
+  it('has a voices tab that opens the voices panel', async () => {
+    renderView('/admin');
+    await userEvent.click(screen.getByRole('tab', { name: 'Voices' }));
+    expect(await screen.findByTestId('voices-panel')).toBeInTheDocument();
   });
 
   it('switches what users can use on the access tab', async () => {

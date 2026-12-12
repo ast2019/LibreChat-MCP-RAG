@@ -79,6 +79,21 @@ export const clipWizardVoiceIdAtom = atom('');
 /** A narration tone id, chosen apart from the voice; empty reads in the voice's own style */
 export const clipWizardToneIdAtom = atom('');
 
+/** The voice list filters; `all` shows every voice. Never part of a saved project. */
+export interface ClipWizardVoiceFilter {
+  gender: string;
+  tone: string;
+  age: string;
+}
+export const DEFAULT_CLIP_WIZARD_VOICE_FILTER: ClipWizardVoiceFilter = {
+  gender: 'all',
+  tone: 'all',
+  age: 'all',
+};
+export const clipWizardVoiceFilterAtom = atom<ClipWizardVoiceFilter>(
+  DEFAULT_CLIP_WIZARD_VOICE_FILTER,
+);
+
 /** What an estimate was made for: the voice or own voice, the tone and the image choice. */
 export function clipWizardEstimateKey(
   voice: string,
@@ -294,6 +309,7 @@ export const resetClipWizardAtom = atom(null, (_get, set) => {
   set(clipWizardStoryboardAtom, null);
   set(clipWizardVoiceIdAtom, '');
   set(clipWizardToneIdAtom, '');
+  set(clipWizardVoiceFilterAtom, DEFAULT_CLIP_WIZARD_VOICE_FILTER);
   set(clipWizardOwnVoiceAtom, null);
   set(clipWizardMusicAtom, '');
   set(clipWizardMusicVolumeAtom, null);

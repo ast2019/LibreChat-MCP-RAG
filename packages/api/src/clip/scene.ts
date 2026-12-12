@@ -1,6 +1,6 @@
 import type { TClipToolsConfig } from 'librechat-data-provider';
-import type { ClipOpenRouterVoice } from './voices';
 import type { ClipEffect } from './effects/types';
+import type { ClipPaidVoice } from './voices';
 import type { ClipTheme } from './themes';
 import { creditLicence } from './footage/licence';
 import { resolveClipTheme } from './themes';
@@ -115,7 +115,7 @@ export interface ClipAudioSpec {
   /** Edge voice name sent to the worker; absent for the worker's own default */
   voice?: string;
   /** Narration made in the API by a billed provider (one WAV per scene) instead of Edge */
-  narration?: ClipOpenRouterVoice;
+  narration?: ClipPaidVoice;
 }
 
 /**
@@ -734,12 +734,12 @@ export function parseClipInput(
   const voiceInput = str(ctx, 'audio.voice', audioRaw.voice, 60);
   const toneInput = str(ctx, 'audio.tone', audioRaw.tone, 40);
   let voice: string | undefined;
-  let narration: ClipOpenRouterVoice | undefined;
+  let narration: ClipPaidVoice | undefined;
   if (mode === 'tts' || voiceInput) {
     const resolved = resolveClipVoice(config, voiceInput, lang, toneInput);
     if (!resolved.ok) {
       p.error('audio.voice', resolved.error);
-    } else if (resolved.choice.provider === 'openrouter') {
+    } else if (resolved.choice.provider !== 'edge') {
       narration = resolved.choice;
     } else {
       voice = resolved.choice.voice;

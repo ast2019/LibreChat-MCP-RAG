@@ -1,7 +1,9 @@
+import { STUDIO_VOICE_ID } from 'librechat-data-provider';
 import type { TClipToolsConfig, TClipVoice } from 'librechat-data-provider';
 import { getTtsModel, resolveTtsSelection, usesPersianTts } from './tts/registry';
-import { isTtsError } from './tts/errors';
+import { STUDIO_LEDGER_MODEL } from './studio/types';
 import { findClipTone, toneChoice } from './tones';
+import { isTtsError } from './tts/errors';
 
 /** The voice the worker picks itself for a language (deploy/remotion/src/tts.mjs). */
 const WORKER_DEFAULTS: Record<'fa' | 'en', string> = {
@@ -31,7 +33,24 @@ export interface ClipOpenRouterVoice {
   estimateUsdPerKChar?: number;
 }
 
-export type ClipVoiceChoice = { provider: 'edge'; voice?: string } | ClipOpenRouterVoice;
+/**
+ * A studio voice (the owner's recording, built in the back office). `voice` is its catalogue id;
+ * the speaker looks the voice up again when it speaks. `model` is the neutral ledger name.
+ */
+export interface ClipStudioVoice {
+  provider: 'elevenlabs' | 'selfhosted';
+  voice: string;
+  model: typeof STUDIO_LEDGER_MODEL;
+  lang: 'fa' | 'en';
+  /** Route and recording hash: a changed recording or route makes a new sample */
+  revision?: string;
+  estimateUsdPerKChar?: number;
+}
+
+/** A narration voice made by a billed provider, one file per scene. */
+export type ClipPaidVoice = ClipOpenRouterVoice | ClipStudioVoice;
+
+export type ClipVoiceChoice = { provider: 'edge'; voice?: string } | ClipPaidVoice;
 
 /**
  * A clear reason when a catalogue entry asks for something its model does not support, else
@@ -39,6 +58,11 @@ export type ClipVoiceChoice = { provider: 'edge'; voice?: string } | ClipOpenRou
  * models cannot take the Persian TTS options, and nothing is dropped silently.
  */
 export function voiceEntryProblem(entry: TClipVoice): string | undefined {
+  if (entry.provider === 'elevenlabs' || entry.provider === 'selfhosted') {
+    return STUDIO_VOICE_ID.test(entry.id) && entry.voice === entry.id
+      ? undefined
+      : `voice ${entry.id}: studio providers are for studio voices only`;
+  }
   if (entry.provider !== 'openrouter') {
     return undefined;
   }
@@ -80,6 +104,18 @@ function choiceOf(entry: TClipVoice, explicit: boolean): ClipVoiceChoice {
       ...(entry.personaId ? { personaId: entry.personaId } : {}),
       ...(entry.stylePreset ? { stylePreset: entry.stylePreset } : {}),
       ...(entry.textMode ? { textMode: entry.textMode } : {}),
+    };
+  }
+  if (entry.provider === 'elevenlabs' || entry.provider === 'selfhosted') {
+    return {
+      provider: entry.provider,
+      voice: entry.voice,
+      model: STUDIO_LEDGER_MODEL,
+      lang: entry.lang,
+      ...(entry.revision ? { revision: entry.revision } : {}),
+      ...(entry.estimateUsdPerKChar != null
+        ? { estimateUsdPerKChar: entry.estimateUsdPerKChar }
+        : {}),
     };
   }
   /** The worker's own default is not sent, so a deployment without `voices` sends what it always did. */
@@ -145,7 +181,7 @@ export function describeClipVoices(config: Pick<TClipToolsConfig, 'voices'>): st
   return config.voices
     .map(
       (entry) =>
-        `${entry.id} (${entry.label}, ${entry.lang}${entry.provider === 'openrouter' ? ', charged' : ''})`,
+        `${entry.id} (${entry.label}, ${entry.lang}${entry.provider !== 'edge' ? ', charged' : ''})`,
     )
     .join('; ');
 }

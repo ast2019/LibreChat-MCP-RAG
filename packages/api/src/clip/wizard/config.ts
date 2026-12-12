@@ -46,7 +46,7 @@ export function wizardConfigBody(
   /** A tone suggests only voices the user is offered (paid voices hide when speech is not set up) */
   const voiceIds = new Set(
     config.voices
-      .filter((entry) => entry.provider !== 'openrouter' || capabilities.speech)
+      .filter((entry) => entry.provider === 'edge' || capabilities.speech)
       .map((entry) => entry.id),
   );
   const imageModels = imagesOn
@@ -57,12 +57,19 @@ export function wizardConfigBody(
   return {
     enabled: true,
     voices: config.voices
-      .filter((entry) => entry.provider !== 'openrouter' || capabilities.speech)
+      .filter((entry) => entry.provider === 'edge' || capabilities.speech)
       .map((entry) => ({
         id: entry.id,
         label: entry.label,
         lang: entry.lang,
-        provider: entry.provider,
+        /** A studio voice is just «studio» here: the route that made it is never named */
+        provider:
+          entry.provider === 'edge' || entry.provider === 'openrouter'
+            ? entry.provider
+            : ('studio' as const),
+        ...(entry.gender ? { gender: entry.gender } : {}),
+        ...(entry.tone ? { tone: entry.tone } : {}),
+        ...(entry.age ? { age: entry.age } : {}),
         ...(entry.model ? { model: entry.model } : {}),
         priceHint: entry.provider === 'edge' ? ('free' as const) : ('paid' as const),
         ...(entry.provider === 'openrouter' && entry.estimateUsdPerKChar != null
@@ -133,7 +140,7 @@ export function wizardConfigBody(
       images: imageAvailability(imagesOn, imageModels.length),
       modelSamples: config.wizard.images.modelSamples,
       paidVoicesHidden:
-        !capabilities.speech && config.voices.some((entry) => entry.provider === 'openrouter'),
+        !capabilities.speech && config.voices.some((entry) => entry.provider !== 'edge'),
     },
     imageSources: {
       builtin: true,
@@ -153,7 +160,7 @@ export function wizardConfigBody(
 /** GET config: what the wizard may offer this user, or a stable refusal. */
 export async function getWizardConfig(
   req: ServerRequest,
-  deps: Pick<ClipWizardDeps, 'findBalanceByUser' | 'env' | 'images' | 'llm'>,
+  deps: Pick<ClipWizardDeps, 'findBalanceByUser' | 'env' | 'images' | 'llm' | 'studioVoices'>,
 ): Promise<WizardReply<TClipWizardConfigResponse | WizardErrorBody>> {
   const gate = await openWizard(req, deps);
   if (!gate.ok) {
