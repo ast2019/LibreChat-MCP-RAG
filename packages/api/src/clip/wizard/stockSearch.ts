@@ -93,7 +93,7 @@ async function searchSource(
     if (isFootageSource(source)) {
       const found = await searchFootage(doFetch, config, source, { query, kind: media, count });
       if (!found.ok) {
-        logger.warn(`[clip] footage ${source} failed code=${found.error.code}`);
+        logger.warn(`[clip] footage ${source} failed failure=${found.error.code}`);
         return null;
       }
       return found.candidates.map(toStockCandidate);

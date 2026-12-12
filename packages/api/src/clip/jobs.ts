@@ -387,7 +387,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
       code,
       reason,
     });
-    logger.warn(`[clip] ${event} job=${job.id} code=${code}${reason ? ` reason=${reason}` : ''}`);
+    logger.warn(`[clip] ${event} job=${job.id} failure=${code}${reason ? ` reason=${reason}` : ''}`);
   }
 
   /** Stops the worker's render; one retry, then the failure is logged and recorded. */
@@ -412,7 +412,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
     }
     const code = lastError instanceof RemotionServiceError ? lastError.code : 'exception';
     logger.error(
-      `[clip] worker cancel failed job=${job.id} worker=${job.workerJobId} code=${code}`,
+      `[clip] worker cancel failed job=${job.id} worker=${job.workerJobId} failure=${code}`,
       getSafeErrorMetadata(lastError),
     );
     recordClipEvent({
@@ -1097,7 +1097,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
       }
       const code = error instanceof RemotionServiceError ? error.code : 'exception';
       logger.warn(
-        `[clip] job ${job.id} step failed; retrying code=${code}`,
+        `[clip] job ${job.id} step failed; retrying failure=${code}`,
         getSafeErrorMetadata(error),
       );
       if (!job.workerJobId && config) {

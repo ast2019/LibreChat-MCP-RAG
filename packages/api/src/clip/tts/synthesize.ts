@@ -181,7 +181,7 @@ export async function synthesizeTts(options: TtsSynthesisOptions): Promise<TtsSy
         throw error;
       }
       logger.warn(
-        `[clip] tts failed model=${selection.model.id} code=${error.code} status=${error.status ?? '-'} generation=${error.generationId ?? '-'}`,
+        `[clip] tts failed model=${selection.model.id} failure=${error.code} status=${error.status ?? '-'} generation=${error.generationId ?? '-'}`,
       );
       if (!isRetryable(error) || tries >= retries) {
         throw error;

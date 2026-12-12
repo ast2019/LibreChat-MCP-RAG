@@ -1,3 +1,4 @@
+import { logger, redactMessage } from '@librechat/data-schemas';
 import { clipStudioVoicesSchema } from 'librechat-data-provider';
 import { fakeDb, fakeEleven, fakeSelfhosted, fakeStore } from './fakes.fixture';
 import { StudioProviderError } from './errors';
@@ -72,6 +73,16 @@ describe('buildStudioVoice', () => {
       routeB: { state: 'ready' },
       hasSample: { a: false, b: true },
     });
+  });
+
+  it('logs the failure code in a form the log redaction keeps', async () => {
+    const { deps, voice, selfhosted } = await setup();
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+    selfhosted.buildReference.mockRejectedValue(new StudioProviderError('unconfigured'));
+    await buildStudioVoice(deps, config, voice, ['b']);
+    const line = String(warn.mock.calls.find((c) => String(c[0]).includes('build failed'))?.[0]);
+    warn.mockRestore();
+    expect(redactMessage(line)).toContain('route=b failure=unconfigured');
   });
 
   it('keeps route A usable when route B fails, and an unknown error becomes unavailable', async () => {

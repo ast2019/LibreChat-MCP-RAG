@@ -269,7 +269,7 @@ export function createClipTools(
             return await enqueue(config, parsed, runnable as RunnableConfig | undefined);
           } catch (error) {
             const code = error instanceof RemotionServiceError ? error.code : 'exception';
-            logger.error(`[clip] tool.exception code=${code}`, error);
+            logger.error(`[clip] tool.exception failure=${code}`, error);
             recordClipEvent({
               event: 'tool.exception',
               level: 'error',
