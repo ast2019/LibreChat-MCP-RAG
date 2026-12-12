@@ -7,6 +7,13 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.58] - 2026-12-12
+### Fixed
+- **Gateway Timeout after a redeploy:** the `api` service is on three networks (`default`, and the internal `effects` and `voices`).
+  Coolify's proxy is attached only to the Coolify network, and without a hint it can route to the api's address on an internal
+  network it cannot reach, so the site times out while the api is healthy. `docker-compose.yml` now sets
+  `traefik.docker.network=${COOLIFY_RESOURCE_UUID}` on `api`. The workers keep their internal-only networks.
+
 ## [0.40.57] - 2026-12-12
 ### Fixed
 - **Studio voices guidance read as WAV only:** the recording guidance in the admin Voices tab said "Record WAV", so MP3 looked
