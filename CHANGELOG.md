@@ -7,6 +7,13 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.56] - 2026-12-12
+### Fixed
+- **voices service crashed on start:** `ToneColorConverter(..., enable_watermark=False)` raised `TypeError: OpenVoiceBaseClass.__init__()
+  got an unexpected keyword argument 'enable_watermark'` because upstream forwards that keyword to a base class that rejects it, and
+  omitting it imports `wavmark`, which is not installed. `deploy/voices/engine.py` now builds the converter through a small subclass
+  that calls `OpenVoiceBaseClass.__init__` directly and sets no watermark model. The pinned OpenVoice commit is unchanged.
+
 ## [0.40.55] - 2026-12-12
 ### Fixed
 - **Deploy failed at compose validation:** Docker Compose rejected `docker-compose.yml` with `services.piper: can't set distinct

@@ -5,8 +5,8 @@ se_extractor needs silero VAD from GitHub or a CUDA-only Whisper, so the audio i
 wav pieces with ffmpeg and those are embedded.
 
 The library adds a WavMark watermark to every conversion (message "default"). It is switched
-off here: the converter is built with enable_watermark=False and add_watermark is a no-op, so
-wavmark is not installed. The OpenVoice licence (MIT) does not require the watermark.
+off here: the converter is built by a ToneColorConverter subclass that skips the watermark model
+and add_watermark is a no-op, so wavmark is not installed. The OpenVoice licence (MIT) does not require the watermark.
 """
 import os
 import sys
@@ -18,14 +18,21 @@ class OpenVoiceEngine:
     def __init__(self, openvoice_dir, converter_dir, threads=0):
         sys.path.insert(0, openvoice_dir)
         import torch
-        from openvoice.api import ToneColorConverter
+        from openvoice.api import OpenVoiceBaseClass, ToneColorConverter
+
+        class CpuConverter(ToneColorConverter):
+            # Upstream ToneColorConverter.__init__ forwards enable_watermark to
+            # OpenVoiceBaseClass.__init__, which rejects it (TypeError), and without it imports
+            # wavmark. This mirrors upstream's no-watermark branch without either.
+            def __init__(self, config_path, device="cpu"):
+                OpenVoiceBaseClass.__init__(self, config_path, device=device)
+                self.watermark_model = None
+                self.version = getattr(self.hps, "_version_", "v1")
 
         if threads:
             torch.set_num_threads(threads)
         self._torch = torch
-        converter = ToneColorConverter(
-            os.path.join(converter_dir, "config.json"), device="cpu", enable_watermark=False
-        )
+        converter = CpuConverter(os.path.join(converter_dir, "config.json"), device="cpu")
         converter.add_watermark = lambda audio, message: audio
         converter.load_ckpt(os.path.join(converter_dir, "checkpoint.pth"))
         self._converter = converter
