@@ -2,8 +2,8 @@ import { logger } from '@librechat/data-schemas';
 import type { ClipStudioRoute, ClipStudioVoiceRecord } from '@librechat/data-schemas';
 import type { TClipStudioVoicesConfig } from 'librechat-data-provider';
 import type { StudioBuildDeps } from './types';
+import { providerCodeOf, StudioProviderError } from './errors';
 import { speakWithRecovery } from './selfhosted';
-import { providerCodeOf } from './errors';
 
 export const sampleText = (config: TClipStudioVoicesConfig, lang: 'fa' | 'en'): string =>
   lang === 'fa' ? config.sampleTextFa : config.sampleTextEn;
@@ -26,7 +26,14 @@ const routeA: RouteRun = async (deps, config, voice) => {
       audio,
       mime: voice.recording.mime,
     });
-    await deps.db.updateClipStudioVoice(voice.id, { routeA: { elevenVoiceId: voiceId } });
+    /** The clone must never be left without a record: undo it when the id cannot be stored */
+    const stored = await deps.db
+      .updateClipStudioVoice(voice.id, { routeA: { elevenVoiceId: voiceId } })
+      .catch(() => null);
+    if (!stored) {
+      await deps.eleven.deleteVoice(voiceId).catch(() => undefined);
+      throw new StudioProviderError('unavailable');
+    }
   }
   return deps.eleven.speak({
     voiceId,

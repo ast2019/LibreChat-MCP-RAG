@@ -30,6 +30,9 @@ import { buildStudioVoice } from './build';
 import { getClipConfig } from '../config';
 import { findClipTone } from '../tones';
 
+/** A build claim older than this is treated as abandoned (matches `beginClipStudioVoiceRoute`) */
+const BUILD_STALE_MS = 10 * 60 * 1000;
+
 const STATUS: Record<TStudioVoiceErrorCode, number> = {
   disabled: 403,
   invalid_request: 400,
@@ -42,6 +45,7 @@ const STATUS: Record<TStudioVoiceErrorCode, number> = {
   not_ready: 409,
   route_not_ready: 409,
   busy: 409,
+  route_published: 409,
   provider_failed: 502,
   unsupported_lang: 422,
   storage_failed: 500,
@@ -301,6 +305,10 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
         return fail(res, 'invalid_request');
       }
       const wanted: ClipStudioRoute[] = body.data.routes ?? ['a', 'b'];
+      /** A rebuild would hide a live voice and fail the jobs already queued on it */
+      if (voice.published && voice.chosenRoute && wanted.includes(voice.chosenRoute)) {
+        return fail(res, 'route_published');
+      }
       const claimed: ClipStudioRoute[] = [];
       for (const route of Array.from(new Set(wanted))) {
         if (await deps.db.beginClipStudioVoiceRoute(voice.id, route)) {
@@ -381,6 +389,12 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       const voice = await load(req, res);
       if (!voice) {
         return undefined;
+      }
+      /** A running build may be cloning the recording right now; a delete would orphan the clone */
+      const touched = voice.updatedAt?.getTime();
+      const fresh = touched == null || Date.now() - touched < BUILD_STALE_MS;
+      if ((voice.routeA.state === 'building' || voice.routeB.state === 'building') && fresh) {
+        return fail(res, 'busy');
       }
       /** The provider copies go first: a failure keeps the record, so the delete can be retried */
       try {

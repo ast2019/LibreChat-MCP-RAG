@@ -165,6 +165,32 @@ describe('VoicesPanel', () => {
     expect(mockBuild.mock.calls[0][0]).toEqual({ id: 'studio-sara', routes: ['b'] });
   });
 
+  it('offers no retry on the published route, so a live voice is not rebuilt', () => {
+    mockList.mockReturnValue(
+      listOf([
+        voice({
+          published: true,
+          chosenRoute: 'b',
+          routes: {
+            a: { state: 'ready', hasSample: true },
+            b: { state: 'failed', hasSample: false, errorCode: 'provider_failed' },
+          },
+        }),
+      ]),
+    );
+    render(<VoicesPanel />);
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('does not let the edit form change the language', async () => {
+    mockList.mockReturnValue(listOf([voice()]));
+    render(<VoicesPanel />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+    const form = screen.getByTestId('voice-edit-studio-sara');
+    expect(within(form).queryByText('Language')).not.toBeInTheDocument();
+    expect(within(form).getByText('Gender')).toBeInTheDocument();
+  });
+
   it('keeps a route radio disabled until that route is ready, and publish until one is chosen', async () => {
     mockList.mockReturnValue(
       listOf([

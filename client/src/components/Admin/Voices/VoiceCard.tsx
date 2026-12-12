@@ -17,7 +17,6 @@ import {
 } from '~/data-provider';
 import {
   AgeField,
-  LangField,
   ToneField,
   GenderField,
   useAgeLabel,
@@ -72,7 +71,6 @@ function EditForm({ voice, onDone }: { voice: TStudioVoice; onDone: () => void }
   const update = useAdminUpdateVoiceMutation();
   const [form, setForm] = useState({
     label: voice.label,
-    lang: voice.lang,
     gender: voice.gender,
     tone: voice.tone ?? '',
     age: voice.age ?? '',
@@ -82,7 +80,6 @@ function EditForm({ voice, onDone }: { voice: TStudioVoice; onDone: () => void }
   const save = () => {
     const patch: TStudioVoiceUpdate = {
       label: form.label.trim(),
-      lang: form.lang,
       gender: form.gender,
       ...(form.tone ? { tone: form.tone } : {}),
       ...(form.age ? { age: form.age as TStudioVoiceUpdate['age'] } : {}),
@@ -111,11 +108,6 @@ function EditForm({ voice, onDone }: { voice: TStudioVoice; onDone: () => void }
         />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <LangField
-          idPrefix={id}
-          value={form.lang}
-          onChange={(value) => setForm({ ...form, lang: value as typeof form.lang })}
-        />
         <GenderField
           idPrefix={id}
           value={form.gender}
@@ -262,17 +254,20 @@ export default function VoiceCard({ voice }: { voice: TStudioVoice }) {
                   label={localize('com_admin_voices_sample_label', { 0: name })}
                   enabled={info.hasSample}
                 />
-                {(info.state === 'failed' || info.state === 'idle') && (
-                  <Button
-                    size="compact"
-                    variant="outline"
-                    onClick={() => run(build.mutate, { id: voice.id, routes: [route] })}
-                  >
-                    {localize(
-                      info.state === 'failed' ? 'com_admin_voices_retry' : 'com_admin_voices_build',
-                    )}
-                  </Button>
-                )}
+                {(info.state === 'failed' || info.state === 'idle') &&
+                  !(voice.published && voice.chosenRoute === route) && (
+                    <Button
+                      size="compact"
+                      variant="outline"
+                      onClick={() => run(build.mutate, { id: voice.id, routes: [route] })}
+                    >
+                      {localize(
+                        info.state === 'failed'
+                          ? 'com_admin_voices_retry'
+                          : 'com_admin_voices_build',
+                      )}
+                    </Button>
+                  )}
               </div>
             );
           })}

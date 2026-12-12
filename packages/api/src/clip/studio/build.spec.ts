@@ -111,6 +111,32 @@ describe('buildStudioVoice', () => {
     expect(again?.routeA).toMatchObject({ state: 'ready', elevenVoiceId: 'ElevenVoice1' });
   });
 
+  it('deletes the clone it just made when the voice was removed during the build', async () => {
+    const { deps, voice, db, eleven } = await setup();
+    eleven.addVoice.mockImplementationOnce(async () => {
+      db.rows.delete(voice.id);
+      return 'ElevenVoice1';
+    });
+    await buildStudioVoice(deps, config, voice, ['a']);
+    expect(eleven.deleteVoice).toHaveBeenCalledWith('ElevenVoice1');
+  });
+
+  it('deletes the clone when its id cannot be stored, so a retry does not clone twice', async () => {
+    const { deps, voice, db, eleven } = await setup();
+    const update = db.updateClipStudioVoice.bind(db);
+    let first = true;
+    db.updateClipStudioVoice = async (id, patch) => {
+      if (first && patch.routeA?.elevenVoiceId) {
+        first = false;
+        throw new Error('db down');
+      }
+      return update(id, patch);
+    };
+    const done = await buildStudioVoice(deps, config, voice, ['a']);
+    expect(eleven.deleteVoice).toHaveBeenCalledWith('ElevenVoice1');
+    expect(done?.routeA.state).toBe('failed');
+  });
+
   it('skips a route that is already building', async () => {
     const { deps, voice, db, eleven } = await setup();
     await db.beginClipStudioVoiceRoute(voice.id, 'a');

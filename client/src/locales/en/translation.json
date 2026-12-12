@@ -5108,6 +5108,7 @@
   "com_admin_voices_error_limit_reached": "The most voices allowed are already stored. Delete one first.",
   "com_admin_voices_error_not_ready": "This voice is not ready yet.",
   "com_admin_voices_error_route_not_ready": "This route has no ready sample yet.",
+  "com_admin_voices_error_route_published": "This route is published. Unpublish the voice before rebuilding it.",
   "com_admin_voices_error_busy": "A build is already running. Try again in a moment.",
   "com_admin_voices_error_provider_failed": "The voice service did not answer. Try again later.",
   "com_admin_voices_error_unsupported_lang": "The self-hosted route cannot speak this language yet (it only has a Persian base voice). Use the other route for this voice.",

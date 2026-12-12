@@ -5105,6 +5105,7 @@
   "com_admin_voices_error_limit_reached": "به بیشترین تعداد صدای مجاز رسیده‌اید. اول یکی را حذف کنید.",
   "com_admin_voices_error_not_ready": "این صدا هنوز آماده نیست.",
   "com_admin_voices_error_route_not_ready": "این مسیر هنوز نمونهٔ آماده ندارد.",
+  "com_admin_voices_error_route_published": "این مسیر منتشر شده است. پیش از ساخت دوباره، انتشار صدا را بردارید.",
   "com_admin_voices_error_busy": "یک ساخت در حال اجراست. کمی بعد دوباره تلاش کنید.",
   "com_admin_voices_error_provider_failed": "سرویس صدا پاسخ نداد. بعدا دوباره تلاش کنید.",
   "com_admin_voices_error_unsupported_lang": "مسیر خودمیزبان هنوز این زبان را پشتیبانی نمی‌کند (فقط صدای پایهٔ فارسی دارد). برای این صدا از مسیر دیگر استفاده کنید.",

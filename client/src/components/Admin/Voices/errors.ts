@@ -13,6 +13,7 @@ const ERROR_KEYS: Record<(typeof STUDIO_VOICE_ERROR_CODES)[number], TranslationK
   not_ready: 'com_admin_voices_error_not_ready',
   route_not_ready: 'com_admin_voices_error_route_not_ready',
   busy: 'com_admin_voices_error_busy',
+  route_published: 'com_admin_voices_error_route_published',
   provider_failed: 'com_admin_voices_error_provider_failed',
   unsupported_lang: 'com_admin_voices_error_unsupported_lang',
   storage_failed: 'com_admin_voices_error_storage_failed',

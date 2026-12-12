@@ -84,8 +84,11 @@ export const studioVoiceMetaSchema = z.object({
 
 export type TStudioVoiceMeta = z.infer<typeof studioVoiceMetaSchema>;
 
+/** The language is fixed at upload: samples and route B are built for it, so an edit cannot change it. */
 export const studioVoiceUpdateSchema = studioVoiceMetaSchema
+  .omit({ lang: true })
   .partial()
+  .strict()
   .refine((value) => Object.keys(value).length > 0, { message: 'nothing to update' });
 
 export type TStudioVoiceUpdate = z.infer<typeof studioVoiceUpdateSchema>;
@@ -143,6 +146,8 @@ export const STUDIO_VOICE_ERROR_CODES = [
   'not_ready',
   'route_not_ready',
   'busy',
+  /** The route is the published one; unpublish before rebuilding it */
+  'route_published',
   'provider_failed',
   /** Route B has no base voice for the recording's language */
   'unsupported_lang',

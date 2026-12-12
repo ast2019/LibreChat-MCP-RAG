@@ -254,6 +254,40 @@ describe('studio voice admin handlers', () => {
     expect(s.store.remove).not.toHaveBeenCalled();
   });
 
+  it('refuses to delete while a route is building, so no clone is orphaned', async () => {
+    const s = setup();
+    const id = await uploaded(s);
+    await s.db.beginClipStudioVoiceRoute(id, 'a');
+    const out = await s.call('remove', withId(id));
+    expect(out).toMatchObject({ status: 409, body: { error: { code: 'busy' } } });
+    expect(s.db.rows.size).toBe(1);
+    expect(s.store.remove).not.toHaveBeenCalled();
+  });
+
+  it('refuses to rebuild the published route but rebuilds the other one', async () => {
+    const s = setup();
+    const id = await uploaded(s);
+    await s.call('build', withId(id));
+    await Promise.all(s.pending);
+    await s.call('choose', withId(id, { route: 'a' }));
+    await s.call('publish', withId(id));
+    expect(await s.call('build', withId(id))).toMatchObject({
+      status: 409,
+      body: { error: { code: 'route_published' } },
+    });
+    expect(await s.call('build', withId(id, { routes: ['a'] }))).toMatchObject({ status: 409 });
+    expect(s.db.rows.get(id)?.routeA.state).toBe('ready');
+    expect((await s.call('build', withId(id, { routes: ['b'] }))).status).toBe(202);
+  });
+
+  it('does not let an edit change the language of a voice', async () => {
+    const s = setup();
+    const id = await uploaded(s);
+    expect((await s.call('update', withId(id, { lang: 'en' }))).status).toBe(400);
+    expect((await s.call('update', withId(id, { label: 'x', lang: 'en' }))).status).toBe(400);
+    expect(s.db.rows.get(id)?.lang).toBe('fa');
+  });
+
   it('deletes a voice that was never built without calling a provider', async () => {
     const s = setup();
     const id = await uploaded(s);
