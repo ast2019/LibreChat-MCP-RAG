@@ -1,5 +1,6 @@
 import fsp from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
+import type { ClipStudioRoute } from '@librechat/data-schemas';
 import type { ClipStudioVoiceSource } from '../wizard/types';
 import type { RecordAuditEntry } from '~/admin/audit';
 import type { StudioAdminHandlers } from './handlers';
@@ -39,6 +40,14 @@ const nodeFs: StudioFs = {
   createReadStream: (file) => createReadStream(file),
 };
 
+/**
+ * The routes the back office offers. Route A clones through the hosted provider and needs
+ * `ELEVENLABS_API_KEY`; without it only route B (self-hosted) is built, chosen and published.
+ */
+export function studioRoutesFor(env: Record<string, string | undefined>): ClipStudioRoute[] {
+  return env.ELEVENLABS_API_KEY?.trim() ? ['a', 'b'] : ['b'];
+}
+
 /** Builds the studio voices from the environment: the keys and URLs are read here, once. */
 export function createStudioVoices(deps: StudioVoicesDeps): StudioVoices {
   const env = deps.env ?? process.env;
@@ -61,6 +70,7 @@ export function createStudioVoices(deps: StudioVoicesDeps): StudioVoices {
       selfhosted,
       audit,
       catalog,
+      availableRoutes: studioRoutesFor(env),
     }),
     wizardSource: {
       catalog,

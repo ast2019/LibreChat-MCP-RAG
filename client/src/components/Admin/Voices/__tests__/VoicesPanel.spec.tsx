@@ -1,7 +1,7 @@
 import { Provider, createStore } from 'jotai';
 import userEvent from '@testing-library/user-event';
 import { render as baseRender, screen, waitFor, within } from '@testing-library/react';
-import type { TStudioVoice } from 'librechat-data-provider';
+import type { TStudioVoice, TStudioVoiceRoute } from 'librechat-data-provider';
 import VoicesPanel from '../VoicesPanel';
 
 const render = (ui: React.ReactElement) =>
@@ -54,10 +54,10 @@ const voice = (patch: Partial<TStudioVoice> = {}): TStudioVoice => ({
   ...patch,
 });
 
-const listOf = (voices: TStudioVoice[], enabled = true) => ({
+const listOf = (voices: TStudioVoice[], enabled = true, availableRoutes?: TStudioVoiceRoute[]) => ({
   isLoading: false,
   isError: false,
-  data: { enabled, voices, limits },
+  data: { enabled, voices, limits, ...(availableRoutes ? { availableRoutes } : {}) },
 });
 
 const PROVIDER_NAMES = /elevenlabs|openvoice|piper|openrouter/i;
@@ -305,6 +305,131 @@ describe('VoicesPanel', () => {
       expect(screen.getByLabelText('Recording')).toBeDisabled();
       expect(screen.getByRole('button', { name: /Upload/ })).toBeDisabled();
       expect(screen.getByRole('status')).toHaveTextContent('Uploading');
+    });
+  });
+
+  describe('with route A available', () => {
+    it('shows both routes, the route A guidance and the route choice', () => {
+      mockList.mockReturnValue(listOf([voice()], true, ['a', 'b']));
+      render(<VoicesPanel />);
+      expect(screen.getByTestId('voices-guidance')).toHaveTextContent('1 to 3 minutes');
+      expect(screen.getByTestId('voice-route-studio-sara-a')).toBeInTheDocument();
+      expect(screen.getByTestId('voice-route-studio-sara-b')).toBeInTheDocument();
+      expect(screen.getAllByRole('radio')).toHaveLength(2);
+      expect(screen.getByText('Choose the route to publish')).toBeInTheDocument();
+    });
+  });
+
+  describe('with route B only', () => {
+    const failedA = (patch: Partial<TStudioVoice> = {}) =>
+      voice({
+        status: 'ready',
+        routes: {
+          a: { state: 'failed', hasSample: false, errorCode: 'unconfigured' },
+          b: { state: 'ready', hasSample: true },
+        },
+        ...patch,
+      });
+
+    it('hides everything about route A, including an old route A failure', () => {
+      mockList.mockReturnValue(listOf([failedA()], true, ['b']));
+      const { container } = render(<VoicesPanel />);
+      expect(screen.getByTestId('voices-guidance')).not.toHaveTextContent('1 to 3 minutes');
+      expect(screen.getByTestId('voices-guidance')).toHaveTextContent('10 to 30 seconds');
+      expect(container.textContent).not.toMatch(/route A|cloud/i);
+      expect(screen.queryByTestId('voice-route-studio-sara-a')).not.toBeInTheDocument();
+      expect(screen.getByTestId('voice-route-studio-sara-b')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+      expect(screen.queryByText('Choose the route to publish')).not.toBeInTheDocument();
+      expect(screen.getByText('Built voice')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+      expect(container.textContent).not.toMatch(PROVIDER_NAMES);
+    });
+
+    it('chooses route B and then publishes it with one explicit click', async () => {
+      mockChoose.mockImplementation((_vars, options) => options.onSuccess());
+      mockList.mockReturnValue(listOf([failedA()], true, ['b']));
+      render(<VoicesPanel />);
+      expect(mockChoose).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      expect(mockChoose.mock.calls[0][0]).toEqual({ id: 'studio-sara', route: 'b' });
+      expect(mockPublish.mock.calls[0][0]).toEqual({ id: 'studio-sara', publish: true });
+    });
+
+    it('publishes directly when route B is already chosen', async () => {
+      mockList.mockReturnValue(listOf([failedA({ chosenRoute: 'b' })], true, ['b']));
+      render(<VoicesPanel />);
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      expect(mockChoose).not.toHaveBeenCalled();
+      expect(mockPublish.mock.calls[0][0]).toEqual({ id: 'studio-sara', publish: true });
+    });
+
+    it('does not publish when choosing route B fails, and shows the error', async () => {
+      mockChoose.mockImplementation((_vars, options) =>
+        options.onError({ response: { data: { error: { code: 'route_unavailable' } } } }),
+      );
+      mockList.mockReturnValue(listOf([failedA()], true, ['b']));
+      render(<VoicesPanel />);
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      expect(mockPublish).not.toHaveBeenCalled();
+      expect(await screen.findByRole('alert')).toHaveTextContent('not available on this server');
+    });
+
+    it('keeps publish disabled until route B has a sample, and builds only route B', async () => {
+      mockList.mockReturnValue(
+        listOf(
+          [
+            voice({
+              status: 'draft',
+              routes: {
+                a: { state: 'idle', hasSample: false },
+                b: { state: 'idle', hasSample: false },
+              },
+            }),
+          ],
+          true,
+          ['b'],
+        ),
+      );
+      render(<VoicesPanel />);
+      expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+      expect(screen.getByText('Build a ready sample to publish this voice.')).toBeInTheDocument();
+      const builds = screen.getAllByRole('button', { name: 'Build' });
+      expect(builds).toHaveLength(1);
+      await userEvent.click(builds[0]);
+      expect(mockBuild.mock.calls[0][0]).toEqual({ id: 'studio-sara', routes: ['b'] });
+    });
+
+    it('explains an unsupported language without pointing to another route', () => {
+      mockList.mockReturnValue(
+        listOf(
+          [
+            voice({
+              lang: 'en',
+              routes: {
+                a: { state: 'idle', hasSample: false },
+                b: { state: 'failed', hasSample: false, errorCode: 'unsupported_lang' },
+              },
+            }),
+          ],
+          true,
+          ['b'],
+        ),
+      );
+      render(<VoicesPanel />);
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('only has a Persian base voice');
+      expect(alert).not.toHaveTextContent('other route');
+    });
+
+    it('does not mention a cloud copy when asking before a delete', async () => {
+      mockList.mockReturnValue(listOf([failedA()], true, ['b']));
+      render(<VoicesPanel />);
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('All stored files of this voice are removed');
+      expect(dialog).not.toHaveTextContent('cloud');
     });
   });
 });

@@ -14,6 +14,7 @@ const ERROR_KEYS: Record<(typeof STUDIO_VOICE_ERROR_CODES)[number], TranslationK
   route_not_ready: 'com_admin_voices_error_route_not_ready',
   busy: 'com_admin_voices_error_busy',
   route_published: 'com_admin_voices_error_route_published',
+  route_unavailable: 'com_admin_voices_error_route_unavailable',
   provider_failed: 'com_admin_voices_error_provider_failed',
   unsupported_lang: 'com_admin_voices_error_unsupported_lang',
   storage_failed: 'com_admin_voices_error_storage_failed',
@@ -35,7 +36,13 @@ export function voiceErrorKey(error: unknown): TranslationKeys {
     : 'com_admin_voices_error_server_error';
 }
 
-/** Route state codes a failed build reports, shown under the route badge. */
-export function routeErrorKey(code?: string): TranslationKeys {
+/**
+ * Route state codes a failed build reports, shown under the route badge. With a single route
+ * offered, the copy does not point to another route.
+ */
+export function routeErrorKey(code?: string, single = false): TranslationKeys {
+  if (single && code === 'unsupported_lang') {
+    return 'com_admin_voices_error_unsupported_lang_single';
+  }
   return voiceErrorKey({ response: { data: { error: { code } } } });
 }

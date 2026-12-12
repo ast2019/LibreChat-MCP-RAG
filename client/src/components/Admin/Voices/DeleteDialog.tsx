@@ -8,8 +8,11 @@ export default function DeleteDialog({
   busy,
   onClose,
   onConfirm,
+  cloud = true,
 }: {
   label: string;
+  /** Whether the voice may have a cloud copy (route A is offered) */
+  cloud?: boolean;
   open: boolean;
   busy: boolean;
   onClose: () => void;
@@ -20,7 +23,9 @@ export default function DeleteDialog({
     <OGDialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
       <OGDialogTemplate
         title={localize('com_admin_voices_delete_title', { 0: label })}
-        description={localize('com_admin_voices_delete_warning')}
+        description={localize(
+          cloud ? 'com_admin_voices_delete_warning' : 'com_admin_voices_delete_warning_single',
+        )}
         className="w-11/12 md:max-w-lg"
         showCloseButton={false}
         main={null}

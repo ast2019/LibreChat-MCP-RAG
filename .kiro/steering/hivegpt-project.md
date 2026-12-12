@@ -113,3 +113,5 @@ file, the repository or a chat.
     route B (`deploy/voices` + `deploy/piper`, CPU, internal network), compares, publishes; published voices merge
     into the wizard catalogue as `provider: 'studio'` with gender/tone/age filters. Provider names never reach
     users. Owner guide: `docs/saas/studio-voices-fa.md`; plan and what was not run: `docs/saas/clip-engines-map-fa.md`.
+  - Since 0.40.54 studio voices are on for the site, and route A is offered only with `ELEVENLABS_API_KEY`. The owner has no
+    ElevenLabs account (only OpenRouter, which cannot clone), so production offers route B only (`availableRoutes: ['b']`).

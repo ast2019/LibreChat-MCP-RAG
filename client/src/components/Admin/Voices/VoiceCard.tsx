@@ -30,7 +30,7 @@ import AudioSample from './AudioSample';
 import { useLocalize } from '~/hooks';
 import { cn } from '~/utils';
 
-const ROUTES: TStudioVoiceRoute[] = ['a', 'b'];
+const ALL_ROUTES: TStudioVoiceRoute[] = ['a', 'b'];
 
 const ROUTE_NAME_KEYS: Record<TStudioVoiceRoute, TranslationKeys> = {
   a: 'com_admin_voices_route_a',
@@ -132,8 +132,19 @@ function EditForm({ voice, onDone }: { voice: TStudioVoice; onDone: () => void }
   );
 }
 
-/** One studio voice: its status per route, both samples side by side, the choice and publishing. */
-export default function VoiceCard({ voice }: { voice: TStudioVoice }) {
+/**
+ * One studio voice: its status per offered route, the samples side by side, the choice and
+ * publishing. A route the server does not offer is not shown at all, not even an old failure.
+ * With a single route there is nothing to choose: publishing picks that route first.
+ */
+export default function VoiceCard({
+  voice,
+  routes = ALL_ROUTES,
+}: {
+  voice: TStudioVoice;
+  /** The routes the server offers */
+  routes?: readonly TStudioVoiceRoute[];
+}) {
   const localize = useLocalize();
   const { showToast } = useToastContext();
   const toneLabel = useToneLabel();
@@ -147,8 +158,13 @@ export default function VoiceCard({ voice }: { voice: TStudioVoice }) {
   const remove = useAdminDeleteVoiceMutation();
   const [error, setError] = useState<TranslationKeys | null>(null);
 
+  const shown = ALL_ROUTES.filter((route) => routes.includes(route));
+  const single = shown.length === 1 ? shown[0] : null;
+  const isReady = (route: TStudioVoiceRoute) =>
+    voice.routes[route].state === 'ready' && voice.routes[route].hasSample;
   const chosen = voice.chosenRoute;
-  const canPublish = chosen != null && voice.routes[chosen].hasSample;
+  const canPublish =
+    single != null ? isReady(single) : chosen != null && voice.routes[chosen].hasSample;
   const busy = build.isLoading || choose.isLoading || publish.isLoading;
   const editing = editingId === voice.id;
   const heading = `voice-${voice.id}-title`;
@@ -164,6 +180,17 @@ export default function VoiceCard({ voice }: { voice: TStudioVoice }) {
   const run = <T,>(mutate: (vars: T, options: { onError: typeof onError }) => void, vars: T) => {
     setError(null);
     mutate(vars, { onError });
+  };
+  const togglePublish = () => {
+    if (voice.published || single == null || chosen === single) {
+      run(publish.mutate, { id: voice.id, publish: !voice.published });
+      return;
+    }
+    setError(null);
+    choose.mutate(
+      { id: voice.id, route: single },
+      { onSuccess: () => publish.mutate({ id: voice.id, publish: true }, { onError }), onError },
+    );
   };
 
   return (
@@ -206,12 +233,12 @@ export default function VoiceCard({ voice }: { voice: TStudioVoice }) {
 
       <fieldset className="space-y-3" disabled={busy}>
         <legend className="text-text-primary mb-2 text-sm font-medium">
-          {localize('com_admin_voices_choose')}
+          {localize(single != null ? 'com_admin_voices_sample_title' : 'com_admin_voices_choose')}
         </legend>
-        <div className="grid gap-3 md:grid-cols-2">
-          {ROUTES.map((route) => {
+        <div className={cn('grid gap-3', single == null && 'md:grid-cols-2')}>
+          {shown.map((route) => {
             const info = voice.routes[route];
-            const ready = info.state === 'ready' && info.hasSample;
+            const ready = isReady(route);
             const name = localize(ROUTE_NAME_KEYS[route]);
             return (
               <div
@@ -223,22 +250,26 @@ export default function VoiceCard({ voice }: { voice: TStudioVoice }) {
                 data-testid={`voice-route-${voice.id}-${route}`}
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="flex flex-1 items-center gap-2">
-                    <input
-                      type="radio"
-                      name={`route-${voice.id}`}
-                      checked={chosen === route}
-                      disabled={!ready}
-                      onChange={() => run(choose.mutate, { id: voice.id, route })}
-                    />
-                    <span className="text-text-primary text-sm font-medium">{name}</span>
-                  </label>
+                  {single != null ? (
+                    <span className="text-text-primary flex-1 text-sm font-medium">{name}</span>
+                  ) : (
+                    <label className="flex flex-1 items-center gap-2">
+                      <input
+                        type="radio"
+                        name={`route-${voice.id}`}
+                        checked={chosen === route}
+                        disabled={!ready}
+                        onChange={() => run(choose.mutate, { id: voice.id, route })}
+                      />
+                      <span className="text-text-primary text-sm font-medium">{name}</span>
+                    </label>
+                  )}
                   <Badge state={info.state} />
                 </div>
                 <p className="text-text-secondary text-xs">{localize(ROUTE_DESC_KEYS[route])}</p>
                 {info.state === 'failed' && (
                   <p role="alert" className="text-text-destructive text-xs">
-                    {localize(routeErrorKey(info.errorCode))}
+                    {localize(routeErrorKey(info.errorCode, single != null))}
                   </p>
                 )}
                 {info.state === 'building' && (
@@ -280,14 +311,20 @@ export default function VoiceCard({ voice }: { voice: TStudioVoice }) {
         </p>
       )}
       {!voice.published && !canPublish && (
-        <p className="text-text-secondary text-xs">{localize('com_admin_voices_publish_hint')}</p>
+        <p className="text-text-secondary text-xs">
+          {localize(
+            single != null
+              ? 'com_admin_voices_publish_hint_single'
+              : 'com_admin_voices_publish_hint',
+          )}
+        </p>
       )}
 
       {editing && <EditForm voice={voice} onDone={() => setEditingId(null)} />}
 
       <div className="flex flex-wrap gap-2">
         <Button
-          onClick={() => run(publish.mutate, { id: voice.id, publish: !voice.published })}
+          onClick={togglePublish}
           disabled={busy || (!voice.published && !canPublish)}
           aria-busy={publish.isLoading}
         >
@@ -305,6 +342,7 @@ export default function VoiceCard({ voice }: { voice: TStudioVoice }) {
 
       <DeleteDialog
         label={voice.label}
+        cloud={routes.includes('a')}
         open={confirmDelete}
         busy={remove.isLoading}
         onClose={() => setConfirmDelete(false)}

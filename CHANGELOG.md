@@ -7,6 +7,23 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.54] - 2026-12-12
+### Changed
+- **Studio voices without route A:** route A (hosted clone) is offered only when `ELEVENLABS_API_KEY` is set; the owner has no
+  direct ElevenLabs account and OpenRouter cannot clone voices. `createStudioVoices` decides the routes from the environment
+  (`studioRoutesFor`) and passes them to the handlers. Without the key a build claims and records only route B, and an explicit
+  build, choice or publish of route A answers `409 route_unavailable`. `GET /api/admin/voices` reports `availableRoutes`
+  (`['b']` or `['a', 'b']`; older servers omit it, read as both).
+- The «صداها» panel hides route A when it is not offered: no sample, state, old failure, radio or route A guidance, and the
+  delete warning no longer mentions a cloud copy. With a single route there is no choice to make: «انتشار» chooses route B and
+  then publishes it. With the key set, the panel and API behave as in 0.40.53.
+- `config/librechat.saas.yaml`: `clipTools.studioVoices.enabled: true` for the site (the schema default stays `false`).
+### Added
+- Error code `route_unavailable` and copy keys (`en`, `fa`) for the single-route panel.
+- Tests: route B only and key wiring in `clip/studio/handlers.spec.ts`; route A hidden, choose-then-publish and failure paths in
+  `Admin/Voices/__tests__/VoicesPanel.spec.tsx`.
+- Docs: the route B only note in `docs/saas/studio-voices-fa.md`.
+
 ## [0.40.53] - 2026-12-12
 ### Added
 - **Studio voices** (phase 3 of `docs/saas/clip-engines-map-fa.md`, reshaped by the owner): an admin-only «صداها» tool in the

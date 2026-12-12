@@ -46,6 +46,7 @@ const STATUS: Record<TStudioVoiceErrorCode, number> = {
   route_not_ready: 409,
   busy: 409,
   route_published: 409,
+  route_unavailable: 409,
   provider_failed: 502,
   unsupported_lang: 422,
   storage_failed: 500,
@@ -54,6 +55,11 @@ const STATUS: Record<TStudioVoiceErrorCode, number> = {
 
 export interface StudioAdminDeps extends StudioBuildDeps {
   audit: AdminAuditEmitter;
+  /**
+   * The routes this server can build, choose and publish; both when absent. The caller decides
+   * (route A needs the hosted clone's key), so these handlers never read the environment.
+   */
+  availableRoutes?: readonly ClipStudioRoute[];
   catalog?: StudioCatalog;
   /** Reads the multipart upload; the streaming parser when absent (tests pass a fake) */
   readUpload?: (req: IncomingMessage, maxBytes: number) => Promise<ReceivedUpload>;
@@ -133,6 +139,8 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       );
     });
   const newId = deps.newId ?? (() => `studio-${randomBytes(4).toString('hex')}`);
+  const availableRoutes: ClipStudioRoute[] = [...(deps.availableRoutes ?? ['a', 'b'])];
+  const isAvailable = (route: ClipStudioRoute): boolean => availableRoutes.includes(route);
 
   const send = (res: Response, status: number, body: unknown) => res.status(status).json(body);
   const fail = (res: Response, code: TStudioVoiceErrorCode) =>
@@ -192,6 +200,7 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       const settings = config.studioVoices;
       const body: TStudioVoiceListResponse = {
         enabled: settings.enabled,
+        availableRoutes,
         voices: (await deps.db.listClipStudioVoices()).map(toStudioVoice),
         limits: {
           maxUploadMb: settings.maxUploadMb,
@@ -304,7 +313,10 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       if (!body.success) {
         return fail(res, 'invalid_request');
       }
-      const wanted: ClipStudioRoute[] = body.data.routes ?? ['a', 'b'];
+      const wanted: ClipStudioRoute[] = body.data.routes ?? availableRoutes;
+      if (wanted.length === 0 || !wanted.every(isAvailable)) {
+        return fail(res, 'route_unavailable');
+      }
       /** A rebuild would hide a live voice and fail the jobs already queued on it */
       if (voice.published && voice.chosenRoute && wanted.includes(voice.chosenRoute)) {
         return fail(res, 'route_published');
@@ -337,6 +349,9 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       if (!body.success) {
         return fail(res, 'invalid_request');
       }
+      if (!isAvailable(body.data.route)) {
+        return fail(res, 'route_unavailable');
+      }
       if (!routeReady(voice, body.data.route)) {
         return fail(res, 'route_not_ready');
       }
@@ -361,6 +376,10 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       }
       if (!voice.chosenRoute || !routeReady(voice, voice.chosenRoute)) {
         return fail(res, 'not_ready');
+      }
+      /** A voice chosen on route A before its key was removed could not speak */
+      if (!isAvailable(voice.chosenRoute)) {
+        return fail(res, 'route_unavailable');
       }
       const updated = await deps.db.updateClipStudioVoice(voice.id, { published: true });
       if (!updated) {

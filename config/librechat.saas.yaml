@@ -634,14 +634,15 @@ clipTools:
     ttlHours: 72
     dir: /data/clip-assets
     maxConversions: 2
-  # Studio voices («صداها» in the admin panel): the owner uploads recordings, builds a cloned voice
-  # (route A, needs ELEVENLABS_API_KEY) and a self-hosted one (route B, needs VOICES_SERVICE_URL and
-  # VOICES_SERVICE_TOKEN), listens to both samples, picks one and publishes it; published voices join
-  # `voices` above in the wizard. Billed per 1000 characters like other paid voices. Keep `enabled`
-  # false until the owner turns it on and the voices service exists. Recordings are stored in
-  # CLIP_VOICES_DIR, privately. Only the open-data Piper voices amir and ganji are allowed for route B.
+  # Studio voices («صداها» in the admin panel): on for this site. The owner uploads recordings, builds
+  # a self-hosted voice (route B, needs VOICES_SERVICE_URL and VOICES_SERVICE_TOKEN) and, only when
+  # ELEVENLABS_API_KEY is set, a cloned one (route A). Without that key route A is not offered at all:
+  # only route B is built, listened to, chosen and published (OpenRouter cannot clone voices).
+  # Published voices join `voices` above in the wizard, billed per 1000 characters like other paid
+  # voices. Recordings are stored in CLIP_VOICES_DIR, privately. Only the open-data Piper voices amir
+  # and ganji are allowed for route B. The schema default stays off for other deployments.
   studioVoices:
-    enabled: false
+    enabled: true
     maxUploadMb: 100
     minSeconds: 10
     maxSeconds: 600

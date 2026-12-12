@@ -1,7 +1,10 @@
 import { useLocalize } from '~/hooks';
 
-/** What to record, so both routes get a clean source. No provider is named here. */
-export default function Guidance() {
+/**
+ * What to record, so every offered route gets a clean source. No provider is named here, and the
+ * route A line is left out when the server does not offer route A.
+ */
+export default function Guidance({ routeA = true }: { routeA?: boolean }) {
   const localize = useLocalize();
   return (
     <section
@@ -16,7 +19,7 @@ export default function Guidance() {
         <li>{localize('com_admin_voices_guidance_format')}</li>
         <li>{localize('com_admin_voices_guidance_clean')}</li>
         <li>{localize('com_admin_voices_guidance_level')}</li>
-        <li>{localize('com_admin_voices_guidance_route_a')}</li>
+        {routeA && <li>{localize('com_admin_voices_guidance_route_a')}</li>}
         <li>{localize('com_admin_voices_guidance_route_b')}</li>
         <li>{localize('com_admin_voices_guidance_tone')}</li>
       </ul>
