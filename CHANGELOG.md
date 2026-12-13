@@ -7,6 +7,14 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.62] - 2026-12-13
+### Fixed
+- **The site still answered Gateway Timeout after 0.40.58.** The `api` service is on `default` and on the internal
+  `effects` and `voices` networks (added with the effects worker and the studio voices), and Coolify's proxy reaches
+  only the Coolify network. The label from 0.40.58 used `${COOLIFY_RESOURCE_UUID:-}`, but Compose reads that
+  variable from the deployment `.env`, where it may be missing, so the label came out empty. The label is now
+  `traefik.docker.network=${TRAEFIK_NETWORK:-<resource UUID>}` with the UUID written out.
+
 ## [0.40.61] - 2026-12-13
 ### Fixed
 - **A 68 MB `imageio_ffmpeg` wheel was committed by mistake in 0.40.60** under `deploy/voices/`. It was not used by
