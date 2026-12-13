@@ -7,6 +7,11 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.61] - 2026-12-13
+### Fixed
+- **A 68 MB `imageio_ffmpeg` wheel was committed by mistake in 0.40.60** under `deploy/voices/`. It was not used by
+  any image but made every build context about 68 MB larger. Removed.
+
 ## [0.40.60] - 2026-12-12
 ### Fixed
 - **Studio voice builds failed with `detail=bad_audio` on valid recordings:** the voices service read the length with
