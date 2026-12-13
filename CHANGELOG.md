@@ -9,11 +9,13 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [0.40.62] - 2026-12-13
 ### Fixed
-- **The site still answered Gateway Timeout after 0.40.58.** The `api` service is on `default` and on the internal
-  `effects` and `voices` networks (added with the effects worker and the studio voices), and Coolify's proxy reaches
-  only the Coolify network. The label from 0.40.58 used `${COOLIFY_RESOURCE_UUID:-}`, but Compose reads that
-  variable from the deployment `.env`, where it may be missing, so the label came out empty. The label is now
-  `traefik.docker.network=${TRAEFIK_NETWORK:-<resource UUID>}` with the UUID written out.
+- **The site answered Gateway Timeout while every service was healthy (since 0.40.52).** 0.40.52 and 0.40.53 put
+  the `api` on three extra networks (`default` and the internal `effects` and `voices`) besides the Coolify network,
+  so the api had four addresses and Coolify's proxy could pick one it cannot reach. The label from 0.40.58 did not
+  help: `${COOLIFY_RESOURCE_UUID}` is not in the deployment `.env`, so it came out empty. The compose file is back to
+  the layout that worked before 0.40.52: no custom networks, every service only on the Coolify network. Coolify
+  attaches that network to every service anyway, so the internal networks never isolated `hyperframes`, `voices`
+  or `piper`; their tokens still guard them.
 
 ## [0.40.61] - 2026-12-13
 ### Fixed
