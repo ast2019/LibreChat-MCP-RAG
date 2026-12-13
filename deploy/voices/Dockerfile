@@ -35,7 +35,9 @@ RUN mkdir -p /opt/converter \
   && echo "${CHECKPOINT_SHA256}  /opt/converter/checkpoint.pth" | sha256sum -c - \
   && echo "${CONFIG_SHA256}  /opt/converter/config.json" | sha256sum -c -
 
-COPY app.py engine.py server.py LICENSES.md ./
+COPY app.py engine.py server.py smoke.py LICENSES.md ./
+# Fails the build when ffmpeg/ffprobe reject the arguments app.py uses (see smoke.py)
+RUN python smoke.py
 
 RUN useradd --system --uid 10001 --no-create-home voices
 USER voices

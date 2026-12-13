@@ -139,7 +139,9 @@ def probe_seconds(path, run=subprocess.run, timeout=60):
     stream duration is tried, then a full decode."""
     try:
         out = run(
-            ["ffprobe", "-nostdin", "-v", "error", "-show_entries", "format=duration:stream=duration", "-of", "csv=p=0", path],
+            # No -nostdin: that is an ffmpeg option; ffprobe rejects it and exits 1, which made every
+            # recording bad_audio (0.40.53 to 0.40.63). stdin is closed by DEVNULL instead.
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=duration", "-of", "csv=p=0", path],
             check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout,
         ).stdout
         seconds = _finite_seconds(out.decode(errors="replace"))
