@@ -346,6 +346,20 @@ class Probe(unittest.TestCase):
         self.assertEqual(probe_seconds("x", run=run), 12.5)
         self.assertEqual(calls, ["ffprobe"])
 
+    def test_ffprobe_gets_no_ffmpeg_only_options(self):
+        """ffprobe exits 1 on -nostdin (an ffmpeg option); that rejected every recording."""
+        import subprocess
+
+        argvs = []
+
+        def run(argv, **kwargs):
+            argvs.append(argv)
+            return subprocess.CompletedProcess(argv, 0, stdout=b"3.0\n")
+
+        probe_seconds("x", run=run)
+        self.assertEqual(argvs[0][0], "ffprobe")
+        self.assertNotIn("-nostdin", argvs[0])
+
     def test_na_format_duration_uses_stream_duration(self):
         run, calls = self.fake(b"7.25\nN/A\n")
         self.assertEqual(probe_seconds("x", run=run), 7.25)

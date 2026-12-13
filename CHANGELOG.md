@@ -7,6 +7,15 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.64] - 2026-12-13
+### Fixed
+- **Studio voices, route B: every recording failed with `bad_audio` (since 0.40.53).** The voices service called
+  `ffprobe -nostdin …`. `-nostdin` is an ffmpeg option; ffprobe refuses it and exits 1, so `probe_seconds` turned
+  every upload into `PUT reference 400 bad_audio` within a second, whatever the file. The option is removed (stdin
+  is already closed). The unit tests used a fake `run` and could not see it, so `deploy/voices/smoke.py` now runs
+  the real ffmpeg and ffprobe with the same arguments during the image build, and `test/test_tools.py` does the
+  same wherever the binaries are installed. After the redeploy, press «ساخت نمونه» again on each failed voice.
+
 ## [0.40.63] - 2026-12-13
 ### Fixed
 - **The site answered Gateway Timeout while every service was healthy (since 0.40.52).** 0.40.52 and 0.40.53 put
