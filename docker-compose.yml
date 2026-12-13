@@ -33,9 +33,13 @@ services:
     # (Traefik) is attached only to the Coolify network (named after the resource UUID), so it
     # must be told to use that one; otherwise it can pick the api's address on `effects` or
     # `voices`, which it cannot reach, and the site answers "Gateway Timeout" while the api is
-    # healthy. Coolify adds its own routing labels next to this one. Empty when run locally.
+    # healthy. Coolify adds its own routing labels next to this one.
+    # The name is written out, not read from COOLIFY_RESOURCE_UUID: Coolify puts that variable in
+    # the containers' environment, but Compose fills labels from the deployment `.env`, so the
+    # label came out empty and the fix of 0.40.58 did nothing. If the Coolify resource is ever
+    # recreated, set TRAEFIK_NETWORK to its new UUID (the network of the same name).
     labels:
-      - traefik.docker.network=${COOLIFY_RESOURCE_UUID:-}
+      - traefik.docker.network=${TRAEFIK_NETWORK:-bxihuayoph7qxf25kho5845v}
     depends_on:
       mongodb:
         condition: service_healthy
