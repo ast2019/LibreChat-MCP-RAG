@@ -23,23 +23,7 @@ services:
       args:
         NODE_MAX_OLD_SPACE_SIZE: ${NODE_MAX_OLD_SPACE_SIZE:-6144}
     restart: unless-stopped
-    # `default` is every other service's network; `effects` reaches only the effects worker and
-    # `voices` only the voices service (the piper service is behind it, not reachable from here).
-    networks:
-      - default
-      - effects
-      - voices
-    # The api sits on three networks, two of them internal (no route out). Coolify's proxy
-    # (Traefik) is attached only to the Coolify network (named after the resource UUID), so it
-    # must be told to use that one; otherwise it can pick the api's address on `effects` or
-    # `voices`, which it cannot reach, and the site answers "Gateway Timeout" while the api is
-    # healthy. Coolify adds its own routing labels next to this one.
-    # The name is written out, not read from COOLIFY_RESOURCE_UUID: Coolify puts that variable in
-    # the containers' environment, but Compose fills labels from the deployment `.env`, so the
-    # label came out empty and the fix of 0.40.58 did nothing. If the Coolify resource is ever
-    # recreated, set TRAEFIK_NETWORK to its new UUID (the network of the same name).
-    labels:
-      - traefik.docker.network=${TRAEFIK_NETWORK:-bxihuayoph7qxf25kho5845v}
+    # No `networks:` (see the note at the end of this file): the proxy must find one address only.
     depends_on:
       mongodb:
         condition: service_healthy
@@ -363,12 +347,9 @@ services:
 
   # Effects render worker («افکت‌دار» clips, docs/saas/clip-wizard-fa.md): vetted Persian/RTL
   # templates with JSON props, joined into one MP4 with the narration and music the api sends.
-  # It needs no network at all (GSAP, fonts, map data, music and its browser are in the image),
-  # so it sits only on the internal `effects` network, which has no route out; the api joins
-  # that network to reach it. Leave its domain empty. Its own limits: HYPERFRAMES_CPUS and
-  # HYPERFRAMES_MEMORY; the storyboard worker's concurrency is not affected.
-  # After a deploy, `docker inspect` the container and check it lists only the effects network
-  # (a platform that attaches its own network to every service would give it a way out).
+  # It needs no network at run time (GSAP, fonts, map data, music and its browser are in the
+  # image) and is called only by the api with its token. Leave its domain empty. Its own limits:
+  # HYPERFRAMES_CPUS and HYPERFRAMES_MEMORY; the storyboard worker's concurrency is not affected.
   hyperframes:
     build:
       context: .
@@ -379,8 +360,6 @@ services:
       HYPERFRAMES_MAX_CONCURRENT: ${HYPERFRAMES_MAX_CONCURRENT:-1}
       HYPERFRAMES_MAX_QUEUE: ${HYPERFRAMES_MAX_QUEUE:-4}
       HYPERFRAMES_JOB_TIMEOUT_MAX_MS: ${HYPERFRAMES_JOB_TIMEOUT_MAX_MS:-1800000}
-    networks:
-      - effects
     read_only: true
     tmpfs:
       - /tmp:size=4g,mode=1777
@@ -407,13 +386,11 @@ services:
 
   # Studio voices, route B («صدای استودیو», self-hosted on CPU): OpenVoice v2 moves the timbre of
   # base Persian speech to the recording the owner uploaded in the back office. It needs no
-  # network at run time (code, checkpoint and torch are in the image), so it sits on the internal
-  # `voices` network with the `piper` service and the api; that network has no route out.
-  # Leave its domain empty. Limits: VOICES_CPUS, VOICES_MEMORY, VOICES_THREADS (torch threads),
-  # VOICES_MAX_CONCURRENT and VOICES_MAX_QUEUE. Recordings' speaker data lives on the tmpfs and
-  # is rebuilt from the stored recording when the container restarts (see deploy/voices/README.md).
-  # After a deploy, `docker inspect` the container and check it lists only the voices network
-  # (a platform that attaches its own network to every service would give it a way out).
+  # network at run time (code, checkpoint and torch are in the image) and is called only by the
+  # api with its token. Leave its domain empty. Limits: VOICES_CPUS, VOICES_MEMORY, VOICES_THREADS
+  # (torch threads), VOICES_MAX_CONCURRENT and VOICES_MAX_QUEUE. Recordings' speaker data lives on
+  # the tmpfs and is rebuilt from the stored recording when the container restarts (see
+  # deploy/voices/README.md).
   voices:
     build:
       context: ./deploy/voices
@@ -428,8 +405,6 @@ services:
       OMP_NUM_THREADS: ${VOICES_THREADS:-8}
     depends_on:
       - piper
-    networks:
-      - voices
     read_only: true
     tmpfs:
       - /tmp:size=1g,mode=1777
@@ -455,15 +430,13 @@ services:
           pids: 256
 
   # Persian base voices for the voices service (Piper TTS, GPL-3.0-or-later, kept in its own
-  # container and reached over HTTP only; see deploy/piper/LICENSES.md). Same isolation as above.
+  # container and reached over HTTP only, with its token; see deploy/piper/LICENSES.md).
   piper:
     build:
       context: ./deploy/piper
     restart: unless-stopped
     environment:
       PIPER_SERVICE_TOKEN: ${SERVICE_HEX_64_PIPER}
-    networks:
-      - voices
     read_only: true
     tmpfs:
       - /tmp:size=256m,mode=1777
@@ -843,11 +816,7 @@ volumes:
   clip-voices:
   code-jwt-public:
 
-networks:
-  default:
-  # No route out: only the api and the effects worker are on it.
-  effects:
-    internal: true
-  # No route out: only the api, the voices service and the piper service are on it.
-  voices:
-    internal: true
+# No custom networks. Coolify attaches every service to its own network (named after the resource
+# UUID) and its proxy routes over that one. A service on any extra network gets a second address,
+# the proxy may pick it and the site answers Gateway Timeout (0.40.52 to 0.40.61). Do not add
+# `networks:` to a service here.
