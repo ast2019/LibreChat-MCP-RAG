@@ -7,6 +7,25 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.65] - 2026-12-21
+### Changed
+- **Local models are now Qwen4.** `hivegpt-local` is built from `huihui_ai/Qwen4-abliterated` (Huihui Qwen4
+  abliterated, 35B MoE with 3B active, ~36 GB download) and the admin-only `hivegpt-uncensored` from
+  `hf.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF:Q4_K_M` (~30.6 GB). Defaults in `docker-compose.yml` and
+  `.env.coolify.example` (`LOCAL_MODEL`, `LOCAL_MODEL_UNCENSORED`); `LOCAL_MODEL_CONTEXT` goes 8192 to 16384
+  and `LOCAL_MODEL_MEMORY` 32g to 56g. The endpoint `Local` has the same 16K context and the 1.6 / 8 price as the
+  admin models. The prices were measured on the previous 35B model and are kept until Qwen4's speed is measured
+  on the server. `OLLAMA_MAX_LOADED_MODELS=1` stays; a model that fails to pull does not stop the other.
+- **Persian translation uses `hivegpt-local`.** New spec `translate-fa` («مترجم فارسی») on endpoint `Local` with a
+  translation system prompt; no separate model is built or loaded.
+- Docs (`DEPLOY_COOLIFY.md`, `BILLING.md`, `ARCHITECTURE.md`, `IDEAS.md`) and the steering file describe the new models.
+### Removed
+- `gemma3:4b` and `huihui_ai/Qwen3.6-abliterated:35b` from the compose defaults, the yaml and the docs. After
+  deploying, free the old downloads once:
+  `docker exec -it <ollama> ollama rm hivegpt-local hivegpt-uncensored gemma3:4b huihui_ai/Qwen3.6-abliterated:35b`
+  (the two `hivegpt-*` models are rebuilt from the new sources on the next start). Unset `LOCAL_MODEL*` and
+  `LOCAL_MODEL_MEMORY` in Coolify if they still hold the old values.
+
 ## [0.40.64] - 2026-12-13
 ### Fixed
 - **Studio voices, route B: every recording failed with `bad_audio` (since 0.40.53).** The voices service called

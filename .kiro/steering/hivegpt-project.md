@@ -21,8 +21,8 @@ file, the repository or a chat.
   exposed outside the Docker network) and SearXNG. Web search uses Serper → SerpAPI → Tavily →
   SearXNG, and pages are read by Keenable (`api.keenable.ai`, an external service; keyless with a
   public rate limit, or `KEENABLE_API_KEY`).
-- Local models: `hivegpt-local` (spec `local`, `gemma3:4b`, CPU) for everyone with local access,
-  and `hivegpt-uncensored` (specs `local-uncensored`, `local-uncensored-think`) for admins only.
+- Local models: `hivegpt-local` (spec `local` and the Persian translation spec `translate-fa`, Huihui Qwen4 abliterated, CPU) for everyone with local access,
+  and `hivegpt-uncensored` (Qwen4-35B-A3B-Cyber; specs `local-uncensored`, `local-uncensored-think`) for admins only.
   The server's RAM and CPU are still unknown; ask before proposing a bigger local model.
 
 ## How the owner wants work done
@@ -54,7 +54,7 @@ file, the repository or a chat.
     `/api/docs`, and the Persian guide `docs/api/README.fa.md`.
   - Codex CLI is not supported (it needs custom tools on `/responses`).
   - The packaged host `createAgentChatCompletion` does not bind caller tools.
-  - The local `gemma3:4b` model is not suited to agent mode.
+  - The local models is not suited to agent mode.
 - **Agent browser (B1-B2 in 0.31.0, B3 in 0.32.0, B4 in 0.32.1):** see `docs/plans/agent-browser-fa.md`.
   - The owner's decisions: access per pack and per user in the admin panel like the other
     classes (off without a pack that includes it; admins always), `browserSessions` per pack

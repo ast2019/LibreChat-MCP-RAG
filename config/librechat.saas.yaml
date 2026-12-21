@@ -1242,30 +1242,34 @@ endpoints:
     #   over the hours the model is busy (30% of the month ≈ 219 h), i.e. $0.0000825 per
     #   busy second. A token costs that divided by the model's speed on this CPU
     #   (Ryzen 9 3900, 12 threads), in USD per 1M tokens:
-    #     gemma3:4b             ~100 tok/s reading, ~15 tok/s writing → 0.8 / 5.5
-    #     Qwen 3.6 35B (3B act.) ~50 tok/s reading, ~10 tok/s writing → 1.6 / 8
-    #   A stronger model is slower per token, so it costs more. Thinking tokens bill as output,
+    #     Huihui Qwen4 abliterated and Qwen4-35B-A3B-Cyber (both 35B MoE, 3B active)
+    #                           ~50 tok/s reading, ~10 tok/s writing → 1.6 / 8
+    #   Both models are the same size class, so they share one price. These figures were
+    #   measured on the previous 35B MoE local model and are KEPT for Qwen4 until the new
+    #   speeds are measured on the server; re-measure and scale them then. A stronger model is
+    #   slower per token, so it costs more. Thinking tokens bill as output,
     #   so the "think" spec costs more per answer at the same rate. Re-measure the speeds
     #   (`ollama run --verbose`) and scale these numbers when the server or models change.
     - name: 'Local'
       apiKey: 'ollama'
       baseURL: 'http://ollama:11434/v1'
       models:
-        # Built by the ollama container from LOCAL_MODEL (gemma3:4b) with the thread count
-        # and context set; see docker-compose.yml.
+        # Built by the ollama container from LOCAL_MODEL (huihui_ai/Qwen4-abliterated) with the
+        # thread count and context set; see docker-compose.yml. The Persian translation spec
+        # also uses this endpoint, so no second model is loaded.
         default: ['hivegpt-local']
         fetch: false
       tokenConfig:
         'hivegpt-local':
-          prompt: 0.8
-          completion: 5.5
-          context: 8192
+          prompt: 1.6
+          completion: 8
+          context: 16384
       # A title would be a second slow local call; chats keep the default title.
       titleConvo: false
       modelDisplayLabel: 'داخلی'
       iconURL: '/assets/logo.svg'
 
-    # Admin-only: Qwen 3.6 35B (3B active) with its refusals removed (abliterated), also on the
+    # Admin-only: Qwen4-35B-A3B-Cyber (3B active, GGUF from Hugging Face), also on the
     # `ollama` container. Two endpoints so one spec answers at once and the other thinks first:
     # Ollama turns thinking off for `reasoning_effort: none`. Only the admin-only specs below
     # use them; users' requests must name a spec they have, so they cannot reach these.
@@ -1678,11 +1682,32 @@ modelSpecs:
         endpoint: 'Local'
         model: 'hivegpt-local'
         modelLabel: 'داخلی'
+    # Persian translation on the same local model (endpoint Local, hivegpt-local): the system
+    # prompt below does the job a separate translation model used to (removed in 0.40.48), so
+    # no extra model is built or loaded.
+    - name: 'translate-fa'
+      privacy: 'local'
+      label: 'مترجم فارسی'
+      description: 'ترجمهٔ متن بین فارسی و زبانهای دیگر روی سرور خودمان؛ هیچ دادهای بیرون نمیرود'
+      group: 'لوکال'
+      iconURL: '/assets/logo.svg'
+      hideBadgeRow: true
+      preset:
+        endpoint: 'Local'
+        model: 'hivegpt-local'
+        modelLabel: 'مترجم'
+        promptPrefix: |
+          You are a professional translator between Persian (Farsi) and other languages.
+          If the user's text is Persian, translate it to English unless they name another target
+          language. If it is in any other language, translate it to natural, fluent Persian unless
+          they name another target. Keep the meaning, tone, formatting, numbers, names, code and
+          links unchanged. Use real half-spaces (ZWNJ) in Persian and no Arabic vowel marks.
+          Output only the translation, with no explanations, notes or quotation marks.
     # --- Admin only (`adminOnly`): never sent to other roles, and refused for them ---
     - name: 'local-uncensored'
       privacy: 'local'
       label: 'بدون سانسور — سریع'
-      description: 'Qwen 3.6 بدون سانسور روی سرور خودمان؛ جواب مستقیم، بدون مرحلهٔ فکر'
+      description: 'Qwen4 Cyber بدون سانسور روی سرور خودمان؛ جواب مستقیم، بدون مرحلهٔ فکر'
       group: 'ادمین'
       groupIcon: '/assets/admin.svg'
       iconURL: 'qwen'
