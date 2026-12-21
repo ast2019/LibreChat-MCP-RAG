@@ -95,7 +95,7 @@ const response: TServiceStatusResponse = {
       loadedKnown: true,
       models: [
         {
-          name: 'gemma3:4b',
+          name: 'hivegpt-local',
           loaded: true,
           parameterSize: '4.3B',
           quantization: 'Q4_K_M',
@@ -222,9 +222,9 @@ describe('StatusPanel', () => {
     const section = within(card).getByRole('region', { name: 'com_admin_status_models_title' });
     expect(within(section).getByText('com_admin_status_models_summary(۲|۱)')).toBeInTheDocument();
 
-    const gemma = within(section).getByTestId('ollama-model-gemma3:4b');
+    const gemma = within(section).getByTestId('ollama-model-hivegpt-local');
     const qwen = within(section).getByTestId('ollama-model-qwen2.5:7b');
-    expect(within(gemma).getByText('gemma3:4b')).toHaveAttribute('dir', 'ltr');
+    expect(within(gemma).getByText('hivegpt-local')).toHaveAttribute('dir', 'ltr');
     expect(within(gemma).getByText('com_admin_status_models_active')).toBeInTheDocument();
     expect(within(gemma).getByText(/com_admin_status_models_running/)).toBeInTheDocument();
     expect(within(gemma).getByText(/com_admin_status_models_vram\(۵٫۲/)).toBeInTheDocument();
@@ -267,7 +267,7 @@ describe('StatusPanel', () => {
     };
     rerender(<StatusPanel />);
     expect(within(card()).getByText('com_admin_status_models_empty')).toBeInTheDocument();
-    expect(within(card()).queryByTestId('ollama-model-gemma3:4b')).not.toBeInTheDocument();
+    expect(within(card()).queryByTestId('ollama-model-hivegpt-local')).not.toBeInTheDocument();
   });
 
   it('does not show a model as active once its unload time has passed', () => {
@@ -279,7 +279,7 @@ describe('StatusPanel', () => {
     render(<StatusPanel />);
 
     const card = screen.getByTestId('service-card-ollama');
-    const gemma = within(card).getByTestId('ollama-model-gemma3:4b');
+    const gemma = within(card).getByTestId('ollama-model-hivegpt-local');
     expect(within(card).getByText('com_admin_status_models_summary(۲|۰)')).toBeInTheDocument();
     expect(within(card).queryByText('com_admin_status_models_active')).not.toBeInTheDocument();
     expect(within(gemma).queryByText(/com_admin_status_models_running/)).not.toBeInTheDocument();

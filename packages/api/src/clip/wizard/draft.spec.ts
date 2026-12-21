@@ -168,6 +168,7 @@ function setup({
   balance = 100_000_000,
   answers = [] as Answer[],
   imageFetch = undefined as undefined | jest.Mock,
+  env = ENV as Record<string, string | undefined>,
 } = {}) {
   let available = balance;
   const holds = { open: 0 };
@@ -242,7 +243,7 @@ function setup({
     narration,
     images,
     llm,
-    env: ENV,
+    env,
   });
   return {
     wizard,
@@ -356,7 +357,7 @@ describe('wizard draft', () => {
       ((ai.fetchLlm.mock.calls[0] as unknown[])[1] as { body: string }).body,
     ).messages[0].content as string;
     expect(aiSystem).toContain('"source":"ai"');
-    const stock = setup({ answers: [answerOf(board)] });
+    const stock = setup({ answers: [answerOf(board)], env: { ...ENV, PEXELS_API_KEY: 'k' } });
     await stock.wizard.draft(
       request(draft({ images: { source: 'stock' } }), appConfig({ clip: { stockImages: true } })),
     );
@@ -365,6 +366,43 @@ describe('wizard draft', () => {
     ).messages[0].content as string;
     expect(stockSystem).toContain('"source":"stock"');
     expect(stockSystem).not.toContain('"source":"ai","prompt"');
+  });
+
+  const systemOf = (fetchLlm: jest.Mock) =>
+    JSON.parse(((fetchLlm.mock.calls[0] as unknown[])[1] as { body: string }).body).messages[0]
+      .content as string;
+
+  it('sends the build mode rules to the model', async () => {
+    const quick = setup({ answers: [answerOf(board)] });
+    await quick.wizard.draft(request(draft({ buildMode: 'quick' })));
+    expect(systemOf(quick.fetchLlm)).toContain('Build mode "quick"');
+    const plain = setup({ answers: [answerOf(board)] });
+    await plain.wizard.draft(request(draft()));
+    expect(systemOf(plain.fetchLlm)).toContain('Build mode "storyboard"');
+  });
+
+  it('asks for drawn pictures when no photo source is enabled and SVG is on', async () => {
+    const svg = setup({ answers: [answerOf(board)] });
+    await svg.wizard.draft(
+      request(
+        draft({ images: { source: 'stock' } }),
+        appConfig({ clip: { stockImages: true }, wizard: { sceneImages: { svg: true } } }),
+      ),
+    );
+    expect(systemOf(svg.fetchLlm)).toContain('"source":"svg"');
+  });
+
+  it('writes no pictures in effects mode even when stock is enabled', async () => {
+    const effects = setup({ answers: [answerOf(board)], env: { ...ENV, PEXELS_API_KEY: 'k' } });
+    await effects.wizard.draft(
+      request(
+        draft({ buildMode: 'effects', images: { source: 'stock' } }),
+        appConfig({ clip: { stockImages: true } }),
+      ),
+    );
+    const system = systemOf(effects.fetchLlm);
+    expect(system).toContain('Do not use image scenes');
+    expect(system).toContain('Build mode "effects"');
   });
 
   it('does not send anything or charge when the credit cannot cover the call', async () => {

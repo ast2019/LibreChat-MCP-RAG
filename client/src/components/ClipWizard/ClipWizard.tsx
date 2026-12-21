@@ -1,7 +1,9 @@
 import { useAtomValue } from 'jotai';
 import { Spinner } from '@librechat/client';
+import type { TClipWizardConfigResponse } from 'librechat-data-provider';
 import { clipWizardProjectAtom, clipWizardStepAtom } from '~/store/clipWizard';
 import { useClipWizardConfigQuery } from '~/data-provider';
+import { useDefaultClipImages } from './useDraft';
 import { useClipWizardHistory } from './history';
 import { useClipProjectUrl } from './projectUrl';
 import { clipWizardErrorCode } from './errors';
@@ -15,6 +17,12 @@ import Render from './Render';
 import Notice from './Notice';
 import Steps from './Steps';
 import Topic from './Topic';
+
+/** Applies the images default once the config is known. */
+function DefaultImages({ config }: { config: TClipWizardConfigResponse }) {
+  useDefaultClipImages(config);
+  return null;
+}
 
 /** The clip builder page: a step-by-step wizard from topic to render. */
 export default function ClipWizard() {
@@ -42,6 +50,7 @@ export default function ClipWizard() {
   } else {
     body = (
       <>
+        <DefaultImages config={data} />
         {project ? <ProjectBar config={data} /> : null}
         <Steps />
         {step === 'topic' ? <Topic config={data} /> : null}

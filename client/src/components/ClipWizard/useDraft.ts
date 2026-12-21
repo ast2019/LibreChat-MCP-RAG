@@ -16,6 +16,8 @@ import {
   clipWizardVoiceIdAtom,
   clipWizardToneIdAtom,
   clipWizardBuildModeAtom,
+  DEFAULT_CLIP_WIZARD_IMAGES,
+  defaultClipWizardImages,
   projectSettingsOf,
   clipWizardScriptAtom,
   clipWizardScriptResultAtom,
@@ -28,7 +30,23 @@ import {
 } from '~/store/clipWizard';
 import { useDraftClipWizardMutation, useSaveClipProjectMutation } from '~/data-provider';
 import { clipWizardErrorCode, clipWizardScriptLimits } from './errors';
+import { useClipBuildMode } from './ModeCards';
 import { useClipWizardModel } from './Model';
+
+/**
+ * Starts the images source from what the server can do: archive photos when any stock source is
+ * enabled. Only the untouched default is replaced; a pick made in the settings (or loaded from a
+ * project) is a different object and stays.
+ */
+export function useDefaultClipImages(config: TClipWizardConfigResponse): void {
+  const [images, setImages] = useAtom(clipWizardImagesAtom);
+  const wanted = defaultClipWizardImages(config.imageSources);
+  useEffect(() => {
+    if (images === DEFAULT_CLIP_WIZARD_IMAGES && wanted !== DEFAULT_CLIP_WIZARD_IMAGES) {
+      setImages(wanted);
+    }
+  }, [images, wanted.source, setImages]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 /**
  * Writes the storyboard with the model from what the wizard holds in its atoms. The result lands
@@ -43,6 +61,7 @@ export function useClipWizardDraft(config: TClipWizardConfigResponse): {
   topicTooLong: boolean;
 } {
   const mode = useAtomValue(clipWizardModeAtom);
+  const buildMode = useClipBuildMode(config);
   const topic = useAtomValue(clipWizardTopicAtom);
   const script = useAtomValue(clipWizardScriptAtom);
   const settings = useAtomValue(clipWizardSettingsAtom);
@@ -106,6 +125,7 @@ export function useClipWizardDraft(config: TClipWizardConfigResponse): {
       },
       modelId,
       images,
+      buildMode,
     });
   };
 

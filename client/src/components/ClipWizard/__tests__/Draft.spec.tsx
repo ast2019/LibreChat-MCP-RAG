@@ -2,6 +2,9 @@ import { Provider, createStore } from 'jotai';
 import { MemoryRouter } from 'react-router-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
+  clipWizardBuildModeAtom,
+  DEFAULT_CLIP_WIZARD_IMAGES,
+  defaultClipWizardImages,
   clipWizardImagesAtom,
   clipWizardModelIdAtom,
   clipWizardSettingsConfirmedAtom,
@@ -68,6 +71,7 @@ describe('ClipWizard draft with AI', () => {
       settings: { aspectRatio: '9:16' },
       modelId: 'm1',
       images: { source: 'builtin' },
+      buildMode: 'storyboard',
     });
     expect(store.get(clipWizardStoryboardAtom)).toEqual(drafted);
     expect(store.get(clipWizardStepAtom)).toBe('storyboard');
@@ -86,6 +90,14 @@ describe('ClipWizard draft with AI', () => {
       modelId: 'm2',
       images: { source: 'openrouter', modelId: 'img-a', maxCredits: 20 },
     });
+  });
+
+  it('sends the build mode the user picked', () => {
+    mockDraft.mockImplementation(() => undefined);
+    const store = mount();
+    act(() => store.set(clipWizardBuildModeAtom, 'quick'));
+    write();
+    expect(mockDraft.mock.calls[0][0]).toMatchObject({ buildMode: 'quick' });
   });
 
   it('lists models by label only', () => {
@@ -139,5 +151,13 @@ describe('ClipWizard draft with AI', () => {
     act(() => store.set(clipWizardTopicAtom, 'ab'));
     expect(screen.getByRole('button', { name: 'com_clipwizard_draft_write' })).toBeDisabled();
     expect(mockDraft).not.toHaveBeenCalled();
+  });
+});
+
+describe('default images source', () => {
+  it('starts from archive photos when the server has a stock source, else the built-in default', () => {
+    expect(defaultClipWizardImages({ stockProviders: ['pexels'] })).toEqual({ source: 'stock' });
+    expect(defaultClipWizardImages({ stockProviders: [] })).toBe(DEFAULT_CLIP_WIZARD_IMAGES);
+    expect(defaultClipWizardImages(undefined)).toBe(DEFAULT_CLIP_WIZARD_IMAGES);
   });
 });

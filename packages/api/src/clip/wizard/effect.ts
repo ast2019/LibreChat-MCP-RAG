@@ -6,6 +6,7 @@ import type {
 import type { ClipWizardDeps, WizardErrorBody, WizardReply } from './types';
 import type { ClipImagePick, ClipImageRefusal } from '../images';
 import type { ServerRequest } from '~/types';
+import { enabledStockProviders } from '../stock';
 import { fail } from './types';
 
 /** Whether the deployment lets the wizard render AI images at all. */
@@ -122,4 +123,52 @@ export function resolveImages(
       stockAllowed: 0,
     },
   };
+}
+
+/** Drawn (SVG) pictures a draft may ask for when the clip has no photo source. */
+export const MAX_DRAFT_SVG_SCENES = 3;
+
+export interface DraftImages extends ResolvedImages {
+  /** SVG scenes the prompt may ask for (0 when photos or AI pictures cover it, or SVG is off) */
+  svgAllowed: number;
+}
+
+/**
+ * The picture rules for writing a draft, from what this deployment can really do now.
+ * - `effects`: no pictures at all; the animations carry the clip.
+ * - `stock` with at least one stock source enabled (a key set or keyless Openverse): the model
+ *   asks for photo search queries, up to `maxStockImages`; they are fetched when the clip renders.
+ * - `stock` with no source enabled, or `builtin` on a site without any: the model draws a few
+ *   SVG scenes instead, when the deployment allows SVG pictures.
+ * - `builtin` on a site that has stock stays picture-free: the user chose it.
+ * - AI picks and a missing pick follow `resolveImages`.
+ */
+export function resolveDraftImages(
+  req: ServerRequest,
+  config: TClipToolsConfig,
+  deps: Pick<ClipWizardDeps, 'images'>,
+  images: TClipWizardImages | undefined,
+  buildMode: 'storyboard' | 'effects' | 'quick' | undefined,
+  env: Record<string, string | undefined>,
+): { ok: true; value: DraftImages } | { ok: false; reply: WizardReply<WizardErrorBody> } {
+  if (buildMode === 'effects') {
+    const none = resolveImages(req, config, deps, { source: 'builtin' });
+    return none.ok ? { ok: true, value: { ...none.value, svgAllowed: 0 } } : none;
+  }
+  const stockOn = enabledStockProviders(config, env).length > 0;
+  const noPhotos = images?.source === 'stock' ? !stockOn : images?.source === 'builtin' && !stockOn;
+  if (noPhotos) {
+    const none = resolveImages(req, config, deps, { source: 'builtin' });
+    return none.ok
+      ? {
+          ok: true,
+          value: {
+            ...none.value,
+            svgAllowed: config.wizard.sceneImages.svg ? MAX_DRAFT_SVG_SCENES : 0,
+          },
+        }
+      : none;
+  }
+  const resolved = resolveImages(req, config, deps, images);
+  return resolved.ok ? { ok: true, value: { ...resolved.value, svgAllowed: 0 } } : resolved;
 }

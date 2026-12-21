@@ -75,7 +75,7 @@ const ACCOUNTS = {
           size: 4_683_087_332,
           details: { family: 'qwen2', parameter_size: '7.6B', quantization_level: 'Q4_K_M' },
         },
-        { name: 'gemma3:4b' },
+        { name: 'hivegpt-local' },
       ],
     },
   },
@@ -84,8 +84,8 @@ const ACCOUNTS = {
     data: {
       models: [
         {
-          name: 'gemma3:4b',
-          model: 'gemma3:4b',
+          name: 'hivegpt-local',
+          model: 'hivegpt-local',
           size: 6_000_000_000,
           size_vram: 5_200_000_000,
           expires_at: '2026-10-27T12:05:00Z',
@@ -277,7 +277,7 @@ describe('createServiceStatusService', () => {
       loadedKnown: true,
       models: [
         {
-          name: 'gemma3:4b',
+          name: 'hivegpt-local',
           loaded: true,
           sizeBytes: null,
           memoryBytes: 6_000_000_000,

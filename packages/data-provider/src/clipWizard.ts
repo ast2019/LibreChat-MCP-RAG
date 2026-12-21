@@ -473,6 +473,8 @@ export const clipWizardDraftRequestSchema = z.object({
   settings: clipWizardDraftSettingsSchema.default({}),
   modelId: z.string().min(1).max(100),
   images: clipWizardImagesSchema.optional(),
+  /** How the clip is made; it changes what the model writes. Absent is `storyboard` */
+  buildMode: z.enum(clipWizardBuildModes).optional(),
 });
 
 export type TClipWizardDraftRequest = z.infer<typeof clipWizardDraftRequestSchema>;

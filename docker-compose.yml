@@ -517,12 +517,19 @@ services:
           memory: ${SITE_MCP_MEMORY:-256m}
 
   # Local models (nothing leaves the server). CPU-only.
-  # - hivegpt-local: the "داخلی" chat for everyone, built from LOCAL_MODEL (gemma3:4b, ~4 GB).
+  # - hivegpt-local: the "داخلی" chat for everyone (and the Persian translation spec), built from
+  #   LOCAL_MODEL (huihui_ai/Qwen4-abliterated: Huihui Qwen4 abliterated, 35B MoE with 3B
+  #   active, ~36 GB download at Q4).
   # - hivegpt-uncensored: admin-only specs, built from LOCAL_MODEL_UNCENSORED
-  #   (huihui_ai/Qwen3.6-abliterated:35b: 35B MoE with 3B active, ~23 GB, about 22 GB of RAM
-  #   while loaded). Set LOCAL_MODEL_UNCENSORED=none to skip the download.
-  # One model is loaded at a time and unloaded after LOCAL_MODEL_KEEP_ALIVE of inactivity, so
-  # switching between them reloads (tens of seconds for the 32B/35B models).
+  #   (hf.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF:Q4_K_M: Qwen4-35B-A3B-Cyber, 3B active,
+  #   ~30.6 GB download). Set LOCAL_MODEL_UNCENSORED=none to skip the download.
+  # Each source is an Ollama library name or an `hf.co/{user}/{repo}:{quant}` GGUF reference;
+  # both work with `ollama pull` and `FROM`. A source that fails to pull is skipped and does
+  # not stop the other one.
+  # One model is loaded at a time (OLLAMA_MAX_LOADED_MODELS=1) and unloaded after
+  # LOCAL_MODEL_KEEP_ALIVE of inactivity, so switching between them reloads (tens of seconds).
+  # Old gemma3:4b and huihui_ai/Qwen3.6-abliterated:35b are no longer built; remove their
+  # downloads with the commands in docs/saas/DEPLOY_COOLIFY.md.
   #
   # Speed depends on the thread count matching the CPU limit. Ollama starts one thread per
   # visible vCPU (24 on the production VM) even when the container may only use a few of
@@ -550,9 +557,9 @@ services:
         build hivegpt-uncensored "$${LOCAL_MODEL_UNCENSORED}" "$${LOCAL_MODEL_UNCENSORED_CONTEXT}"
         wait
     environment:
-      LOCAL_MODEL: ${LOCAL_MODEL:-gemma3:4b}
-      LOCAL_MODEL_CONTEXT: ${LOCAL_MODEL_CONTEXT:-8192}
-      LOCAL_MODEL_UNCENSORED: ${LOCAL_MODEL_UNCENSORED:-huihui_ai/Qwen3.6-abliterated:35b}
+      LOCAL_MODEL: ${LOCAL_MODEL:-huihui_ai/Qwen4-abliterated}
+      LOCAL_MODEL_CONTEXT: ${LOCAL_MODEL_CONTEXT:-16384}
+      LOCAL_MODEL_UNCENSORED: ${LOCAL_MODEL_UNCENSORED:-hf.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF:Q4_K_M}
       LOCAL_MODEL_UNCENSORED_CONTEXT: ${LOCAL_MODEL_UNCENSORED_CONTEXT:-16384}
       LOCAL_MODEL_THREADS: ${LOCAL_MODEL_THREADS:-12}
       OLLAMA_KEEP_ALIVE: ${LOCAL_MODEL_KEEP_ALIVE:-30m}
@@ -565,8 +572,9 @@ services:
       resources:
         limits:
           cpus: ${LOCAL_MODEL_CPUS:-12}
-          # The 32B/35B models need ~20–22 GB while loaded; 32g leaves room for context.
-          memory: ${LOCAL_MODEL_MEMORY:-32g}
+          # One ~30-36 GB model is loaded at a time; 56g leaves room for the 16K context and
+          # the page cache (the host has ~120 GB, of which remotion uses 8 GB).
+          memory: ${LOCAL_MODEL_MEMORY:-56g}
 
   # Attached VM control plane. Declared here, not via `include`, because Coolify
   # never creates included services. Give ONLY codeapi_bridge a domain. The scheme

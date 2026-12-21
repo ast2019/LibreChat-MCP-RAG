@@ -463,6 +463,7 @@ export async function draftProjectPart(
     },
     modelId: body.data.modelId,
     ...(settings.images ? { images: settings.images } : {}),
+    ...(settings.mode ? { buildMode: settings.mode } : {}),
   });
   if (drafted.status !== 200) {
     return drafted as WizardReply<WizardErrorBody>;

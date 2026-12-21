@@ -2,6 +2,7 @@ import { logger } from '@librechat/data-schemas';
 import type { ClipModelSampleStore, ClipWizardDeps } from './types';
 import type { ServerRequest } from '~/types';
 import { getSafeErrorMetadata } from '~/utils/errors';
+import { isTextToImageModel } from './models';
 import { getClipConfig } from '../config';
 import { wizardImagesOn } from './effect';
 import { openWizard } from './access';
@@ -80,7 +81,10 @@ export function createModelSampler(now: () => number = () => Date.now()): ModelS
         return sample;
       }
     } catch (error) {
-      logger.error(`[clip] model sample store read failed model=${modelId}`, getSafeErrorMetadata(error));
+      logger.error(
+        `[clip] model sample store read failed model=${modelId}`,
+        getSafeErrorMetadata(error),
+      );
     }
     return null;
   }
@@ -137,7 +141,7 @@ export function createModelSampler(now: () => number = () => Date.now()): ModelS
       const sample = { mime: made.type, base64: made.buffer.toString('base64') };
       await store.save({ modelId, ...sample });
       memo.set(modelId, sample);
-    } catch (error) {
+    } catch {
       await failed('provider_failed', 'provider error');
     }
   }
@@ -154,7 +158,7 @@ export function createModelSampler(now: () => number = () => Date.now()): ModelS
         return;
       }
       const models = (deps.images.models?.(req) ?? []).filter(
-        (item) => item.source === 'openrouter',
+        (item) => item.source === 'openrouter' && isTextToImageModel(item),
       );
       for (const model of models) {
         if (await read(deps, model.id)) {

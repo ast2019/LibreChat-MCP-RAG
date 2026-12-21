@@ -202,6 +202,21 @@ describe('effects mode: config', () => {
   });
 });
 
+/** The same storyboard with a typed scene instead of the picture one: effects drafts have no pictures. */
+const draftBoard = {
+  ...board,
+  scenes: [
+    ...board.scenes.slice(0, 2),
+    {
+      type: 'list',
+      duration_sec: 4,
+      title: 'چه کنیم؟',
+      bullets: ['تعمیر شیر', 'دوش کوتاه'],
+      narration: 'شیر چکهکن را تعمیر کنید.',
+    },
+  ],
+};
+
 describe('effects mode: planner', () => {
   it('asks the model for a template and props per scene and returns them on the storyboard', async () => {
     const { wizard, fetchLlm } = setup([completion(JSON.stringify(planned))]);
@@ -221,6 +236,43 @@ describe('effects mode: planner', () => {
     expect(system).toContain('kinetic-title');
     expect(system).toMatch(/Never write HTML/);
     expect(sent.messages[1].content).toContain('هر قطره آب ارزش دارد.');
+  });
+
+  it('plans the animations right after an effects draft, so the clip renders without a click', async () => {
+    const { wizard, fetchLlm } = setup([
+      completion(JSON.stringify({ storyboard: draftBoard })),
+      completion(JSON.stringify(planned)),
+    ]);
+    const reply = await wizard.draft(
+      request({
+        topic: 'water',
+        modelId: 'fast',
+        buildMode: 'effects',
+        settings: { aspectRatio: '9:16' },
+      }),
+    );
+    expect(reply.status).toBe(200);
+    expect(fetchLlm).toHaveBeenCalledTimes(2);
+    const scenes = (reply.body as unknown as { storyboard: { scenes: Array<{ effect: unknown }> } })
+      .storyboard.scenes;
+    expect(scenes.map((s) => s.effect)).toEqual(planned.scenes);
+  });
+
+  it('keeps the plain draft when the animation planner fails', async () => {
+    const { wizard } = setup([
+      completion(JSON.stringify({ storyboard: draftBoard })),
+      { status: 500 },
+      { status: 500 },
+    ]);
+    const reply = await wizard.draft(
+      request({
+        topic: 'water',
+        modelId: 'fast',
+        buildMode: 'effects',
+        settings: { aspectRatio: '9:16' },
+      }),
+    );
+    expect(reply.status).toBe(200);
   });
 
   it('feeds invalid template ids, props and markup back to the model and accepts the fix', async () => {

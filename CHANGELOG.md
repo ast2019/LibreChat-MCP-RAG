@@ -7,6 +7,47 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.66] - 2026-12-21
+### Fixed
+- **Clip wizard: the three build modes now change the draft.** The client sends `buildMode`
+  (`storyboard`, `effects`, `quick`) with `POST /api/clip/wizard/draft` and the server adds per-mode rules
+  to the prompt (`MODE_RULES` in `packages/api/src/clip/wizard/prompt.ts`). Project parts keep the mode.
+- **Effects mode needs no hidden click.** After drafting in effects mode the server runs the effects planner
+  (`runEffectsPlan`) in the same request, so every scene already has its animation and the render is not blocked.
+  If the planner fails the draft is still returned and the user can plan again in the storyboard step.
+- **Drafts now contain pictures.** The default images source was always `builtin`, which forbade any `image`
+  field. The client now starts from `stock` when the server reports a stock source
+  (`defaultClipWizardImages`), and the server decides from runtime capability (`enabledStockProviders`), never
+  from a guessed key. With no stock source it asks for up to 3 drawn SVG scenes when
+  `clipTools.wizard.sceneImages.svg` is on. Effects mode writes no pictures.
+- **Image models that cannot make a sample are hidden.** Edit, vector, styles, panorama and
+  remove-background models (`krea/k3-edit`, `recraft/*-styles*`, `recraft/remove-background`,
+  `tencent/hy-world-2.1-panorama`) are dropped from the wizard list and from model samples, which removed the
+  `[clip] model sample failed` log lines on `GET /api/clip`.
+- The mode card hints and two stock labels no longer name provider hosts or promise a layout that did not exist.
+### Not changed
+- `[ensureBaseConfig] Loading base configuration...` repeating every few seconds is logged on a cache miss;
+  it was not changed here (no clear small fix). MCP OAuth failures for one user are out of scope.
+
+## [0.40.65] - 2026-12-21
+### Changed
+- **Local models are now Qwen4.** `hivegpt-local` is built from `huihui_ai/Qwen4-abliterated` (Huihui Qwen4
+  abliterated, 35B MoE with 3B active, ~36 GB download) and the admin-only `hivegpt-uncensored` from
+  `hf.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF:Q4_K_M` (~30.6 GB). Defaults in `docker-compose.yml` and
+  `.env.coolify.example` (`LOCAL_MODEL`, `LOCAL_MODEL_UNCENSORED`); `LOCAL_MODEL_CONTEXT` goes 8192 to 16384
+  and `LOCAL_MODEL_MEMORY` 32g to 56g. The endpoint `Local` has the same 16K context and the 1.6 / 8 price as the
+  admin models. The prices were measured on the previous 35B model and are kept until Qwen4's speed is measured
+  on the server. `OLLAMA_MAX_LOADED_MODELS=1` stays; a model that fails to pull does not stop the other.
+- **Persian translation uses `hivegpt-local`.** New spec `translate-fa` («مترجم فارسی») on endpoint `Local` with a
+  translation system prompt; no separate model is built or loaded.
+- Docs (`DEPLOY_COOLIFY.md`, `BILLING.md`, `ARCHITECTURE.md`, `IDEAS.md`) and the steering file describe the new models.
+### Removed
+- `gemma3:4b` and `huihui_ai/Qwen3.6-abliterated:35b` from the compose defaults, the yaml and the docs. After
+  deploying, free the old downloads once:
+  `docker exec -it <ollama> ollama rm hivegpt-local hivegpt-uncensored gemma3:4b huihui_ai/Qwen3.6-abliterated:35b`
+  (the two `hivegpt-*` models are rebuilt from the new sources on the next start). Unset `LOCAL_MODEL*` and
+  `LOCAL_MODEL_MEMORY` in Coolify if they still hold the old values.
+
 ## [0.40.64] - 2026-12-13
 ### Fixed
 - **Studio voices, route B: every recording failed with `bad_audio` (since 0.40.53).** The voices service called

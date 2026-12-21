@@ -1,12 +1,14 @@
 import { clipWizardEffectsPlanRequestSchema } from 'librechat-data-provider';
 import type {
+  TClipToolsConfig,
   TClipWizardEffectsPlanResponse,
   TClipWizardStoryboard,
 } from 'librechat-data-provider';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { EffectTemplate } from '../effects/types';
+import type { LlmParsed, LlmResult } from './llm';
 import type { ServerRequest } from '~/types';
-import type { LlmParsed } from './llm';
+import type { WizardModel } from './models';
 import { allowedEffectTemplates, effectProblems } from '../effects/validate';
 import { effectsAvailable } from '../config';
 import { findWizardModel } from './models';
@@ -122,6 +124,29 @@ export const plannerParser =
     return { ok: true, value: { ...storyboard, scenes: planned } };
   };
 
+/**
+ * Asks the model for a template and props for every scene of the storyboard. Null when no
+ * template is allowed or no model is wired. Shared by the effects endpoint and the effects draft.
+ */
+export async function runEffectsPlan(
+  req: ServerRequest,
+  deps: Pick<ClipWizardDeps, 'llm'>,
+  config: TClipToolsConfig,
+  model: WizardModel,
+  storyboard: TClipWizardStoryboard,
+  footage: boolean,
+): Promise<LlmResult<TClipWizardStoryboard> | null> {
+  const templates = allowedEffectTemplates(config, footage);
+  if (!deps.llm || templates.length === 0) {
+    return null;
+  }
+  return deps.llm.run(req, config, model, {
+    system: plannerSystem(templates),
+    turns: [{ role: 'user', content: plannerInput(storyboard) }],
+    parse: plannerParser(storyboard, templates),
+  });
+}
+
 /** POST effects: the model picks a template and props for every scene from its narration. */
 export async function planEffects(
   req: ServerRequest,
@@ -150,15 +175,10 @@ export async function planEffects(
   if (!model) {
     return fail('model_unavailable');
   }
-  const templates = allowedEffectTemplates(gate.config, footage === true);
-  if (templates.length === 0) {
+  const result = await runEffectsPlan(req, deps, gate.config, model, storyboard, footage === true);
+  if (!result) {
     return fail('unavailable');
   }
-  const result = await deps.llm.run(req, gate.config, model, {
-    system: plannerSystem(templates),
-    turns: [{ role: 'user', content: plannerInput(storyboard) }],
-    parse: plannerParser(storyboard, templates),
-  });
   if (!result.ok) {
     return fail(result.code);
   }
