@@ -7,6 +7,12 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.67] - 2026-12-21
+### Removed
+- **The `translate-fa` («مترجم فارسی») spec.** Translation is done in the normal «داخلی» chat on `hivegpt-local`
+  (Qwen4), so the extra option, its translation system prompt and its mentions in the docs and the steering file
+  are gone. The Qwen4 model swap is unchanged.
+
 ## [0.40.66] - 2026-12-21
 ### Fixed
 - **Clip wizard: the three build modes now change the draft.** The client sends `buildMode`
@@ -38,8 +44,8 @@ LibreChat versions are tracked separately in `package.json`.
   and `LOCAL_MODEL_MEMORY` 32g to 56g. The endpoint `Local` has the same 16K context and the 1.6 / 8 price as the
   admin models. The prices were measured on the previous 35B model and are kept until Qwen4's speed is measured
   on the server. `OLLAMA_MAX_LOADED_MODELS=1` stays; a model that fails to pull does not stop the other.
-- **Persian translation uses `hivegpt-local`.** New spec `translate-fa` («مترجم فارسی») on endpoint `Local` with a
-  translation system prompt; no separate model is built or loaded.
+- **Persian translation uses the normal local chat** (`hivegpt-local`, the «داخلی» spec); no separate model is
+  built or loaded and there is no dedicated translation spec (see 0.40.67).
 - Docs (`DEPLOY_COOLIFY.md`, `BILLING.md`, `ARCHITECTURE.md`, `IDEAS.md`) and the steering file describe the new models.
 ### Removed
 - `gemma3:4b` and `huihui_ai/Qwen3.6-abliterated:35b` from the compose defaults, the yaml and the docs. After
