@@ -142,6 +142,16 @@ export const clipWizardModelIdAtom = atom('');
 
 /** Where AI images come from, the image model and the user's own spending cap (credits) */
 export const DEFAULT_CLIP_WIZARD_IMAGES: TClipWizardImages = { source: 'builtin' };
+
+/**
+ * The images source a fresh clip starts with, from what the server can do now: archive photos
+ * when any stock source is enabled (whichever it is), else the built-in default. A source the
+ * user picked is never replaced; only the untouched default is.
+ */
+export const defaultClipWizardImages = (
+  sources: { stockProviders?: string[] } | undefined,
+): TClipWizardImages =>
+  (sources?.stockProviders?.length ?? 0) > 0 ? { source: 'stock' } : DEFAULT_CLIP_WIZARD_IMAGES;
 export const clipWizardImagesAtom = atom<TClipWizardImages>(DEFAULT_CLIP_WIZARD_IMAGES);
 
 /** Where each scene's picture comes from (svg, stock, ai or upload), kept across step switches */

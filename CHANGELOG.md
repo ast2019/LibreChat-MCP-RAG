@@ -7,6 +7,28 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.66] - 2026-12-21
+### Fixed
+- **Clip wizard: the three build modes now change the draft.** The client sends `buildMode`
+  (`storyboard`, `effects`, `quick`) with `POST /api/clip/wizard/draft` and the server adds per-mode rules
+  to the prompt (`MODE_RULES` in `packages/api/src/clip/wizard/prompt.ts`). Project parts keep the mode.
+- **Effects mode needs no hidden click.** After drafting in effects mode the server runs the effects planner
+  (`runEffectsPlan`) in the same request, so every scene already has its animation and the render is not blocked.
+  If the planner fails the draft is still returned and the user can plan again in the storyboard step.
+- **Drafts now contain pictures.** The default images source was always `builtin`, which forbade any `image`
+  field. The client now starts from `stock` when the server reports a stock source
+  (`defaultClipWizardImages`), and the server decides from runtime capability (`enabledStockProviders`), never
+  from a guessed key. With no stock source it asks for up to 3 drawn SVG scenes when
+  `clipTools.wizard.sceneImages.svg` is on. Effects mode writes no pictures.
+- **Image models that cannot make a sample are hidden.** Edit, vector, styles, panorama and
+  remove-background models (`krea/k3-edit`, `recraft/*-styles*`, `recraft/remove-background`,
+  `tencent/hy-world-2.1-panorama`) are dropped from the wizard list and from model samples, which removed the
+  `[clip] model sample failed` log lines on `GET /api/clip`.
+- The mode card hints and two stock labels no longer name provider hosts or promise a layout that did not exist.
+### Not changed
+- `[ensureBaseConfig] Loading base configuration...` repeating every few seconds is logged on a cache miss;
+  it was not changed here (no clear small fix). MCP OAuth failures for one user are out of scope.
+
 ## [0.40.65] - 2026-12-21
 ### Changed
 - **Local models are now Qwen4.** `hivegpt-local` is built from `huihui_ai/Qwen4-abliterated` (Huihui Qwen4

@@ -10,8 +10,10 @@ import type { ServerRequest } from '~/types';
 import { chatSystem, draftSystem, draftUser, scriptSystem, scriptUser } from './prompt';
 import { boardNarration, chatParser, draftParser, scriptDraftParser } from './board';
 import { planScript, scriptKept, scriptOutputTokens } from './script';
+import { resolveDraftImages, resolveImages } from './effect';
+import { effectsAvailable } from '../config';
 import { findWizardModel } from './models';
-import { resolveImages } from './effect';
+import { runEffectsPlan } from './planner';
 import { openWizard } from './access';
 import { fail } from './types';
 
@@ -40,7 +42,7 @@ export async function draftStoryboard(
 /** What a draft is made from: the user's request, or one part of a saved project. */
 export type DraftInput = Pick<
   TClipWizardDraftRequest,
-  'topic' | 'mode' | 'part' | 'modelId' | 'images'
+  'topic' | 'mode' | 'part' | 'modelId' | 'images' | 'buildMode'
 > & { settings: TClipWizardDraftRequest['settings'] };
 
 /** Writes one storyboard with the model; shared by the draft endpoint and project parts. */
@@ -66,17 +68,18 @@ export async function runDraft(
   if (!deps.llm) {
     return fail('unavailable');
   }
-  const { topic, settings, modelId, images } = input;
+  const { topic, settings, modelId, images, buildMode } = input;
   const model = findWizardModel(req, wizardConfig, modelId);
   if (!model) {
     return fail('model_unavailable');
   }
-  const resolved = resolveImages(req, wizardConfig, deps, images);
+  const env = deps.env ?? process.env;
+  const resolved = resolveDraftImages(req, wizardConfig, deps, images, buildMode, env);
   if (!resolved.ok) {
     return resolved.reply;
   }
-  const { config, allowed, stockAllowed } = resolved.value;
-  const imageAllowance = { ai: allowed, stock: stockAllowed };
+  const { config, allowed, stockAllowed, svgAllowed } = resolved.value;
+  const imageAllowance = { ai: allowed, stock: stockAllowed, svg: svgAllowed };
   const result = await deps.llm.run(
     req,
     wizardConfig,
@@ -87,6 +90,7 @@ export async function runDraft(
             config,
             { ...settings, targetDurationSec: plan.estimatedSec },
             imageAllowance,
+            buildMode,
           ),
           turns: [{ role: 'user', content: scriptUser(plan.text, plan.part) }],
           parse: scriptDraftParser(config, plan.text, settings.aspectRatio),
@@ -97,7 +101,7 @@ export async function runDraft(
           ),
         }
       : {
-          system: draftSystem(config, settings, imageAllowance),
+          system: draftSystem(config, settings, imageAllowance, buildMode),
           turns: [{ role: 'user', content: draftUser(topic) }],
           parse: draftParser(config, settings.aspectRatio),
         },
@@ -105,15 +109,29 @@ export async function runDraft(
   if (!result.ok) {
     return fail(result.code);
   }
+  let storyboard = result.value;
+  let credits = result.credits;
+  /**
+   * The effects mode picks an animation for every scene in the same step, so the clip can render
+   * without a manual click. When the planner fails the draft is still returned and the user can
+   * run it again from the storyboard step.
+   */
+  if (buildMode === 'effects' && effectsAvailable(wizardConfig, env)) {
+    const planned = await runEffectsPlan(req, deps, wizardConfig, model, storyboard, false);
+    if (planned?.ok) {
+      storyboard = planned.value;
+      credits += planned.credits;
+    }
+  }
   return {
     status: 200,
     body: {
-      storyboard: result.value,
-      credits: result.credits,
+      storyboard,
+      credits,
       ...(plan?.ok
         ? {
             script: {
-              keptPercent: Math.round(scriptKept(plan.text, boardNarration(result.value)) * 100),
+              keptPercent: Math.round(scriptKept(plan.text, boardNarration(storyboard)) * 100),
               estimatedSec: plan.estimatedSec,
               ...(plan.part ? { part: plan.part } : {}),
             },

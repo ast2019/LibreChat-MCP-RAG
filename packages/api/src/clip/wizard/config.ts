@@ -7,10 +7,10 @@ import type {
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
 import { CLIP_ASPECT_RATIOS, CLIP_MUSIC_CATEGORIES, CLIP_MUSIC_TRACKS } from '../scene';
+import { isTextToImageModel, listWizardModels, publicModels } from './models';
 import { allowedEffectTemplates } from '../effects/validate';
 import { CLIP_THEMES, CLIP_THEME_LABELS } from '../themes';
 import { enabledStockProviders, stockKey } from '../stock';
-import { listWizardModels, publicModels } from './models';
 import { enabledFootageSources } from '../footage';
 import { getMediaConfig } from '~/media/config';
 import { effectsAvailable } from '../config';
@@ -169,7 +169,7 @@ export async function getWizardConfig(
   const media = getMediaConfig(req.config);
   const capabilities: WizardCapabilities = {
     models: deps.llm ? publicModels(listWizardModels(req, gate.config)) : [],
-    imageModels: deps.images?.models?.(req) ?? [],
+    imageModels: (deps.images?.models?.(req) ?? []).filter(isTextToImageModel),
     speech: media?.speech != null,
     higgsfield: media?.higgsfield != null,
   };

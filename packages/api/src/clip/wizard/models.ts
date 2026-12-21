@@ -62,3 +62,17 @@ export function findWizardModel(
 export function publicModels(models: readonly WizardModel[]): TClipWizardModel[] {
   return models.map(({ id, label, group }) => ({ id, label, ...(group ? { group } : {}) }));
 }
+
+/**
+ * Image models that cannot write a picture from a scene description alone: they edit a picture
+ * that must be given, restyle or vectorize one, cut out a background, or make a 360 panorama.
+ * Sampling them fails (no input picture) and a clip scene cannot use them, so the wizard hides
+ * them. The marker is a whole word of the model id: `krea/k3-edit`, `recraft/recraft-v4-styles`,
+ * `recraft/recraft-v4-pro-vector`, `recraft/remove-background`, `tencent/hy-world-2.1-panorama`.
+ */
+const NOT_TEXT_TO_IMAGE =
+  /(?:^|[/\-_])(?:edit|inpaint|outpaint|upscale|vector|styles|panorama|remove-background)(?=$|[/\-_])/i;
+
+/** Whether an image model makes a picture from a description only. */
+export const isTextToImageModel = (model: { id: string }): boolean =>
+  !NOT_TEXT_TO_IMAGE.test(model.id);

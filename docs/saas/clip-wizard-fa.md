@@ -607,3 +607,27 @@ Mongo، Docker، مسیر موفق Higgsfield، و تعامل واقعی منو�
 2. `node scripts/check.mjs <out> <id> --captions` و همین با `--aspect 16:9`؛ فریم‌ها را ببینید.
 3. `node --test test/*.test.mjs`، سپس `node scripts/catalog.mjs` و آزمون‌های `packages/api` (`effects.spec.ts`).
 4. شناسه را به `clipTools.hyperframes.templates` در `config/librechat.saas.yaml` اضافه کنید.
+
+## سه راه ساخت واقعاً فرق دارند (۰.۴۰.۶۶)
+
+پیش از این کارت‌های «استوری‌بورد / افکت‌دار / سریع» روی نوشتن پیش‌نویس اثری نداشتند، چون حالت هرگز به سرور نمی‌رفت و همهٔ حالت‌ها یک پرامپت داشتند. حالا:
+
+- `POST draft` فیلد اختیاری `buildMode` (`storyboard` | `effects` | `quick`؛ نبودنش یعنی `storyboard`) می‌گیرد. `draftSystem` و `scriptSystem` در `packages/api/src/clip/wizard/prompt.ts` بر پایهٔ `MODE_RULES` قاعدهٔ همان حالت را اضافه می‌کنند. بخش‌های پروژه (`draftProjectPart`) حالت ذخیره‌شده را می‌فرستند.
+- **افکت‌دار:** بدون عکس. سرور بلافاصله بعد از نوشتن، برنامه‌ریز افکت‌ها (`runEffectsPlan` در `planner.ts`) را در همان درخواست اجرا می‌کند و هزینهٔ آن در `credits` جمع می‌شود. اگر برنامه‌ریز شکست بخورد پیش‌نویس بدون افکت برمی‌گردد و کاربر در مرحلهٔ استوری‌بورد «انتخاب انیمیشن» را می‌زند (مثل قبل). رندر دیگر منتظر کلیک پنهان نمی‌ماند.
+- **سریع:** قالب ثابت (هوک، ۳ تا ۴ صحنهٔ محتوا، فراخوان پایانی، ۵ تا ۶ صحنه) در پرامپت؛ صدای رایگان و اولین موسیقی را کارت انتخاب می‌کند و مرحلهٔ تنظیمات را رد می‌کند.
+- **استوری‌بورد:** هر صحنهٔ عینی تصویر می‌گیرد، در حد قاعدهٔ تصویر.
+
+### تصویر در پیش‌نویس
+
+منبع پیش‌فرض تصویر دیگر همیشه `builtin` نیست. کلاینت (`useDefaultClipImages` و `defaultClipWizardImages` در `client/src/store/clipWizard.ts`) اگر `imageSources.stockProviders` خالی نباشد با `stock` شروع می‌کند؛ انتخاب دستی کاربر هرگز عوض نمی‌شود. سرور (`resolveDraftImages` در `effect.ts`) از وضعیت لحظه‌ای (`enabledStockProviders`) تصمیم می‌گیرد و کلید خاصی (Pexels، Unsplash یا Pixabay) را فرض نمی‌کند:
+
+| وضعیت | پرامپت چه می‌خواهد |
+|---|---|
+| حالت افکت‌دار | هیچ تصویری |
+| دست‌کم یک منبع عکس فعال و منبع `stock` | جستجوی عکس تا `maxStockImages` صحنه |
+| هیچ منبع عکسی نیست و `clipTools.wizard.sceneImages.svg` روشن است | تا ۳ صحنهٔ SVG (`MAX_DRAFT_SVG_SCENES`) |
+| کاربر `builtin` را دستی گذاشته و منبع عکس هست | بدون تصویر |
+
+### مدل‌های تصویر بی‌فایده
+
+مدل‌های ویرایش، وکتور، استایل، پانوراما و حذف پس‌زمینه (`krea/k3-edit`، `recraft/recraft-v4-styles*`، `recraft/remove-background`، `tencent/hy-world-2.1-panorama`) بدون تصویر ورودی نمونه نمی‌سازند و در لاگ `[clip] model sample failed` می‌آوردند. `isTextToImageModel` در `models.ts` آن‌ها را از فهرست ویزارد و از نمونه‌سازی بیرون می‌گذارد.
