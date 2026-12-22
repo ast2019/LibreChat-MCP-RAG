@@ -1,4 +1,5 @@
 import { CLIP_EVENT_LIMIT, clearClipEvents, getClipEvents, recordClipEvent } from './diagnostics';
+import { getHyperframesDiagnostics } from './effects/probe';
 import { getRemotionDiagnostics } from './probe';
 
 const ENV = {
@@ -136,5 +137,87 @@ describe('getRemotionDiagnostics', () => {
     expect(d.workerLogs[0]).toMatchObject({ event: 'bundle.ready', data: '{"ms":9000}' });
     expect(d.clipEvents[0].data.code).toBe('timeout');
     expect(d.hints.join(' ')).toContain('Last clip problem');
+  });
+});
+
+describe('getHyperframesDiagnostics', () => {
+  beforeEach(clearClipEvents);
+  const HF_ENV = {
+    HYPERFRAMES_SERVICE_URL: 'http://hyperframes-worker.internal:3300',
+    HYPERFRAMES_SERVICE_TOKEN: 'h'.repeat(40),
+  };
+  const on = { hyperframes: { enabled: true, templates: ['counter', 'steps'] } } as never;
+
+  it.each([
+    [
+      'switched off',
+      { hyperframes: { enabled: false, templates: ['a'] } },
+      HF_ENV,
+      /enabled is false/,
+    ],
+    [
+      'no templates',
+      { hyperframes: { enabled: true, templates: [] } },
+      HF_ENV,
+      /templates is empty/,
+    ],
+    ['url missing', on, { HYPERFRAMES_SERVICE_TOKEN: 'h'.repeat(40) }, /URL is not set/],
+    [
+      'token short',
+      on,
+      { HYPERFRAMES_SERVICE_URL: 'http://x:1', HYPERFRAMES_SERVICE_TOKEN: 'short' },
+      /shorter than 32/,
+    ],
+    ['token missing', on, { HYPERFRAMES_SERVICE_URL: 'http://x:1' }, /TOKEN is missing/],
+  ])('says why it is off: %s', async (_name, config, env, reason) => {
+    const fetchImpl = jest.fn();
+    const d = await getHyperframesDiagnostics({
+      config: config as never,
+      env,
+      fetch: fetchImpl as never,
+    });
+    expect(d.configured).toBe(false);
+    expect(d.reason).toMatch(reason);
+    expect(d.hints.join(' ')).toMatch(/hidden/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('reads health, status and logs with the bearer token and keeps only the host', async () => {
+    const seen: Record<string, string | undefined> = {};
+    const fetchImpl = jest.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      seen[path] = (init?.headers as Record<string, string> | undefined)?.Authorization;
+      if (path === '/health') return json(200, { ok: true });
+      if (path === '/status') {
+        return json(200, {
+          waiting: 0,
+          maxQueue: 4,
+          templates: [{ id: 'counter' }, { id: 'steps' }],
+        });
+      }
+      return json(200, { entries: [{ id: 1, level: 'info', event: 'job.done', jobId: 'j1' }] });
+    }) as unknown as typeof fetch;
+    recordClipEvent({ event: 'effects.plan', level: 'warn', code: 'provider_failed' });
+    recordClipEvent({ event: 'tool.invoked' });
+    const d = await getHyperframesDiagnostics({ config: on, env: HF_ENV, fetch: fetchImpl });
+    expect(d.configured).toBe(true);
+    expect(d.urlHost).toBe('hyperframes-worker.internal');
+    expect(d.health?.ok).toBe(true);
+    expect(d.workerLogs).toHaveLength(1);
+    expect(seen['/status']).toBe(`Bearer ${HF_ENV.HYPERFRAMES_SERVICE_TOKEN}`);
+    expect(seen['/logs']).toBe(`Bearer ${HF_ENV.HYPERFRAMES_SERVICE_TOKEN}`);
+    expect(d.clipEvents.map((e) => e.event)).toEqual(['effects.plan']);
+    expect(d.hints.join(' ')).toMatch(/Last effects problem/);
+    expect(JSON.stringify(d)).not.toContain(HF_ENV.HYPERFRAMES_SERVICE_TOKEN);
+  });
+
+  it('reports an unreachable worker', async () => {
+    const fetchImpl = jest.fn(async () => {
+      throw new Error('ECONNREFUSED');
+    }) as unknown as typeof fetch;
+    const d = await getHyperframesDiagnostics({ config: on, env: HF_ENV, fetch: fetchImpl });
+    expect(d.configured).toBe(true);
+    expect(d.health?.ok).toBe(false);
+    expect(d.hints.join(' ')).toMatch(/did not answer \/health/);
   });
 });

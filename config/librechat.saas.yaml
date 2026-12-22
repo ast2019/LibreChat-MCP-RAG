@@ -1255,10 +1255,13 @@ endpoints:
       baseURL: 'http://ollama:11434/v1'
       models:
         # Built by the ollama container from LOCAL_MODEL (huihui_ai/Qwen4-abliterated) with the
-        # thread count and context set; see docker-compose.yml. The Persian translation spec
-        # also uses this endpoint, so no second model is loaded.
+        # thread count and context set; see docker-compose.yml. Translation uses this normal chat too.
         default: ['hivegpt-local']
         fetch: false
+      # Thinking off: Ollama skips the reasoning phase for `reasoning_effort: none`, so the
+      # «داخلی» chat answers at once (same as LocalUncensored).
+      addParams:
+        reasoning_effort: 'none'
       tokenConfig:
         'hivegpt-local':
           prompt: 1.6
@@ -1682,27 +1685,6 @@ modelSpecs:
         endpoint: 'Local'
         model: 'hivegpt-local'
         modelLabel: 'داخلی'
-    # Persian translation on the same local model (endpoint Local, hivegpt-local): the system
-    # prompt below does the job a separate translation model used to (removed in 0.40.48), so
-    # no extra model is built or loaded.
-    - name: 'translate-fa'
-      privacy: 'local'
-      label: 'مترجم فارسی'
-      description: 'ترجمهٔ متن بین فارسی و زبانهای دیگر روی سرور خودمان؛ هیچ دادهای بیرون نمیرود'
-      group: 'لوکال'
-      iconURL: '/assets/logo.svg'
-      hideBadgeRow: true
-      preset:
-        endpoint: 'Local'
-        model: 'hivegpt-local'
-        modelLabel: 'مترجم'
-        promptPrefix: |
-          You are a professional translator between Persian (Farsi) and other languages.
-          If the user's text is Persian, translate it to English unless they name another target
-          language. If it is in any other language, translate it to natural, fluent Persian unless
-          they name another target. Keep the meaning, tone, formatting, numbers, names, code and
-          links unchanged. Use real half-spaces (ZWNJ) in Persian and no Arabic vowel marks.
-          Output only the translation, with no explanations, notes or quotation marks.
     # --- Admin only (`adminOnly`): never sent to other roles, and refused for them ---
     - name: 'local-uncensored'
       privacy: 'local'

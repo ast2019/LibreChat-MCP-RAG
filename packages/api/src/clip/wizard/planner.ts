@@ -13,6 +13,7 @@ import { allowedEffectTemplates, effectProblems } from '../effects/validate';
 import { effectsAvailable } from '../config';
 import { findWizardModel } from './models';
 import { openWizard } from './access';
+import { logWizardStep } from './log';
 import { extractJson } from './llm';
 import { isObj } from './board';
 import { fail } from './types';
@@ -135,16 +136,46 @@ export async function runEffectsPlan(
   model: WizardModel,
   storyboard: TClipWizardStoryboard,
   footage: boolean,
+  source: 'draft' | 'endpoint' = 'endpoint',
 ): Promise<LlmResult<TClipWizardStoryboard> | null> {
   const templates = allowedEffectTemplates(config, footage);
+  const scenes = Array.isArray(storyboard.scenes) ? storyboard.scenes.length : 0;
+  const fields = { source, model: model.id, scenes, templates: templates.length, footage };
   if (!deps.llm || templates.length === 0) {
+    logWizardStep(
+      'effects_plan',
+      'failed',
+      { ...fields, code: deps.llm ? 'no_templates' : 'no_llm' },
+      undefined,
+      'effects.plan',
+    );
     return null;
   }
-  return deps.llm.run(req, config, model, {
-    system: plannerSystem(templates),
-    turns: [{ role: 'user', content: plannerInput(storyboard) }],
-    parse: plannerParser(storyboard, templates),
-  });
+  logWizardStep('effects_plan', 'start', fields);
+  try {
+    const result = await deps.llm.run(req, config, model, {
+      system: plannerSystem(templates),
+      turns: [{ role: 'user', content: plannerInput(storyboard) }],
+      parse: plannerParser(storyboard, templates),
+    });
+    logWizardStep(
+      'effects_plan',
+      result.ok ? 'ok' : 'failed',
+      result.ok ? { ...fields, credits: result.credits } : { ...fields, code: result.code },
+      undefined,
+      'effects.plan',
+    );
+    return result;
+  } catch (error) {
+    logWizardStep(
+      'effects_plan',
+      'failed',
+      { ...fields, code: 'exception' },
+      error,
+      'effects.plan',
+    );
+    throw error;
+  }
 }
 
 /** POST effects: the model picks a template and props for every scene from its narration. */

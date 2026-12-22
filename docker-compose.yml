@@ -538,8 +538,8 @@ services:
   # context sizes that librechat.saas.yaml's tokenConfig expects.
   # Keep LOCAL_MODEL_THREADS <= LOCAL_MODEL_CPUS, ideally the number of physical cores.
   ollama:
-    # Pinned: the digest :latest resolved to on 2026-11-22 (Docker Hub). Update the digest on purpose.
-    image: ollama/ollama:latest@sha256:ccc42bcd3d5fcf7ab0d532b300382154e1a4da56fc666bdb313b78ebdd912754
+    # Pinned: the digest :latest resolved to on 2026-12-21 (Docker Hub). Update the digest on purpose.
+    image: ollama/ollama:latest@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
     restart: unless-stopped
     entrypoint: ['/bin/sh', '-c']
     command:

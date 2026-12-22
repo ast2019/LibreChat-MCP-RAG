@@ -525,6 +525,50 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 - **پیش‌نمایش فریم‌ها در این حالت نیست.** مسیر `stills` فقط در Remotion است؛ اگر لازم شد کارگر افکت می‌تواند یک فریم هر صحنه را با `--start/--end` بدهد.
 - **کار استوری‌بورد با شکست کارگر شارژ صدا را نگه می‌دارد** (قاعدهٔ قبلی)، ولی کار افکت‌دار برمی‌گرداند. مالک تصمیم بگیرد که قاعدهٔ استوری‌بورد هم یکی شود یا نه.
 
+### نقشهٔ ۳۷ بلوک audit به قالبها (۰.۴۰.۷۰)
+
+هر ۳۷ بلوک `upstream-audit.json` (کامیت `2c9e16fa2e29`) از قبل در `upstream` یکی از ۱۹ قالب آمده است. قالب تازه یا بلوک کنارگذاشتهشده نیست؛ آزمون `catalog.test.mjs` این را نگه میدارد.
+
+| بلوک | قالب | وضعیت |
+| --- | --- | --- |
+| `animated-bar-chart` | `bar-chart` | پوششدادهشده |
+| `aurora` | `gradient-message` | پوششدادهشده |
+| `badge-pop` | `keywords` | پوششدادهشده |
+| `bar-chart-race` | `bar-race` | پوششدادهشده |
+| `beat-timeline` | `timeline` | پوششدادهشده |
+| `blob` | `gradient-message` | پوششدادهشده |
+| `caption-pill-karaoke` | `kinetic-captions` | پوششدادهشده |
+| `caption-weight-shift` | `kinetic-captions` | پوششدادهشده |
+| `chart-story` | `line-chart` | پوششدادهشده |
+| `conic-progress-ring` | `donut-chart` | پوششدادهشده |
+| `count-up` | `counter` | پوششدادهشده |
+| `cta-close` | `end-card` | پوششدادهشده |
+| `cta-lockup` | `end-card` | پوششدادهشده |
+| `data-chart` | `bar-chart`, `donut-chart` | پوششدادهشده |
+| `directional-wipe` | `wipe` | پوششدادهشده |
+| `flowchart-vertical` | `steps` | پوششدادهشده |
+| `flowing-gradient` | `gradient-message` | پوششدادهشده |
+| `hw-box-label` | `marker-note` | پوششدادهشده |
+| `hw-callout-circle` | `marker-note` | پوششدادهشده |
+| `hw-underline` | `marker-note` | پوششدادهشده |
+| `line-by-line-slide` | `quote` | پوششدادهشده |
+| `lt-clean-bar` | `lower-third` | پوششدادهشده |
+| `lt-side-rule` | `lower-third` | پوششدادهشده |
+| `marker-checklist-card` | `steps` | پوششدادهشده |
+| `mesh-gradient` | `gradient-message` | پوششدادهشده |
+| `mk-line-graph` | `line-chart` | پوششدادهشده |
+| `mk-progress-stat` | `counter` | پوششدادهشده |
+| `nyt-graph` | `fact-sheet` | پوششدادهشده |
+| `onboarding-stepper-flow` | `steps` | پوششدادهشده |
+| `per-word-rise` | `kinetic-title` | پوششدادهشده |
+| `spring-pop` | `keywords` | پوششدادهشده |
+| `staggered-fade-up` | `kinetic-title` | پوششدادهشده |
+| `state-chip-rail` | `timeline` | پوششدادهشده |
+| `success-check` | `keywords` | پوششدادهشده |
+| `titlecard-calm` | `title-card` | پوششدادهشده |
+| `transitions-push` | `wipe` | پوششدادهشده |
+| `world-map` | `world-map` | پوششدادهشده |
+
 ### فاز 5: بقیه
 
 کارها: قالب‌های نیازمند فوتیج، به‌ویژه **کپشن متحرک روی ویدیوی کاربر** (`hf-captions-video`، ورودی از آپلود فاز 2 و زمان‌بندی کلمه)؛ `hf-code`، `hf-ui-mock` (پس از بازبینی علامت تجاری)، `hf-3d-product`، `hf-carousels`، `hf-explainer-styles`، `hf-flat-explainer`، `hf-site-intro`، `hf-pr-docs`، `hf-slides`، `hf-lottie-svg`.

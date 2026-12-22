@@ -4,6 +4,9 @@ const {
   selectShareLogLines,
   getRemotionDiagnostics,
   buildRemotionShareSection,
+  getClipConfig,
+  getHyperframesDiagnostics,
+  buildHyperframesShareSection,
 } = require('@librechat/api');
 const { getAppConfig } = require('~/server/services/Config');
 
@@ -114,6 +117,19 @@ async function buildDebugShareSnapshot() {
     notes.push('Could not collect the Remotion diagnostics.');
   }
 
+  let hyperframes;
+  try {
+    const appConfig = await getAppConfig({ baseOnly: true });
+    hyperframes = buildHyperframesShareSection(
+      await getHyperframesDiagnostics({ config: getClipConfig(appConfig) }),
+    );
+    notes.push(
+      'hyperframes: the effects mode (configured or why not, worker health, status with queue and templates, worker logs, effects clipEvents) and plain-language hints. Read hints first. Wizard steps log [clip] lines (draft, effects plan, render) in logs.',
+    );
+  } catch {
+    notes.push('Could not collect the effects (hyperframes) diagnostics.');
+  }
+
   return {
     ...(appVersion && { appVersion }),
     ...(librechatVersion && { librechatVersion }),
@@ -124,6 +140,7 @@ async function buildDebugShareSnapshot() {
     debugMode,
     ...(logs && { logs }),
     ...(remotion && { remotion }),
+    ...(hyperframes && { hyperframes }),
     notes,
   };
 }

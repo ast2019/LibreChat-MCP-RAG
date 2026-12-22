@@ -16,7 +16,9 @@ export type ClipEventName =
   | 'job.progress'
   | 'job.done'
   | 'job.failed'
-  | 'job.cancelled';
+  | 'job.cancelled'
+  | 'effects.plan'
+  | 'effects.render';
 
 export type ClipEventLevel = 'info' | 'warn' | 'error';
 

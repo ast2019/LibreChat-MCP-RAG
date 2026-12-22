@@ -6,12 +6,14 @@ import type { ServerRequest } from '~/types';
 import { effectsCheckScenes, parseEffects } from '../effects/validate';
 import { resolveImages, imageRefusalCode } from './effect';
 import { openWizard, renderAvailable } from './access';
+import { getSafeErrorMetadata } from '~/utils/errors';
 import { RemotionServiceError } from '../client';
 import { effectsAvailable } from '../config';
 import { projectLimits } from './projects';
 import { applyOwnVoice } from './ownVoice';
 import { parseClipInput } from '../scene';
 import { startClipJob } from '../start';
+import { logWizardStep } from './log';
 import { toIssue } from './validate';
 import { fail } from './types';
 
@@ -46,8 +48,33 @@ export async function startWizardRender(
   /** «افکت‌دار»: templates instead of pictures; the job goes to the effects worker */
   const effectsMode = settings.mode === 'effects';
   if (effectsMode && !effectsAvailable(gate.config, env)) {
+    logWizardStep(
+      'render',
+      'failed',
+      { mode: 'effects', code: 'unavailable' },
+      undefined,
+      'effects.render',
+    );
     return fail('unavailable');
   }
+  const buildMode = effectsMode ? 'effects' : 'storyboard';
+  const fields = {
+    mode: buildMode,
+    scenes: Array.isArray(storyboard.scenes) ? storyboard.scenes.length : 0,
+    project: project?.id,
+  };
+  /** Logs a refusal with its stable code only, then answers with it */
+  const refuse = <T extends WizardReply<WizardErrorBody>>(reply: T, code: string): T => {
+    logWizardStep(
+      'render',
+      'failed',
+      { ...fields, code },
+      undefined,
+      effectsMode ? 'effects.render' : undefined,
+    );
+    return reply;
+  };
+  logWizardStep('render', 'start', fields);
   const userId = String((req.user as { id?: string } | undefined)?.id ?? '');
   /** A part of a project is checked before anything is held or charged; other users' projects are 404 */
   if (project) {
@@ -56,16 +83,16 @@ export async function startWizardRender(
       : null;
     const ownedPart = owned?.parts.find((part) => part.index === project.part);
     if (!ownedPart) {
-      return fail('not_found');
+      return refuse(fail('not_found'), 'not_found');
     }
     if (ownedPart.status === 'rendering') {
-      return fail('busy');
+      return refuse(fail('busy'), 'busy');
     }
   }
   /** An effects clip shows no scene pictures, so none is made, fetched or charged */
   const resolved = resolveImages(req, gate.config, deps, effectsMode ? undefined : settings.images);
   if (!resolved.ok) {
-    return resolved.reply;
+    return refuse(resolved.reply, resolved.reply.body.error.code);
   }
   const { config, pick, capCredits } = resolved.value;
   /** The user's own voice replaces TTS entirely: the file sets the scene lengths, nothing is spoken or charged */
@@ -80,7 +107,7 @@ export async function startWizardRender(
       )
     : undefined;
   if (own && !own.ok) {
-    return fail(own.code);
+    return refuse(fail(own.code), own.code);
   }
   const ownScenes = own ? { scenes: own.scenes } : {};
   const audio = own ? { mode: 'upload', file_id: own.fileId } : voiceAudio(settings);
@@ -100,13 +127,13 @@ export async function startWizardRender(
   };
   const checked = parseClipInput(input, config);
   if ('errors' in checked) {
-    return fail('invalid_storyboard', checked.errors.map(toIssue));
+    return refuse(fail('invalid_storyboard', checked.errors.map(toIssue)), 'invalid_storyboard');
   }
   let parsed = checked;
   if (effectsMode) {
     const effects = parseEffects(storyboard.scenes, config);
     if (!effects.ok) {
-      return fail('invalid_storyboard', effects.errors.map(toIssue));
+      return refuse(fail('invalid_storyboard', effects.errors.map(toIssue)), 'invalid_storyboard');
     }
     parsed = { ...checked, engine: 'hyperframes', effects: effects.effects, images: [] };
   }
@@ -134,8 +161,22 @@ export async function startWizardRender(
           logger.error('[clip] recording the render on the project failed', error);
         }
       }
+      logWizardStep(
+        'render',
+        'ok',
+        { ...fields, job: started.job.id },
+        undefined,
+        effectsMode ? 'effects.render' : undefined,
+      );
       return { status: 200, body: { jobId: started.job.id } };
     }
+    logWizardStep(
+      'render',
+      'failed',
+      { ...fields, code: started.code },
+      undefined,
+      effectsMode ? 'effects.render' : undefined,
+    );
     switch (started.code) {
       case 'busy_parallel':
       case 'busy_per_user':
@@ -150,7 +191,14 @@ export async function startWizardRender(
         return fail('unavailable');
     }
   } catch (error) {
-    logger.error('[clip] wizard render start failed', error);
+    logger.error('[clip] wizard render start failed', getSafeErrorMetadata(error));
+    logWizardStep(
+      'render',
+      'failed',
+      { ...fields, code: error instanceof RemotionServiceError ? error.code : 'exception' },
+      error,
+      effectsMode ? 'effects.render' : undefined,
+    );
     return fail(error instanceof RemotionServiceError ? 'provider_failed' : 'server_error');
   }
 }

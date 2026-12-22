@@ -7,6 +7,31 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.70] - 2026-12-21
+### Added
+- **Audit of the 37 HyperFrames registry blocks against the 19 effects templates.** Every block in `deploy/hyperframes/upstream-audit.json` is already adapted by a template, so no new template was added and none was left out. A new test in `deploy/hyperframes/test/catalog.test.mjs` fails when a block is not attributed to any template.
+- Persian docs (`docs/saas/clip-wizard-fa.md`, `docs/saas/clip-engines-map-fa.md`): the block-to-template map and how effects mode uses HyperFrames (templates only, `footage: false`, `engine: 'hyperframes'` with `images: []`).
+
+## [0.40.69] - 2026-12-21
+### Added
+- **Debug share has a `hyperframes` section** next to `remotion`: whether the effects mode is on and why not
+  (config off, no templates, URL or token missing or short), worker health, status with queue and templates, worker
+  logs, effects events and plain hints. Secrets are masked and the section is kept under 40 KB.
+- **Wizard steps log `[clip]` lines** for the draft, the effects plan (in the draft and `POST effects`) and the
+  render start: ids, mode, scene count, model spec id and a stable error code only, never topic, narration or prompts.
+
+## [0.40.68] - 2026-12-21
+### Changed
+- **«داخلی» chat no longer thinks first.** The `Local` endpoint sends `reasoning_effort: none`, so Ollama
+  answers at once instead of running a slow reasoning phase. The admin-only uncensored endpoints are unchanged.
+- **Ollama image re-pinned** to the digest `:latest` resolves to today.
+
+## [0.40.67] - 2026-12-21
+### Removed
+- **The `translate-fa` («مترجم فارسی») spec.** Translation is done in the normal «داخلی» chat on `hivegpt-local`
+  (Qwen4), so the extra option, its translation system prompt and its mentions in the docs and the steering file
+  are gone. The Qwen4 model swap is unchanged.
+
 ## [0.40.66] - 2026-12-21
 ### Fixed
 - **Clip wizard: the three build modes now change the draft.** The client sends `buildMode`
@@ -38,8 +63,8 @@ LibreChat versions are tracked separately in `package.json`.
   and `LOCAL_MODEL_MEMORY` 32g to 56g. The endpoint `Local` has the same 16K context and the 1.6 / 8 price as the
   admin models. The prices were measured on the previous 35B model and are kept until Qwen4's speed is measured
   on the server. `OLLAMA_MAX_LOADED_MODELS=1` stays; a model that fails to pull does not stop the other.
-- **Persian translation uses `hivegpt-local`.** New spec `translate-fa` («مترجم فارسی») on endpoint `Local` with a
-  translation system prompt; no separate model is built or loaded.
+- **Persian translation uses the normal local chat** (`hivegpt-local`, the «داخلی» spec); no separate model is
+  built or loaded and there is no dedicated translation spec (see 0.40.67).
 - Docs (`DEPLOY_COOLIFY.md`, `BILLING.md`, `ARCHITECTURE.md`, `IDEAS.md`) and the steering file describe the new models.
 ### Removed
 - `gemma3:4b` and `huihui_ai/Qwen3.6-abliterated:35b` from the compose defaults, the yaml and the docs. After

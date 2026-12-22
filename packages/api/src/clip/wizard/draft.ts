@@ -4,9 +4,11 @@ import type {
   TClipWizardChatResponse,
   TClipWizardDraftRequest,
   TClipWizardDraftResponse,
+  TClipWizardStoryboard,
 } from 'librechat-data-provider';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
+import type { LlmResult } from './llm';
 import { chatSystem, draftSystem, draftUser, scriptSystem, scriptUser } from './prompt';
 import { boardNarration, chatParser, draftParser, scriptDraftParser } from './board';
 import { planScript, scriptKept, scriptOutputTokens } from './script';
@@ -14,6 +16,7 @@ import { resolveDraftImages, resolveImages } from './effect';
 import { effectsAvailable } from '../config';
 import { findWizardModel } from './models';
 import { runEffectsPlan } from './planner';
+import { logWizardStep } from './log';
 import { openWizard } from './access';
 import { fail } from './types';
 
@@ -80,33 +83,47 @@ export async function runDraft(
   }
   const { config, allowed, stockAllowed, svgAllowed } = resolved.value;
   const imageAllowance = { ai: allowed, stock: stockAllowed, svg: svgAllowed };
-  const result = await deps.llm.run(
-    req,
-    wizardConfig,
-    model,
-    plan?.ok
-      ? {
-          system: scriptSystem(
-            config,
-            { ...settings, targetDurationSec: plan.estimatedSec },
-            imageAllowance,
-            buildMode,
-          ),
-          turns: [{ role: 'user', content: scriptUser(plan.text, plan.part) }],
-          parse: scriptDraftParser(config, plan.text, settings.aspectRatio),
-          maxOutputTokens: scriptOutputTokens(
-            plan.text,
-            wizardConfig.wizard.llm.maxOutputTokens,
-            wizardConfig.wizard.llm.scriptMaxOutputTokens,
-          ),
-        }
-      : {
-          system: draftSystem(config, settings, imageAllowance, buildMode),
-          turns: [{ role: 'user', content: draftUser(topic) }],
-          parse: draftParser(config, settings.aspectRatio),
-        },
-  );
+  const fields = {
+    model: model.id,
+    mode: input.mode ?? 'topic',
+    buildMode,
+    part: input.part,
+  };
+  logWizardStep('draft', 'start', fields);
+  let result: LlmResult<TClipWizardStoryboard>;
+  try {
+    result = await deps.llm.run(
+      req,
+      wizardConfig,
+      model,
+      plan?.ok
+        ? {
+            system: scriptSystem(
+              config,
+              { ...settings, targetDurationSec: plan.estimatedSec },
+              imageAllowance,
+              buildMode,
+            ),
+            turns: [{ role: 'user', content: scriptUser(plan.text, plan.part) }],
+            parse: scriptDraftParser(config, plan.text, settings.aspectRatio),
+            maxOutputTokens: scriptOutputTokens(
+              plan.text,
+              wizardConfig.wizard.llm.maxOutputTokens,
+              wizardConfig.wizard.llm.scriptMaxOutputTokens,
+            ),
+          }
+        : {
+            system: draftSystem(config, settings, imageAllowance, buildMode),
+            turns: [{ role: 'user', content: draftUser(topic) }],
+            parse: draftParser(config, settings.aspectRatio),
+          },
+    );
+  } catch (error) {
+    logWizardStep('draft', 'failed', { ...fields, code: 'exception' }, error);
+    throw error;
+  }
   if (!result.ok) {
+    logWizardStep('draft', 'failed', { ...fields, code: result.code });
     return fail(result.code);
   }
   let storyboard = result.value;
@@ -117,12 +134,25 @@ export async function runDraft(
    * run it again from the storyboard step.
    */
   if (buildMode === 'effects' && effectsAvailable(wizardConfig, env)) {
-    const planned = await runEffectsPlan(req, deps, wizardConfig, model, storyboard, false);
+    const planned = await runEffectsPlan(
+      req,
+      deps,
+      wizardConfig,
+      model,
+      storyboard,
+      false,
+      'draft',
+    );
     if (planned?.ok) {
       storyboard = planned.value;
       credits += planned.credits;
     }
   }
+  logWizardStep('draft', 'ok', {
+    ...fields,
+    scenes: Array.isArray(storyboard.scenes) ? storyboard.scenes.length : 0,
+    credits,
+  });
   return {
     status: 200,
     body: {
