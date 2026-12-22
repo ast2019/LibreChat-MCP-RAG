@@ -7,6 +7,12 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.68] - 2026-12-21
+### Changed
+- **«داخلی» chat no longer thinks first.** The `Local` endpoint sends `reasoning_effort: none`, so Ollama
+  answers at once instead of running a slow reasoning phase. The admin-only uncensored endpoints are unchanged.
+- **Ollama image re-pinned** to the digest `:latest` resolves to today.
+
 ## [0.40.67] - 2026-12-21
 ### Removed
 - **The `translate-fa` («مترجم فارسی») spec.** Translation is done in the normal «داخلی» chat on `hivegpt-local`

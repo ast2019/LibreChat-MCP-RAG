@@ -1255,10 +1255,13 @@ endpoints:
       baseURL: 'http://ollama:11434/v1'
       models:
         # Built by the ollama container from LOCAL_MODEL (huihui_ai/Qwen4-abliterated) with the
-        # thread count and context set; see docker-compose.yml. The Persian translation spec
-        # also uses this endpoint, so no second model is loaded.
+        # thread count and context set; see docker-compose.yml. Translation uses this normal chat too.
         default: ['hivegpt-local']
         fetch: false
+      # Thinking off: Ollama skips the reasoning phase for `reasoning_effort: none`, so the
+      # «داخلی» chat answers at once (same as LocalUncensored).
+      addParams:
+        reasoning_effort: 'none'
       tokenConfig:
         'hivegpt-local':
           prompt: 1.6
