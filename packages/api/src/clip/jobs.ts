@@ -384,10 +384,13 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
       event,
       level: code === 'cancelled' ? 'info' : 'warn',
       jobId: job.id,
+      engine: engineOf(payload),
       code,
       reason,
     });
-    logger.warn(`[clip] ${event} job=${job.id} failure=${code}${reason ? ` reason=${reason}` : ''}`);
+    logger.warn(
+      `[clip] ${event} job=${job.id} failure=${code}${reason ? ` reason=${reason}` : ''}`,
+    );
   }
 
   /** Stops the worker's render; one retry, then the failure is logged and recorded. */
@@ -985,6 +988,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
       jobId: job.id,
       workerJobId: view.jobId,
       position: view.position,
+      engine: engineOf(job.payload ? payloadOf(job) : undefined),
     });
   }
 
@@ -1042,6 +1046,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
     recordClipEvent({
       event: 'job.done',
       jobId: job.id,
+      engine: engineOf(payload),
       bytes: buffer.length,
       durationSec: view.durationSec,
       renderMs: view.timings?.renderMs,

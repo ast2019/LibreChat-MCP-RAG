@@ -21,6 +21,8 @@ export { recordClipEvent, getClipEvents, clearClipEvents, CLIP_EVENT_LIMIT } fro
 export type { ClipEvent, ClipEventName } from './diagnostics';
 export { getRemotionDiagnostics } from './probe';
 export type { RemotionDiagnostics, RemotionWorkerLogLine } from './probe';
+export { getHyperframesDiagnostics } from './effects/probe';
+export type { HyperframesDiagnostics } from './effects/probe';
 export { createClipTools, clipFilename } from './tools';
 export { getClipAttachments } from './attachments';
 export { clipToolDefinitions } from './definitions';

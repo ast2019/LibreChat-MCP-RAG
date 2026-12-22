@@ -1,7 +1,8 @@
-import { logger, redactMessage } from '@librechat/data-schemas';
 import { createHash, randomBytes } from 'node:crypto';
+import { logger, redactMessage } from '@librechat/data-schemas';
 import type { TDebugLogLine } from 'librechat-data-provider';
 import type { Request, Response } from 'express';
+import type { HyperframesDiagnostics } from '~/clip/effects/probe';
 import type { RemotionDiagnostics } from '~/clip/probe';
 
 export const DEBUG_SHARE_DEFAULT_TTL_MS: number = 60 * 60 * 1000;
@@ -32,6 +33,8 @@ export type DebugShareSnapshot = {
   logs?: DebugShareLogs;
   /** Remotion worker diagnostics, every string masked (see {@link buildRemotionShareSection}) */
   remotion?: RemotionDiagnostics;
+  /** Effects (HyperFrames) worker diagnostics, every string masked (see {@link buildHyperframesShareSection}) */
+  hyperframes?: HyperframesDiagnostics;
   notes: string[];
 };
 
@@ -81,14 +84,18 @@ export function maskShareLogText(text: string): string {
     frames.push(maskFrame(location));
     return FRAME_SLOT(frames.length - 1);
   });
-  return redactMessage(shielded)
-    .replace(/\u0000frame(\d+)\u0000/g, (_, i: string) => frames[Number(i)] ?? '')
-    .replace(IPV4, '$1.$2.x.x')
-    .replace(IPV6, '$1:…')
-    .slice(0, SHARE_LINE_CHARS);
+  return (
+    redactMessage(shielded)
+      // eslint-disable-next-line no-control-regex -- NUL is the frame placeholder delimiter
+      .replace(/\u0000frame(\d+)\u0000/g, (_, i: string) => frames[Number(i)] ?? '')
+      .replace(IPV4, '$1.$2.x.x')
+      .replace(IPV6, '$1:…')
+      .slice(0, SHARE_LINE_CHARS)
+  );
 }
 
 export const DEBUG_SHARE_REMOTION_MAX_BYTES = 60_000;
+export const DEBUG_SHARE_HYPERFRAMES_MAX_BYTES = 40_000;
 
 function maskDeep<T>(value: T, depth = 0): T {
   if (typeof value === 'string') {
@@ -115,6 +122,27 @@ export function buildRemotionShareSection(
   diagnostics: RemotionDiagnostics,
   maxBytes: number = DEBUG_SHARE_REMOTION_MAX_BYTES,
 ): RemotionDiagnostics {
+  const masked = maskDeep(diagnostics);
+  const size = () => Buffer.byteLength(JSON.stringify(masked));
+  while (size() > maxBytes && (masked.workerLogs.length > 20 || masked.clipEvents.length > 20)) {
+    masked.workerLogs = masked.workerLogs.slice(Math.ceil(masked.workerLogs.length * 0.2));
+    masked.clipEvents = masked.clipEvents.slice(Math.ceil(masked.clipEvents.length * 0.2));
+  }
+  if (size() > maxBytes) {
+    masked.status = undefined;
+    masked.hints.push('The worker status was left out: it exceeded the size limit.');
+  }
+  return masked;
+}
+
+/**
+ * The `hyperframes` section of a share: every string masked, and kept under about 40 KB by
+ * dropping the oldest worker log lines and API clip events first.
+ */
+export function buildHyperframesShareSection(
+  diagnostics: HyperframesDiagnostics,
+  maxBytes: number = DEBUG_SHARE_HYPERFRAMES_MAX_BYTES,
+): HyperframesDiagnostics {
   const masked = maskDeep(diagnostics);
   const size = () => Buffer.byteLength(JSON.stringify(masked));
   while (size() > maxBytes && (masked.workerLogs.length > 20 || masked.clipEvents.length > 20)) {

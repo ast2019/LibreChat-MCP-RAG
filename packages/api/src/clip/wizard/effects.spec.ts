@@ -1,7 +1,9 @@
+import { logger } from '@librechat/data-schemas';
 import type { MediaJobCreateData, MediaJobRecord } from '@librechat/data-schemas';
 import type { SpeechProviderClient } from '~/speech/types';
 import type { MediaBilling } from '~/media/billing';
 import type { ServerRequest } from '~/types';
+import { clearClipEvents, getClipEvents } from '../diagnostics';
 import { createClipWizard, createWizardLlm } from './index';
 import { createClipNarrationService } from '../narration';
 import { EFFECT_TEMPLATES } from '../effects/catalog';
@@ -436,5 +438,84 @@ describe('effects mode: render and price', () => {
     expect(b.totalCredits).toBe(a.totalCredits);
     expect(b.items).toEqual(a.items);
     expect(b.render.durationSec).toBe(a.render.durationSec);
+  });
+});
+
+describe('effects mode: [clip] step logs', () => {
+  const lines = (spy: jest.SpyInstance) => spy.mock.calls.map((call) => JSON.stringify(call));
+  let info: jest.SpyInstance;
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    clearClipEvents();
+    info = jest.spyOn(logger, 'info').mockImplementation(() => logger);
+    warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('logs the draft and its effects plan with ids and counts, never the topic or narration', async () => {
+    const { wizard } = setup([
+      completion(JSON.stringify({ storyboard: draftBoard })),
+      completion(JSON.stringify(planned)),
+    ]);
+    await wizard.draft(
+      request({
+        topic: 'SECRET-TOPIC-TEXT',
+        modelId: 'fast',
+        buildMode: 'effects',
+        settings: { aspectRatio: '9:16' },
+      }),
+    );
+    const out = lines(info).join('\n');
+    expect(out).toContain('[clip] wizard.draft start model=fast mode=topic buildMode=effects');
+    expect(out).toContain('[clip] wizard.draft ok');
+    expect(out).toContain('scenes=3');
+    expect(out).toContain('[clip] wizard.effects_plan start source=draft model=fast scenes=3');
+    expect(out).toContain('[clip] wizard.effects_plan ok');
+    expect(out).not.toContain('SECRET-TOPIC-TEXT');
+    expect(out).not.toContain('هر قطره');
+    expect(getClipEvents().filter((e) => e.event === 'effects.plan')).toHaveLength(1);
+  });
+
+  it('logs a failed draft with a stable code only', async () => {
+    const { wizard } = setup([{ status: 500 }]);
+    await wizard.draft(
+      request({ topic: 'SECRET-TOPIC-TEXT', modelId: 'fast', settings: { aspectRatio: '9:16' } }),
+    );
+    const out = lines(warn).join('\n');
+    expect(out).toMatch(/\[clip\] wizard\.draft failed .*code=provider_failed/);
+    expect(out).not.toContain('SECRET-TOPIC-TEXT');
+  });
+
+  it('logs the effects plan failure and the unavailable mode with a code', async () => {
+    const { wizard } = setup([{ status: 500 }]);
+    await wizard.effects(request({ modelId: 'fast', storyboard: board }));
+    expect(lines(warn).join('\n')).toMatch(
+      /wizard\.effects_plan failed source=endpoint model=fast scenes=3 .*code=provider_failed/,
+    );
+    const events = getClipEvents().filter((e) => e.event === 'effects.plan');
+    expect(events[events.length - 1]?.data).toMatchObject({
+      state: 'failed',
+      code: 'provider_failed',
+    });
+    expect(JSON.stringify(events)).not.toContain('هر قطره');
+  });
+
+  it('logs render start and success, and a refusal code, without scene text', async () => {
+    const { wizard } = setup();
+    await wizard.render(
+      request({
+        storyboard: withEffects,
+        settings: { mode: 'effects', voiceId: 'fa-IR-DilaraNeural' },
+      }),
+    );
+    const ok = lines(info).join('\n');
+    expect(ok).toContain('[clip] wizard.render start mode=effects scenes=3');
+    expect(ok).toMatch(/wizard\.render ok mode=effects scenes=3 job=job-1/);
+    expect(ok).not.toContain('هر قطره');
+    await setup([], {
+      REMOTION_SERVICE_URL: ENV.REMOTION_SERVICE_URL,
+      REMOTION_SERVICE_TOKEN: ENV.REMOTION_SERVICE_TOKEN,
+    }).wizard.render(request({ storyboard: withEffects, settings: { mode: 'effects' } }));
+    expect(lines(warn).join('\n')).toContain('wizard.render failed mode=effects code=unavailable');
   });
 });

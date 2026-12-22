@@ -162,4 +162,26 @@ describe('buildDebugShareSnapshot remotion', () => {
     expect(snapshot.remotion.configured).toBe(false);
     expect(snapshot.remotion.hints.join(' ')).toContain('REMOTION_SERVICE_URL');
   });
+
+  it('always has a hyperframes section; unconfigured says why', async () => {
+    const snapshot = await buildDebugShareSnapshot();
+    expect(snapshot.hyperframes.configured).toBe(false);
+    expect(snapshot.hyperframes.reason).toMatch(/enabled is false/);
+    expect(snapshot.notes.join(' ')).toMatch(/hyperframes:/);
+  });
+
+  it('probes the effects worker when configured and masks the section', async () => {
+    getAppConfig.mockResolvedValue({
+      config: { clipTools: { hyperframes: { enabled: true, templates: ['counter'] } } },
+    });
+    process.env.HYPERFRAMES_SERVICE_URL = 'http://hyperframes:3300';
+    process.env.HYPERFRAMES_SERVICE_TOKEN = 'h'.repeat(40);
+    const snapshot = await buildDebugShareSnapshot();
+    expect(snapshot.hyperframes).toMatchObject({
+      configured: true,
+      urlHost: 'hyperframes',
+      health: { ok: true },
+    });
+    expect(JSON.stringify(snapshot.hyperframes)).not.toContain('h'.repeat(40));
+  });
 });

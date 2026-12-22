@@ -1,5 +1,6 @@
 import {
   maskShareLogText,
+  buildHyperframesShareSection,
   selectShareLogLines,
   createDebugShareHandlers,
   createMemoryDebugShareStore,
@@ -144,7 +145,9 @@ describe('maskShareLogText stack frames', () => {
     expect(maskShareLogText('login failed for a.b@example.com at foo (file:///x.js:1:2)')).toBe(
       'login failed for [REDACTED_EMAIL] at foo (file:///x.js:1:2)',
     );
-    expect(maskShareLogText('at z (/home/john@example.com/app.js:1:2)')).not.toContain('john@example.com');
+    expect(maskShareLogText('at z (/home/john@example.com/app.js:1:2)')).not.toContain(
+      'john@example.com',
+    );
     expect(maskShareLogText('contact jöhn@example.com')).toBe('contact [REDACTED_EMAIL]');
   });
 
@@ -153,5 +156,33 @@ describe('maskShareLogText stack frames', () => {
     for (const line of [`at /v1/keys/${key}:443`, `at fetch (/v1/keys/${key}:443)`]) {
       expect(maskShareLogText(line)).not.toContain(key);
     }
+  });
+});
+
+describe('buildHyperframesShareSection', () => {
+  const base = {
+    configured: true,
+    allowedTemplates: 2,
+    workerLogs: [],
+    clipEvents: [],
+    hints: [],
+  };
+
+  it('masks secrets in every string', () => {
+    const token = 'a'.repeat(64);
+    const out = buildHyperframesShareSection({
+      ...base,
+      statusError: `failed Authorization: Bearer ${token} from 10.1.2.3`,
+      hints: [`sent Authorization: Bearer ${token}`],
+    });
+    expect(JSON.stringify(out)).not.toContain(token);
+    expect(JSON.stringify(out)).not.toContain('10.1.2.3');
+  });
+
+  it('keeps the section under its byte budget by dropping the oldest lines', () => {
+    const workerLogs = Array.from({ length: 150 }, (_, id) => ({ id, data: 'x'.repeat(300) }));
+    const out = buildHyperframesShareSection({ ...base, workerLogs }, 10_000);
+    expect(Buffer.byteLength(JSON.stringify(out))).toBeLessThanOrEqual(10_000);
+    expect(out.workerLogs[out.workerLogs.length - 1]?.id).toBe(149);
   });
 });

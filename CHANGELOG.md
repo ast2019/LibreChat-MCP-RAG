@@ -7,6 +7,14 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.69] - 2026-12-21
+### Added
+- **Debug share has a `hyperframes` section** next to `remotion`: whether the effects mode is on and why not
+  (config off, no templates, URL or token missing or short), worker health, status with queue and templates, worker
+  logs, effects events and plain hints. Secrets are masked and the section is kept under 40 KB.
+- **Wizard steps log `[clip]` lines** for the draft, the effects plan (in the draft and `POST effects`) and the
+  render start: ids, mode, scene count, model spec id and a stable error code only, never topic, narration or prompts.
+
 ## [0.40.68] - 2026-12-21
 ### Changed
 - **«داخلی» chat no longer thinks first.** The `Local` endpoint sends `reasoning_effort: none`, so Ollama
