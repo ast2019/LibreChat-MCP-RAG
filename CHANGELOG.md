@@ -7,6 +7,11 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.70] - 2026-12-21
+### Added
+- **Audit of the 37 HyperFrames registry blocks against the 19 effects templates.** Every block in `deploy/hyperframes/upstream-audit.json` is already adapted by a template, so no new template was added and none was left out. A new test in `deploy/hyperframes/test/catalog.test.mjs` fails when a block is not attributed to any template.
+- Persian docs (`docs/saas/clip-wizard-fa.md`, `docs/saas/clip-engines-map-fa.md`): the block-to-template map and how effects mode uses HyperFrames (templates only, `footage: false`, `engine: 'hyperframes'` with `images: []`).
+
 ## [0.40.69] - 2026-12-21
 ### Added
 - **Debug share has a `hyperframes` section** next to `remotion`: whether the effects mode is on and why not

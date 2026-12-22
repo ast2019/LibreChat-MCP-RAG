@@ -48,6 +48,12 @@ test('needsFootage of every template matches the audit rule on its own HTML and 
   }
 });
 
+test('every audited registry block is adapted by at least one template (none is left unattributed)', () => {
+  const adapted = new Set([...catalog.values()].flatMap((t) => t.upstream));
+  const missing = Object.keys(audit.rows).filter((id) => !adapted.has(id));
+  assert.deepEqual(missing, []);
+});
+
 test('no template carries a third-party brand or a hard-coded Latin label', () => {
   for (const t of catalog.values()) {
     assert.doesNotMatch(`${t.id} ${t.label} ${t.description} ${t.upstream.join(' ')}`, BRANDS, t.id);
