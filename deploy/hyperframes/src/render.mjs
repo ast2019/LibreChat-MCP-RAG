@@ -13,12 +13,12 @@ const FONT_FILES = ['Vazirmatn-Regular.ttf', 'Vazirmatn-Bold.ttf', 'Vazirmatn-Bl
 export const FPS = 30;
 
 export function fontDir(env = process.env) {
-  const candidates = [env.HF_FONT_DIR, path.join(ROOT, 'fonts'), path.join(ROOT, '..', 'remotion', 'public', 'fonts')];
+  const candidates = [env.HF_FONT_DIR, path.join(ROOT, 'fonts'), path.join(ROOT, '..', 'clip-assets', 'fonts')];
   return candidates.find((d) => d && FONT_FILES.every((f) => existsSync(path.join(d, f))));
 }
 
 export function musicDir(env = process.env) {
-  const candidates = [env.HF_MUSIC_DIR, path.join(ROOT, 'music'), path.join(ROOT, '..', 'remotion', 'public', 'music')];
+  const candidates = [env.HF_MUSIC_DIR, path.join(ROOT, 'music'), path.join(ROOT, '..', 'clip-assets', 'music')];
   return candidates.find((d) => d && existsSync(d));
 }
 

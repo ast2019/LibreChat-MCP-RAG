@@ -52,6 +52,7 @@ const upload = (fields: Record<string, string> = {}, file: Buffer = wav(20)): Re
 function setup(
   readUpload?: () => Promise<ReceivedUpload>,
   availableRoutes?: readonly ('a' | 'b')[],
+  extra: Partial<Parameters<typeof createStudioVoiceAdminHandlers>[0]> = {},
 ) {
   const db = fakeDb();
   const store = fakeStore();
@@ -72,6 +73,7 @@ function setup(
     background: (work) => pending.push(work),
     newId: () => `studio-${String(++n).padStart(8, '0')}`,
     ...(availableRoutes ? { availableRoutes } : {}),
+    ...extra,
   });
   const call = async (name: keyof typeof handlers, req: ServerRequest) => {
     const { res, out } = resOf();
@@ -156,6 +158,82 @@ describe('studio voice admin handlers', () => {
     });
     expect((await s.call('list', reqOf({}, { enabled: false }))).body).toMatchObject({
       enabled: false,
+    });
+  });
+
+  it('shows the base voice of route B, the app version and a rebuild after upgrade', async () => {
+    const rebuildAfterUpgrade = jest.fn(async () => []);
+    const s = setup(undefined, ['b'], { appVersion: '0.40.74', rebuildAfterUpgrade });
+    const id = await uploaded(s);
+    s.db.rows.set(id, {
+      ...s.db.rows.get(id)!,
+      routeB: { state: 'ready', autoRetryVersion: '0.40.74' },
+    });
+    const out = await s.call('list', reqOf());
+    expect(out.body).toMatchObject({
+      appVersion: '0.40.74',
+      voices: [{ id, routes: { b: { baseVoice: 'amir', autoRebuiltFor: '0.40.74' } } }],
+    });
+    await s.call('list', reqOf());
+    /** Once per process, in the background */
+    expect(rebuildAfterUpgrade).toHaveBeenCalledTimes(1);
+    expect(rebuildAfterUpgrade).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }));
+  });
+
+  it('keeps a base voice chosen at upload, changes it, and goes back to the gender default with null', async () => {
+    const s = setup(async () => upload({ gender: 'male', baseVoice: 'ganji' }));
+    const id = await uploaded(s);
+    expect((await s.call('get', withId(id))).body).toMatchObject({
+      baseVoice: 'ganji',
+      routes: { b: { baseVoice: 'ganji' } },
+    });
+    const cleared = await s.call('update', withId(id, { baseVoice: null }));
+    expect(cleared.body).toMatchObject({ routes: { b: { baseVoice: 'amir' } } });
+    expect((cleared.body as { baseVoice?: string }).baseVoice).toBeUndefined();
+    expect((await s.call('update', withId(id, { baseVoice: 'gyro' }))).status).toBe(400);
+    expect((await s.call('create', reqOf())).status).toBe(201);
+  });
+
+  it('refuses a base voice that is not bundled at upload', async () => {
+    const s = setup(async () => upload({ baseVoice: 'magnoliasis' }));
+    expect((await s.call('create', reqOf())).status).toBe(400);
+  });
+
+  it('rebuilds every failed route B at once and audits each', async () => {
+    const s = setup(undefined, ['b']);
+    const failed = await uploaded(s);
+    const ready = await uploaded(s);
+    s.db.rows.set(failed, {
+      ...s.db.rows.get(failed)!,
+      status: 'failed',
+      routeB: { state: 'failed', errorCode: 'rejected' },
+    });
+    s.db.rows.set(ready, { ...s.db.rows.get(ready)!, routeB: { state: 'ready' } });
+    const out = await s.call('rebuildFailed', reqOf());
+    expect(out).toMatchObject({ status: 202, body: { queued: [failed] } });
+    await Promise.all(s.pending);
+    expect(s.db.rows.get(failed)?.routeB.state).toBe('ready');
+    expect(s.audit).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: 'clip_voice.built',
+        metadata: { routes: 'b', bulk: true },
+      }),
+    );
+    expect((await s.call('rebuildFailed', reqOf({}, { enabled: false }))).status).toBe(403);
+    expect((await s.call('rebuildFailed', reqOf())).body).toEqual({ queued: [] });
+  });
+
+  it('answers the route B deep health', async () => {
+    const s = setup();
+    const out = await s.call('service', reqOf());
+    expect(out).toMatchObject({
+      status: 200,
+      body: {
+        ok: true,
+        engine: { torch: '2.6.0+cpu', checkpoint: true },
+        piper: { reachable: true },
+      },
     });
   });
 

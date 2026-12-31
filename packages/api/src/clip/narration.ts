@@ -16,6 +16,7 @@ import { createModelDiscovery, getTtsModel, usesPersianTts } from './tts/registr
 import { createSpeechProviderClient } from '~/speech/client';
 import { prepareNarrationText } from './tts/optimize';
 import { synthesizeTts } from './tts/synthesize';
+import { routeBText } from './studio/baseVoice';
 import { getBalanceConfig } from '~/app/config';
 import { mediaCredits } from '~/media/billing';
 import { authHeaders } from '~/speech/client';
@@ -173,9 +174,20 @@ const isStudio = (
   provider: 'elevenlabs' | 'selfhosted';
 } => voice.provider === 'elevenlabs' || voice.provider === 'selfhosted';
 
-/** Credits of speaking the chunks: each one is a speech call estimated on its own length. */
-const spoken = (text: string, voice: ClipNarrationVoice): string =>
-  !isStudio(voice) && usesPersianTts(voice) ? prepareNarrationText(text, voice.textMode) : text;
+/**
+ * The text a voice speaks. Persian TTS voices follow their `textMode`. Self-hosted studio voices
+ * (route B: a Piper base voice through espeak's Persian rules) always get the optimized Persian
+ * preparation (numbers, dates and times in words), since espeak reads raw digits badly; the hosted
+ * clone (route A) reads the text as written.
+ */
+const spoken = (text: string, voice: ClipNarrationVoice): string => {
+  if (voice.provider === 'selfhosted') {
+    return routeBText(text, voice.lang === 'en' ? 'en' : 'fa');
+  }
+  return !isStudio(voice) && usesPersianTts(voice)
+    ? prepareNarrationText(text, voice.textMode)
+    : text;
+};
 
 const estimateChunks = (
   s: { estimate: (voice: ClipNarrationVoice, length: number) => number },

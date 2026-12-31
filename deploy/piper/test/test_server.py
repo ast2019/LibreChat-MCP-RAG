@@ -89,6 +89,7 @@ class Piper(unittest.TestCase):
     def test_health(self):
         with urllib.request.urlopen(self.base + "/health", timeout=5) as response:
             self.assertEqual(response.status, 200)
+            self.assertEqual(json.loads(response.read()), {"ok": True, "voices": ["amir", "ganji"]})
 
     def test_voices_service_never_imports_piper(self):
         root = os.path.join(os.path.dirname(__file__), "..", "..", "voices")

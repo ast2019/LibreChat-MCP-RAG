@@ -2,10 +2,10 @@
 
 | Asset | Where | Source | License |
 | --- | --- | --- | --- |
-| Vazirmatn 33.003 (Regular, Bold, Black) | `public/fonts/Vazirmatn-*.ttf` | https://github.com/rastikerdar/vazirmatn (release v33.003) | SIL Open Font License 1.1, `public/fonts/Vazirmatn-OFL.txt` |
+| Vazirmatn 33.003 (Regular, Bold, Black) | shared `deploy/clip-assets/fonts/Vazirmatn-*.ttf`, copied into `public/fonts` by the Dockerfile | https://github.com/rastikerdar/vazirmatn (release v33.003) | SIL Open Font License 1.1, `Vazirmatn-OFL.txt` (see `deploy/clip-assets/LICENSES.md`) |
 | Inter 4.1 (Regular, Bold) and Inter Display ExtraBold | `public/fonts/Inter*.ttf` | https://github.com/rsms/inter (release v4.1) | SIL Open Font License 1.1, `public/fonts/Inter-OFL.txt` |
 | Tabler Icons 3.35.0, outline set (4,964 icons) | npm `@tabler/icons` (`tabler-nodes-outline.json`) | https://tabler.io/icons | MIT, © Paweł Kuna |
-| Background music: `ambient`, `pulse`, `cinematic`, `lofi`, `uplift`, `suspense`, `playful`, `warm` | `public/music/*.mp3`, and 15 s samples in `client/public/assets/clip-music/*.mp3` | synthesised by `scripts/music.mjs` in this repository (original, no third-party recordings or samples) | CC0 1.0, `public/music/LICENSE.md` |
+| Background music: `ambient`, `pulse`, `cinematic`, `lofi`, `uplift`, `suspense`, `playful`, `warm` | shared `deploy/clip-assets/music/*.mp3` (copied into `public/music` by the Dockerfile), and 15 s samples in `client/public/assets/clip-music/*.mp3` | synthesised by `scripts/music.mjs` in this repository (original, no third-party recordings or samples) | CC0 1.0, `deploy/clip-assets/music/LICENSE.md` |
 | Lucide icons 1.83.0 (`lucide-static`, resolved on demand as `lucide:name`) | npm `lucide-static` (`icon-nodes.json`) | https://lucide.dev | ISC |
 | Phosphor Icons 2.1.1, regular weight (`@phosphor-icons/core`, resolved on demand as `ph:name`) | npm `@phosphor-icons/core` (`assets/regular/*.svg`) | https://phosphoricons.com | MIT, © 2023 Phosphor Icons |
 | Remotion 4.0.544 (`remotion`, `@remotion/*`) | npm | https://www.remotion.dev | Remotion License: free for individuals and companies with up to 3 employees; larger companies need a company license (https://www.remotion.pro/license) |
@@ -35,7 +35,8 @@ stock image scene, as Pexels asks.
 ## Stock sources, illustrations and animations
 
 Machine-checked rule: every file under `public/` and `assets/` needs an entry in
-`assets/manifest.json` (source URL and a licence from CC0-1.0, PD, OFL-1.1, MIT, ISC), and
+`assets/manifest.json` (the shared Vazirmatn and music in `deploy/clip-assets` are checked against
+`deploy/clip-assets/LICENSES.md` instead) (source URL and a licence from CC0-1.0, PD, OFL-1.1, MIT, ISC), and
 `test/assets.test.mjs` fails on a file without one or an entry with another licence. The manifest
 sources are https://github.com/rastikerdar/vazirmatn, https://github.com/rsms/inter and
 https://creativecommons.org/publicdomain/zero/1.0/.

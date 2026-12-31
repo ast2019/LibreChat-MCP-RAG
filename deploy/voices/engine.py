@@ -7,9 +7,16 @@ wav pieces with ffmpeg and those are embedded.
 The library adds a WavMark watermark to every conversion (message "default"). It is switched
 off here: the converter is built by a ToneColorConverter subclass that skips the watermark model
 and add_watermark is a no-op, so wavmark is not installed. The OpenVoice licence (MIT) does not require the watermark.
+
+The checkpoint is loaded here rather than by upstream's load_ckpt, which calls
+load_state_dict(strict=False) and only prints missing keys: a checkpoint that does not fit the model
+would then convert to noise. Here any missing key fails the start (and the build, see smoke.py).
+The pinned checkpoint's pickle holds only OrderedDict, FloatStorage and _rebuild_tensor_v2, so it
+loads with torch.load(weights_only=True), the default since torch 2.6.
 """
 import os
 import sys
+from importlib import metadata
 
 from app import split_segments
 
@@ -34,8 +41,18 @@ class OpenVoiceEngine:
         self._torch = torch
         converter = CpuConverter(os.path.join(converter_dir, "config.json"), device="cpu")
         converter.add_watermark = lambda audio, message: audio
-        converter.load_ckpt(os.path.join(converter_dir, "checkpoint.pth"))
+        self.missing_keys = load_checkpoint(torch, converter, os.path.join(converter_dir, "checkpoint.pth"))
         self._converter = converter
+        self.checkpoint_loaded = True
+
+    def info(self):
+        """What /health?deep=1 reports: library versions and whether the checkpoint loaded."""
+        return {
+            "torch": _version("torch", self._torch),
+            "numpy": _version("numpy"),
+            "librosa": _version("librosa"),
+            "checkpoint": self.checkpoint_loaded,
+        }
 
     def embed(self, path, workdir):
         return self._converter.extract_se(split_segments(path, workdir))
@@ -54,3 +71,23 @@ class OpenVoiceEngine:
             output_path=output,
             message="",
         )
+
+
+def load_checkpoint(torch, converter, path):
+    """Loads the converter weights; raises when the checkpoint misses any key of the model."""
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    state = checkpoint["model"] if isinstance(checkpoint, dict) and "model" in checkpoint else checkpoint
+    missing, _unexpected = converter.model.load_state_dict(state, strict=False)
+    if missing:
+        raise RuntimeError(f"converter checkpoint misses {len(missing)} model keys")
+    return list(missing)
+
+
+def _version(name, module=None):
+    found = getattr(module, "__version__", None) if module is not None else None
+    if isinstance(found, str):
+        return found
+    try:
+        return metadata.version(name)
+    except metadata.PackageNotFoundError:
+        return None

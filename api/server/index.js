@@ -94,7 +94,7 @@ const { jwtLogin, ldapLogin, passportLogin } = require('~/strategies');
 const { startExpiredFileSweep } = require('./services/Files/process');
 const { startServiceStatusRefresh } = require('./services/ServiceStatus');
 const { startBrowserLogSync } = require('./services/Browser');
-const { getDebugCapture } = require('./services/Debug');
+const { startDebugBoot, debugRuntime, exitAfterDebugFlush } = require('./services/Debug');
 const { startMediaJobWorker } = require('./services/Media');
 const { startClipJobWorker } = require('./services/Clip');
 const { checkMigrations } = require('./services/start/migration');
@@ -280,7 +280,9 @@ const startServer = async () => {
   startExpiredFileSweep({ appConfig, loadAppConfig: getAppConfig });
   startServiceStatusRefresh();
   startBrowserLogSync();
-  getDebugCapture();
+  /* Debug mode: the log capture and this process start's record; not awaited */
+  startDebugBoot();
+  registerShutdownTask('debug store', () => debugRuntime.shutdown(), { priority: 50 });
   startMediaJobWorker();
   startClipJobWorker();
   // Register any programmatic tool-approval policy hooks declared in
@@ -384,6 +386,7 @@ const startServer = async () => {
 
   /* Middleware */
   app.use(requestContextMiddleware);
+  app.use(debugRuntime.requestMiddleware);
   app.use('/api/agents/chat', agentStartupIngressMiddleware);
   app.use(metricsMiddleware);
   app.use(noIndex);
@@ -679,7 +682,7 @@ process.on('uncaughtException', (err) => {
     return;
   }
 
-  process.exit(1);
+  exitAfterDebugFlush(1, err);
 });
 
 /**

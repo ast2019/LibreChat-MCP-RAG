@@ -10,9 +10,11 @@ import {
 } from 'librechat-data-provider';
 import type {
   TClipToolsConfig,
+  TClipStudioVoicesConfig,
   TStudioVoice,
   TStudioVoiceListResponse,
   TStudioVoiceErrorCode,
+  TStudioVoiceRebuildResponse,
 } from 'librechat-data-provider';
 import type { ClipStudioRoute, ClipStudioVoiceRecord } from '@librechat/data-schemas';
 import type { IncomingMessage } from 'node:http';
@@ -24,6 +26,8 @@ import type { StudioCatalog } from './catalog';
 import type { ServerRequest } from '~/types';
 import { getSafeErrorMetadata } from '~/utils/errors';
 import { isStudioProviderError } from './errors';
+import { rebuildFailedRouteB } from './rebuild';
+import { resolveBaseVoice } from './baseVoice';
 import { inspectRecording } from './upload';
 import { receiveUpload } from './multipart';
 import { buildStudioVoice } from './build';
@@ -66,6 +70,13 @@ export interface StudioAdminDeps extends StudioBuildDeps {
   /** Runs a build after the request is answered; failures are logged, never thrown */
   background?: (work: Promise<unknown>) => void;
   newId?: () => string;
+  /** The running app version, shown with the voices (route B is rebuilt once per version) */
+  appVersion?: string;
+  /**
+   * Queues route B again after an upgrade (see `rebuildRouteBAfterUpgrade`). The list runs it
+   * once per process, in the background, in case the start-up run had no config yet.
+   */
+  rebuildAfterUpgrade?: (config: TClipStudioVoicesConfig) => Promise<unknown>;
 }
 
 type Handler = (req: ServerRequest, res: Response) => Promise<unknown>;
@@ -81,11 +92,18 @@ export interface StudioAdminHandlers {
   unpublish: Handler;
   remove: Handler;
   audio: Handler;
+  /** `POST /rebuild-failed`: route B again for every failed voice */
+  rebuildFailed: Handler;
+  /** `GET /service`: the route B services' deep health */
+  service: Handler;
 }
 
 const iso = (value?: Date): string | undefined => (value ? value.toISOString() : undefined);
 
-export function toStudioVoice(voice: ClipStudioVoiceRecord): TStudioVoice {
+export function toStudioVoice(
+  voice: ClipStudioVoiceRecord,
+  config?: TClipStudioVoicesConfig,
+): TStudioVoice {
   return {
     id: voice.id,
     label: voice.label,
@@ -93,6 +111,7 @@ export function toStudioVoice(voice: ClipStudioVoiceRecord): TStudioVoice {
     gender: voice.gender,
     ...(voice.tone ? { tone: voice.tone } : {}),
     ...(voice.age ? { age: voice.age } : {}),
+    ...(voice.baseVoice ? { baseVoice: voice.baseVoice as TStudioVoice['baseVoice'] } : {}),
     status: voice.status,
     published: voice.published,
     chosenRoute: voice.chosenRoute,
@@ -112,6 +131,8 @@ export function toStudioVoice(voice: ClipStudioVoiceRecord): TStudioVoice {
         state: voice.routeB.state,
         ...(voice.routeB.errorCode ? { errorCode: voice.routeB.errorCode } : {}),
         hasSample: voice.hasSample.b,
+        ...(config ? { baseVoice: resolveBaseVoice(config, voice) } : {}),
+        ...(voice.routeB.autoRetryVersion ? { autoRebuiltFor: voice.routeB.autoRetryVersion } : {}),
       },
     },
     ...(voice.createdAt ? { createdAt: iso(voice.createdAt) } : {}),
@@ -195,13 +216,23 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
   const routeReady = (voice: ClipStudioVoiceRecord, route: ClipStudioRoute): boolean =>
     routeInfo(voice, route).state === 'ready' && voice.hasSample[route];
 
+  /** The list starts the upgrade rebuild once per process; the claim keeps it once per version */
+  let upgradeChecked = false;
+  const view = (voice: ClipStudioVoiceRecord, config: TClipToolsConfig): TStudioVoice =>
+    toStudioVoice(voice, config.studioVoices);
+
   return {
     list: guarded('list', async (_req, res, config) => {
       const settings = config.studioVoices;
+      if (!upgradeChecked && settings.enabled && deps.rebuildAfterUpgrade && isAvailable('b')) {
+        upgradeChecked = true;
+        background(deps.rebuildAfterUpgrade(settings));
+      }
       const body: TStudioVoiceListResponse = {
         enabled: settings.enabled,
         availableRoutes,
-        voices: (await deps.db.listClipStudioVoices()).map(toStudioVoice),
+        ...(deps.appVersion ? { appVersion: deps.appVersion } : {}),
+        voices: (await deps.db.listClipStudioVoices()).map((voice) => view(voice, config)),
         limits: {
           maxUploadMb: settings.maxUploadMb,
           minSeconds: settings.minSeconds,
@@ -230,6 +261,7 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
         gender: received.fields.gender,
         ...(received.fields.tone ? { tone: received.fields.tone } : {}),
         ...(received.fields.age ? { age: received.fields.age } : {}),
+        ...(received.fields.baseVoice ? { baseVoice: received.fields.baseVoice } : {}),
       });
       if (!meta.success || (meta.data.tone && !findClipTone(config, meta.data.tone))) {
         return fail(res, 'invalid_request');
@@ -269,16 +301,16 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
             bytes: info.bytes,
             durationSec: info.durationSec,
           });
-          return send(res, 201, toStudioVoice(created.voice));
+          return send(res, 201, view(created.voice, config));
         }
       }
       await deps.store.remove(fileName).catch(() => undefined);
       return fail(res, 'server_error');
     }),
 
-    get: guarded('get', async (req, res) => {
+    get: guarded('get', async (req, res, config) => {
       const voice = await load(req, res);
-      return voice ? send(res, 200, toStudioVoice(voice)) : undefined;
+      return voice ? send(res, 200, view(voice, config)) : undefined;
     }),
 
     update: guarded('update', async (req, res, config) => {
@@ -298,7 +330,7 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       await audited(req, 'clip_voice.updated', updated, {
         fields: Object.keys(patch.data).join(','),
       });
-      return send(res, 200, toStudioVoice(updated));
+      return send(res, 200, view(updated, config));
     }),
 
     build: guarded('build', async (req, res, config) => {
@@ -337,10 +369,10 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       );
       await audited(req, 'clip_voice.built', voice, { routes: claimed.join(',') });
       const fresh = (await deps.db.findClipStudioVoice(voice.id)) ?? voice;
-      return send(res, 202, toStudioVoice(fresh));
+      return send(res, 202, view(fresh, config));
     }),
 
-    choose: guarded('choose', async (req, res) => {
+    choose: guarded('choose', async (req, res, config) => {
       const voice = await load(req, res);
       const body = studioVoiceChooseSchema.safeParse(req.body);
       if (!voice) {
@@ -363,7 +395,7 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       }
       deps.catalog?.invalidate();
       await audited(req, 'clip_voice.route_chosen', updated, { route: body.data.route });
-      return send(res, 200, toStudioVoice(updated));
+      return send(res, 200, view(updated, config));
     }),
 
     publish: guarded('publish', async (req, res, config) => {
@@ -387,10 +419,10 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       }
       deps.catalog?.invalidate();
       await audited(req, 'clip_voice.published', updated, { route: voice.chosenRoute });
-      return send(res, 200, toStudioVoice(updated));
+      return send(res, 200, view(updated, config));
     }),
 
-    unpublish: guarded('unpublish', async (req, res) => {
+    unpublish: guarded('unpublish', async (req, res, config) => {
       const voice = await load(req, res);
       if (!voice) {
         return undefined;
@@ -401,7 +433,7 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       }
       deps.catalog?.invalidate();
       await audited(req, 'clip_voice.unpublished', updated);
-      return send(res, 200, toStudioVoice(updated));
+      return send(res, 200, view(updated, config));
     }),
 
     remove: guarded('remove', async (req, res) => {
@@ -472,5 +504,27 @@ export function createStudioVoiceAdminHandlers(deps: StudioAdminDeps): StudioAdm
       res.setHeader('Content-Type', sample.mime);
       return res.status(200).send(Buffer.from(sample.base64, 'base64'));
     }),
+
+    rebuildFailed: guarded('rebuildFailed', async (req, res, config) => {
+      if (!config.studioVoices.enabled) {
+        return fail(res, 'disabled');
+      }
+      if (!isAvailable('b')) {
+        return fail(res, 'route_unavailable');
+      }
+      const queued = await rebuildFailedRouteB(
+        { ...deps, background, onBuilt: () => deps.catalog?.invalidate() },
+        config.studioVoices,
+      );
+      for (const voice of queued) {
+        await audited(req, 'clip_voice.built', voice, { routes: 'b', bulk: true });
+      }
+      const body: TStudioVoiceRebuildResponse = { queued: queued.map((voice) => voice.id) };
+      return send(res, 202, body);
+    }),
+
+    service: guarded('service', async (_req, res) =>
+      send(res, 200, await deps.selfhosted.health()),
+    ),
   };
 }

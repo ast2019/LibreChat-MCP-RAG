@@ -646,9 +646,16 @@ export const adminDebugTrace = (traceId: string) =>
   `${adminDebug()}/traces/${encodeURIComponent(traceId)}`;
 export const adminDebugSystemLog = () => `${adminDebug()}/logs`;
 export const adminDebugShare = () => `${adminDebug()}/share`;
+export const adminDebugShares = () => `${adminDebug()}/shares`;
+export const adminDebugShareById = (id: string) =>
+  `${adminDebug()}/shares/${encodeURIComponent(id)}`;
+export const adminDebugReport = (params: Record<string, unknown> = {}) =>
+  `${adminDebug()}/report${buildQuery(params)}`;
 /** Studio voices («صداها»): recordings, the two build routes, the listening comparison and publishing */
 export const adminVoices = () => `${BASE_URL}/api/admin/voices`;
 export const adminVoice = (id: string) => `${adminVoices()}/${encodeURIComponent(id)}`;
+export const adminVoicesRebuildFailed = () => `${adminVoices()}/rebuild-failed`;
+export const adminVoicesService = () => `${adminVoices()}/service`;
 export const adminVoiceBuild = (id: string) => `${adminVoice(id)}/build`;
 export const adminVoiceChoose = (id: string) => `${adminVoice(id)}/choose`;
 export const adminVoicePublish = (id: string) => `${adminVoice(id)}/publish`;

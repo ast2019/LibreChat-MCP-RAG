@@ -323,8 +323,10 @@ services:
   # time by default; each job's frame concurrency follows the CPUs given here. Optional: set
   # PEXELS_API_KEY on the api for stock photos.
   remotion:
+    # Built from the repository root: the shared fonts and music come from deploy/clip-assets
     build:
-      context: ./deploy/remotion
+      context: .
+      dockerfile: deploy/remotion/Dockerfile
     restart: unless-stopped
     environment:
       REMOTION_SERVICE_TOKEN: ${SERVICE_HEX_64_REMOTION}
@@ -394,8 +396,9 @@ services:
 
   # Studio voices, route B («صدای استودیو», self-hosted on CPU): OpenVoice v2 moves the timbre of
   # base Persian speech to the recording the owner uploaded in the back office. It needs no
-  # network at run time (code, checkpoint and torch are in the image) and is called only by the
-  # api with its token. Leave its domain empty. Limits: VOICES_CPUS, VOICES_MEMORY, VOICES_THREADS
+  # network at run time (code, checkpoint and torch are in the image), but it is not isolated:
+  # like every service here it can reach out, so it is called only by the api with its token.
+  # VOICES_QUEUE_TIMEOUT_S (60) must stay below clipTools.studioVoices.selfhosted.timeoutSec. Leave its domain empty. Limits: VOICES_CPUS, VOICES_MEMORY, VOICES_THREADS
   # (torch threads), VOICES_MAX_CONCURRENT and VOICES_MAX_QUEUE. Recordings' speaker data lives on
   # the tmpfs and is rebuilt from the stored recording when the container restarts (see
   # deploy/voices/README.md).

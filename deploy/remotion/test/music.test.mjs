@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkEntry, sha256 } from '../scripts/musicManifest.mjs';
 import { MUSIC_TRACKS } from '../src/storyboard.mjs';
+import { sharedAssetsDir } from '../src/sharedAssets.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(path.join(root, 'music', 'manifest.json'), 'utf8'));
@@ -23,10 +24,12 @@ test('entries with an attribution licence or no licence are rejected', () => {
 });
 
 test('every bundled mp3 is in the manifest with a matching hash, and vice versa', () => {
-  const files = readdirSync(path.join(root, 'public', 'music')).filter((f) => f.endsWith('.mp3'));
+  /** Manifest `file` paths are relative to the shared folder (deploy/clip-assets; public/ in the image) */
+  const shared = sharedAssetsDir({});
+  const files = readdirSync(path.join(shared, 'music')).filter((f) => f.endsWith('.mp3'));
   assert.deepEqual(files.map((f) => f.slice(0, -4)).sort(), manifest.tracks.map((t) => t.id).sort());
   for (const t of manifest.tracks) {
-    assert.equal(sha256(readFileSync(path.join(root, t.file))), t.sha256, t.id);
+    assert.equal(sha256(readFileSync(path.join(shared, t.file))), t.sha256, t.id);
   }
 });
 

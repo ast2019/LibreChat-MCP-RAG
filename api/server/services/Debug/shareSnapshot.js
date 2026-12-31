@@ -8,16 +8,22 @@ const {
   getHyperframesDiagnostics,
   buildHyperframesShareSection,
   getHermesShareSection,
+  buildVoicesShareSection,
 } = require('@librechat/api');
 const { getAppConfig } = require('~/server/services/Config');
 
 /**
  * Sanitized diagnostics for AI paste codes: versions, service health and this process's recent
  * log lines (warnings and errors always; every line at the chosen level while debug mode is
- * on), redacted again for sharing. Never includes secrets, tokens, emails or full IPs.
+ * on), redacted again for sharing. Never includes secrets, tokens, emails or full IPs. The
+ * report (`createDebugRuntime`) adds the stored lines and the other sections on top.
+ * @param {object} deps
+ * @param {{ getState: () => Promise<{ enabled: boolean; level?: string }> }} deps.debugMode
+ * @param {() => { lines: object[] }} deps.getSystemLog
+ * @param {() => { lines: object[] }} deps.getProblemLog
  * @returns {Promise<object>}
  */
-async function buildDebugShareSnapshot() {
+async function buildDebugShareSnapshot({ debugMode: mode, getSystemLog, getProblemLog }) {
   const notes = [
     'Sanitized HiveGPT diagnostics. No secrets, JWT keys, bridge admin tokens, emails or full IPs.',
     'The link is rebuilt on every open, so it shows lines logged after it was made.',
@@ -87,7 +93,6 @@ async function buildDebugShareSnapshot() {
 
   let logs;
   try {
-    const { debugMode: mode, getSystemLog, getProblemLog } = require('~/server/services/Debug');
     const state = await mode.getState();
     debugMode = { enabled: state.enabled === true, ...(state.level && { level: state.level }) };
     logs = selectShareLogLines({
@@ -145,6 +150,19 @@ async function buildDebugShareSnapshot() {
     notes.push('Could not collect the Hermes diagnostics.');
   }
 
+  let voices;
+  try {
+    const { studioVoices } = require('~/server/services/Clip');
+    voices = buildVoicesShareSection(
+      await studioVoices.diagnostics(await getAppConfig({ baseOnly: true })),
+    );
+    notes.push(
+      'voices: studio voices route B (voices and piper services: library versions, converter checkpoint, piper reachability), route B voices by state and failure code, and hints. Read hints first.',
+    );
+  } catch {
+    notes.push('Could not collect the studio voices (route B) diagnostics.');
+  }
+
   return {
     ...(appVersion && { appVersion }),
     ...(librechatVersion && { librechatVersion }),
@@ -157,6 +175,7 @@ async function buildDebugShareSnapshot() {
     ...(remotion && { remotion }),
     ...(hyperframes && { hyperframes }),
     ...(hermes && { hermes }),
+    ...(voices && { voices }),
     notes,
   };
 }

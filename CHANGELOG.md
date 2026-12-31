@@ -46,6 +46,83 @@ LibreChat versions are tracked separately in `package.json`.
 ### Not verified
 - Nothing ran in Docker here: the real Hermes process and its config keys, `read_only`, Coolify with
   `network_mode: none`, the shared unix sockets, and real RAM/CPU per instance. See the guide.
+## [0.40.75] - 2026-12-31
+### Changed
+- **Debug mode survives restarts and redeploys.** The switch lived in an in-memory cache (the api runs without
+  Redis), share links in process memory and the server log only in a 1,000-line buffer, so a restart turned debug
+  off, killed the link and lost every line. Now the switch, the links, the log lines and the process starts are in
+  Mongo (`DebugSetting`, `DebugShare`, `DebugLog`, `DebugBoot` in `packages/data-schemas`). Debug mode stays on until
+  an admin turns it off; a timed window is still possible.
+- **Share links stay valid while debug mode is on.** A link minted while it is on has no expiry of its own unless the
+  admin picks one (1 h, 24 h, 7 days) and ends when it is revoked or when debug mode is turned off. A link minted
+  while debug mode is off needs an expiry (one hour by default). Only the code's hash is looked up; the code is stored
+  encrypted so the admin tab can show and copy it again.
+- **One report for the whole system** at `/api/debug/share/<code>` (`packages/api/src/debug/report.ts`): a ranked
+  `problems` summary (severity, hint, where to look next) and sections for the app (version, uptime, memory, CPU,
+  event-loop lag, container limits, config by feature without values), restarts with their cause (deploy, restart,
+  crash, suspected OOM, killed), every dependency's health and latency (Mongo, Meilisearch, rag_api, Ollama with
+  installed and loaded models and the two required ones, SearXNG and the search providers, voices, piper, browser,
+  code bridge, sitemcp, OpenRouter key status, payment gateways), errors grouped by message pattern with routes,
+  counts, first and last seen and a sample request id, uncaught exceptions with stacks, HTTP 4xx and 5xx rates and
+  p50 and p95 by route with the slowest requests, and features (clip jobs per engine with failure codes, clip
+  events, studio voice builds, MCP connection and OAuth failures by server, model errors, model speed with tokens
+  per second, browser, billing, sign-in). The old fields (`remotion`, `hyperframes`, `codeBridge`, `logs`...) stay.
+- Filters on the link: `?since=2h|7d|<ISO>`, `?level=`, `?section=`, `?q=`, `?limit=` and `?cursor=` for older lines.
+  Probes run in parallel, each with a short limit (`debug.probeTimeoutMs`, 3 s), cached for `probeCacheSeconds`.
+- Every stored line carries the process start (`bootId`, version), so a restart is visible in the log.
+- MCP connection and OAuth log lines name their server (`serverName`), so the report can group them by server.
+- Redaction extended: Iranian mobile numbers, secret-named JSON fields and query parameters, long hex secrets,
+  GitHub and AWS keys; meta fields that may hold user text are dropped; config dumps are left out.
+- The admin «دیباگ» tab: the problems summary on top with the sections, the switch with «تا وقتی خاموشش کنم», the
+  process start time, and the share links with their expiry, copy and revoke.
+### Added
+- `debug` in `librechat.yaml` (`retentionDays`, `maxLogLines`, `probeTimeoutMs`, `probeCacheSeconds`,
+  `requiredLocalModels`); defaults 7 days, 100,000 lines, 3 s, 20 s, `hivegpt-local` and `hivegpt-uncensored`.
+- `GET /api/admin/debug/report`, `GET /api/admin/debug/shares`, `DELETE /api/admin/debug/shares/:id`.
+- Owner guide `docs/saas/debug-fa.md`.
+- Tests: `packages/data-schemas/src/methods/debugStore.spec.ts`, `packages/api/src/debug/persistent.spec.ts` (a second
+  runtime on the same database after a restart), `packages/api/src/debug/report.spec.ts`, more cases in
+  `debug.spec.ts` and the client `DebugPanel.spec.tsx`.
+## [0.40.74] - 2026-12-31
+### Fixed
+- **Studio voices route B builds again after an upgrade.** Every route B build failed from 0.40.53 to 0.40.63
+  (`bad_audio`, fixed in 0.40.64) and those voices stayed `failed`. On api start, and on the first open of
+  «صداها», a route B that failed with a code a newer version may have fixed (`rejected` for the service's 4xx such
+  as `bad_audio`, `unavailable` for `internal` or an unreachable service, `timeout`) is queued again, once per voice
+  per app version (`routeB.autoRetryVersion`, set by the atomic `claimClipStudioVoiceAutoRebuild`), audited as
+  `clip_voice.auto_rebuilt` (actor: system) and marked on the card. A «ساخت دوبارهٔ همه» button queues every
+  failed route B (`POST /api/admin/voices/rebuild-failed`).
+- `clipTools.studioVoices.selfhosted.timeoutSec` is read: each call carries it and sends it as
+  `X-Request-Timeout-Ms`; the voices service waits for a slot at most half of it. `VOICES_QUEUE_TIMEOUT_S` default
+  120 → 60, so the queue no longer outlasts the api's 120 s.
+- The voices service joins an ffmpeg tail under 1 s to the piece before it; a ~10 ms tail crashed OpenVoice's
+  reflect padding (`spectrogram_torch`). A recording under 0.1 s is `bad_audio`.
+- Route B text gets the same Persian preparation as the other Persian voices (numbers, dates, times and codes in
+  words), for the sample and for narration. It used to reach espeak raw.
+- Comments in the voices and piper Dockerfiles, `.env.coolify.example`, `.env.example`, compose and the voices
+  README no longer say the containers sit on an internal network (they have not since 0.40.63; the tokens protect them).
+### Changed
+- **torch is pinned** in `deploy/voices/Dockerfile` (`TORCH_VERSION=2.6.0`, CPU wheel; torchaudio is not installed,
+  nothing imports it), and the build runs `smoke.py --engine`: the converter checkpoint must load with no missing
+  key and convert a generated tone, so a broken image fails at build. The engine loads the checkpoint itself with
+  `weights_only=True` and refuses a missing model key (upstream's `load_ckpt` only printed them).
+- Route B's base voice is chosen per voice («صدای پایهٔ مسیر B», `baseVoice`), else by gender
+  (`selfhosted.baseVoiceByGender`), else `piperVoice`. No licence-clear female Persian Piper voice exists (`gyro`
+  and `magnoliasis` have no clear licence), so female voices stay on `amir` and the panel says so.
+- **Shared clip assets:** Vazirmatn (with its OFL) and the eight CC0 tracks moved (`git mv`) from
+  `deploy/remotion/public` to `deploy/clip-assets` with its `LICENSES.md`. Both engine Dockerfiles copy from there;
+  the storyboard image is now built from the repository root (`context: .`) and still puts the files in
+  `public/fonts` and `public/music`. In a checkout the storyboard worker bundles a merged copy
+  (`src/sharedAssets.mjs`). `deploy/remotion/.dockerignore` is gone (root context).
+### Added
+- `GET /health?deep=1` on the voices service (token): torch, numpy and librosa versions, checkpoint loaded, piper
+  reachable. Shown in «صداها» («بررسی سرویس», `GET /api/admin/voices/service`) and as the `voices` section of the
+  debug share with hints. The piper `/health` lists its voices.
+- Tests: `test/isolation.test.mjs` in both engines and a `verify:prod` check fail when an engine Dockerfile copies
+  from the other engine's folder; `routeB.spec.ts`, handler, narration, share and data-schemas specs; voices
+  pytest for the tail merge, deep health and queue wait; client tests for the new panel parts.
+- `docs/saas/studio-voices-fa.md`: route B's honest quality limit (base voice plus tone conversion is not a clone)
+  and the better path (fine-tune Piper on 30 to 60 minutes of recordings, or Mana-Persian-Piper as the base).
 
 ## [0.40.73] - 2026-12-31
 ### Changed

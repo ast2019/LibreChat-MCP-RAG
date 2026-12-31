@@ -84,7 +84,7 @@
   زیرنویس بیاید. `npm run verify:prod` و ساخت ایمیج بررسی می‌کنند که این فراخوانی با نسخهٔ پین‌شده جور باشد
   (`deploy/remotion/scripts/check_tts_api.py`). صدا و تصویرها از مسیر HTTP خود سرویس (`/media/...`) به Chromium می‌رسند.
 - فونت‌ها (وزیرمتن و Inter)، آیکون‌ها (Tabler) و سه موسیقی CC0 داخل ایمیج هستند؛ مجوز همه در
-  `deploy/remotion/LICENSES.md` آمده است.
+  `deploy/remotion/LICENSES.md` آمده است. وزیرمتن و موسیقی از نسخهٔ ۰٫۴۰٫۷۴ در پوشهٔ مشترک `deploy/clip-assets` هستند (مجوز در `deploy/clip-assets/LICENSES.md`) و Dockerfile هنگام ساخت آنها را در `public/fonts` و `public/music` ایمیج کپی می‌کند؛ پس ایمیج از ریشهٔ مخزن ساخته می‌شود.
 
 ## اندازه‌گیری‌ها در sandbox (بدون Docker، Chromium خود Remotion)
 

@@ -178,6 +178,11 @@ export function runWithDebugRecorder<T>(recorder: DebugRecorder, fn: () => T): T
   return storage.run(recorder, fn);
 }
 
+/** Runs `fn` outside any trace, so background writes started from a request stay out of it. */
+export function outsideDebugTrace<T>(fn: () => T): T {
+  return storage.exit(fn);
+}
+
 /** The trace of the request this code runs for, when debug mode is recording it. */
 export function getDebugRecorder(): DebugRecorder | undefined {
   return storage.getStore();

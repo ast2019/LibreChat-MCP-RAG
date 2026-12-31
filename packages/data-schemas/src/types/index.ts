@@ -16,6 +16,7 @@ export * from './passkey';
 export * from './payment';
 export * from './browserSession';
 export * from './debugTrace';
+export * from './debugStore';
 export * from './mediaJob';
 export * from './clipVoiceSample';
 export * from './clipStudioVoice';

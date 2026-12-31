@@ -610,8 +610,32 @@ export function createAdminDebugShare(
   return request.post(endpoints.adminDebugShare(), body);
 }
 
+export function getAdminDebugShares(): Promise<dbg.TDebugShareListResponse> {
+  return request.get(endpoints.adminDebugShares());
+}
+
+export function revokeAdminDebugShare(id: string): Promise<{ revoked: boolean }> {
+  return request.delete(endpoints.adminDebugShareById(id));
+}
+
+export function getAdminDebugReport(
+  params: dbg.TDebugReportParams = {},
+): Promise<dbg.TDebugReport> {
+  return request.get(endpoints.adminDebugReport(params));
+}
+
 export function getAdminVoices(): Promise<sv.TStudioVoiceListResponse> {
   return request.get(endpoints.adminVoices());
+}
+
+/** Queues route B again for every voice whose route B failed. */
+export function rebuildFailedAdminVoices(): Promise<sv.TStudioVoiceRebuildResponse> {
+  return request.post(endpoints.adminVoicesRebuildFailed(), {});
+}
+
+/** The route B services' deep health (library versions, checkpoint, base voice service). */
+export function getAdminVoicesService(): Promise<sv.TStudioVoicesServiceHealth> {
+  return request.get(endpoints.adminVoicesService());
 }
 
 export function getAdminVoice(id: string): Promise<sv.TStudioVoice> {

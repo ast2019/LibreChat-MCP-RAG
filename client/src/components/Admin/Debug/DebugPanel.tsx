@@ -1,21 +1,29 @@
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DEBUG_LOG_LEVELS, DEBUG_MODE_MINUTES } from 'librechat-data-provider';
 import { Button, Dropdown, Input, Skeleton, Switch, useToastContext } from '@librechat/client';
-import {
-  DEBUG_LOG_LEVELS,
-  DEBUG_MODE_MINUTES,
-  DEBUG_MODE_DEFAULT_MINUTES,
+import type {
+  TDebugTrace,
+  TDebugProblem,
+  TDebugLogLine,
+  TDebugSeverity,
+  TDebugLogLevel,
+  TDebugShareSummary,
+  TDebugReportSection,
+  TDebugSectionStatus,
 } from 'librechat-data-provider';
-import type { TDebugLogLevel, TDebugTrace, TDebugLogLine } from 'librechat-data-provider';
 import type { TranslationKeys } from '~/hooks';
 import {
   useAdminDebugModeQuery,
   useAdminDebugTraceQuery,
+  useAdminDebugReportQuery,
   useAdminDebugTracesQuery,
+  useAdminDebugSharesQuery,
   useAdminDebugModeMutation,
+  useAdminDebugShareMutation,
   useAdminDebugSystemLogQuery,
   useAdminClearDebugTracesMutation,
-  useAdminDebugShareMutation,
+  useAdminRevokeDebugShareMutation,
 } from '~/data-provider';
 import { formatDateTime, formatNumber } from '~/components/Admin/Status/format';
 import { useLocalize } from '~/hooks';
@@ -177,20 +185,28 @@ function TraceDetail({ traceId, locale }: { traceId: string; locale: string }) {
   );
 }
 
+/** «Until turned off» is 0; the rest are minutes. */
+const DURATION_OPTIONS = [0, ...DEBUG_MODE_MINUTES];
+/** Share link expiry in hours; 0 keeps it until revoked (only while debug mode is on). */
+const SHARE_TTL_HOURS = [0, 1, 24, 168] as const;
+
 function DebugSwitch({ locale }: { locale: string }) {
   const localize = useLocalize();
   const { showToast } = useToastContext();
   const switchId = useId();
   const mode = useAdminDebugModeQuery();
   const update = useAdminDebugModeMutation();
-  const [minutes, setMinutes] = useState<number>(DEBUG_MODE_DEFAULT_MINUTES);
+  const [minutes, setMinutes] = useState<number>(0);
   const [level, setLevel] = useState<TDebugLogLevel>('debug');
   const enabled = mode.data?.enabled === true;
 
   const toggle = (next: boolean) =>
-    update.mutate(next ? { enabled: true, minutes, level } : { enabled: false }, {
-      onError: () => showToast({ status: 'error', message: localize('com_admin_save_error') }),
-    });
+    update.mutate(
+      next ? { enabled: true, level, ...(minutes > 0 && { minutes }) } : { enabled: false },
+      {
+        onError: () => showToast({ status: 'error', message: localize('com_admin_save_error') }),
+      },
+    );
 
   return (
     <section
@@ -230,12 +246,16 @@ function DebugSwitch({ locale }: { locale: string }) {
         </p>
       )}
 
-      {enabled && mode.data?.enabledUntil ? (
+      {enabled && mode.data ? (
         <p className="text-text-primary text-sm" data-testid="admin-debug-until">
-          {localize('com_admin_debug_on_until', {
-            0: formatDateTime(mode.data.enabledUntil, locale),
-            1: localize(LEVEL_KEYS[mode.data.level]),
-          })}
+          {mode.data.enabledUntil
+            ? localize('com_admin_debug_on_until', {
+                0: formatDateTime(mode.data.enabledUntil, locale),
+                1: localize(LEVEL_KEYS[mode.data.level]),
+              })
+            : localize('com_admin_debug_on_forever', {
+                0: localize(LEVEL_KEYS[mode.data.level]),
+              })}
         </p>
       ) : (
         !mode.isLoading &&
@@ -244,9 +264,12 @@ function DebugSwitch({ locale }: { locale: string }) {
             <Dropdown
               variant="compact"
               value={String(minutes)}
-              options={DEBUG_MODE_MINUTES.map((value) => ({
+              options={DURATION_OPTIONS.map((value) => ({
                 value: String(value),
-                label: localize('com_admin_debug_minutes', { 0: formatNumber(value, locale) }),
+                label:
+                  value === 0
+                    ? localize('com_admin_debug_until_off')
+                    : localize('com_admin_debug_minutes', { 0: formatNumber(value, locale) }),
               }))}
               onChange={(value) => setMinutes(Number(value))}
               ariaLabel={localize('com_admin_debug_duration')}
@@ -268,18 +291,49 @@ function DebugSwitch({ locale }: { locale: string }) {
           </div>
         )
       )}
+      {mode.data?.startedAt && (
+        <p className="text-text-secondary text-xs" data-testid="admin-debug-boot">
+          {localize('com_admin_debug_process_started', {
+            0: formatDateTime(mode.data.startedAt, locale),
+          })}
+        </p>
+      )}
       <p className="text-text-secondary text-xs">{localize('com_admin_debug_privacy')}</p>
     </section>
   );
 }
 
-function DebugShareCode() {
+function shareStateKey(share: TDebugShareSummary): TranslationKeys {
+  if (share.active) {
+    return 'com_admin_debug_share_active';
+  }
+  if (share.revokedReason === 'debug_off') {
+    return 'com_admin_debug_share_ended_off';
+  }
+  return share.revokedAt ? 'com_admin_debug_share_revoked' : 'com_admin_debug_share_expired';
+}
+
+function DebugShareLinks({ locale, debugOn }: { locale: string; debugOn: boolean }) {
   const localize = useLocalize();
   const { showToast } = useToastContext();
   const mint = useAdminDebugShareMutation();
-  const [share, setShare] = useState<{ code: string; url: string; expiresAt: string } | null>(
-    null,
-  );
+  const revoke = useAdminRevokeDebugShareMutation();
+  const list = useAdminDebugSharesQuery();
+  const [hours, setHours] = useState<number>(0);
+  /** A link without expiry needs debug mode on; while it is off the first choice is one hour */
+  const ttlHours = !debugOn && hours === 0 ? 1 : hours;
+  const options = SHARE_TTL_HOURS.filter((value) => debugOn || value !== 0);
+
+  const copy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast({ status: 'success', message: localize('com_ui_copied_to_clipboard') });
+    } catch {
+      showToast({ status: 'error', message: localize('com_ui_copy_failed') });
+    }
+  };
+
+  const shares = list.data?.shares ?? [];
 
   return (
     <section
@@ -291,60 +345,366 @@ function DebugShareCode() {
         <h3 id="admin-debug-share" className="text-text-primary text-sm font-medium">
           {localize('com_admin_debug_share_title')}
         </h3>
-        <p className="text-text-secondary text-xs">{localize('com_admin_debug_share_desc')}</p>
+        <p className="text-text-secondary text-xs">
+          {localize(debugOn ? 'com_admin_debug_share_desc_on' : 'com_admin_debug_share_desc_off')}
+        </p>
       </div>
-      <Button
-        size="compact"
-        disabled={mint.isLoading}
-        onClick={() =>
-          mint.mutate(
-            {},
-            {
-              onSuccess: (data) => {
-                setShare(data);
+      <div className="flex flex-wrap items-center gap-3">
+        <Dropdown
+          variant="compact"
+          value={String(ttlHours)}
+          options={options.map((value) => ({
+            value: String(value),
+            label:
+              value === 0
+                ? localize('com_admin_debug_share_no_expiry')
+                : localize('com_admin_debug_share_hours', { 0: formatNumber(value, locale) }),
+          }))}
+          onChange={(value) => setHours(Number(value))}
+          ariaLabel={localize('com_admin_debug_share_expiry')}
+          testId="admin-debug-share-ttl"
+          sizeClasses="z-50"
+        />
+        <Button
+          size="compact"
+          disabled={mint.isLoading}
+          onClick={() =>
+            mint.mutate(ttlHours > 0 ? { ttlMs: ttlHours * 3_600_000 } : {}, {
+              onSuccess: async (data) => {
                 showToast({
                   status: 'success',
                   message: localize('com_admin_debug_share_created'),
                 });
+                await copy(data.url);
               },
               onError: () =>
                 showToast({ status: 'error', message: localize('com_admin_save_error') }),
-            },
-          )
-        }
-        data-testid="admin-debug-share-mint"
-      >
-        {localize('com_admin_debug_share_create')}
-      </Button>
-      {share != null && (
-        <div className="space-y-2">
-          <pre
-            className="bg-surface-secondary text-text-primary overflow-x-auto rounded-md p-3 text-xs break-all"
-            data-testid="admin-debug-share-code"
-          >
-            {share.code}
-          </pre>
-          <p className="text-text-secondary text-xs" dir="ltr">
-            {share.url}
-          </p>
-          <Button
-            size="compact"
-            variant="outline"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(`${share.url}\n${share.code}`);
-                showToast({
-                  status: 'success',
-                  message: localize('com_ui_copied_to_clipboard'),
-                });
-              } catch {
-                showToast({ status: 'error', message: localize('com_ui_copy_failed') });
-              }
-            }}
-          >
-            {localize('com_ui_copy_to_clipboard')}
-          </Button>
+            })
+          }
+          data-testid="admin-debug-share-mint"
+        >
+          {localize('com_admin_debug_share_create')}
+        </Button>
+      </div>
+
+      {list.isLoading && <Skeleton className="h-10 w-full" />}
+      {list.isError && (
+        <p role="alert" className="text-text-destructive text-sm">
+          {localize('com_admin_debug_trace_error')}
+        </p>
+      )}
+      {shares.length > 0 && (
+        <ul className="space-y-2" data-testid="admin-debug-share-list">
+          {shares.map((share) => (
+            <li
+              key={share.id}
+              className="border-border-light space-y-1 rounded-lg border p-3 text-xs"
+              data-testid="admin-debug-share-row"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={share.active ? 'text-status-success' : 'text-text-secondary'}>
+                  {localize(shareStateKey(share))}
+                </span>
+                <span className="text-text-secondary">
+                  {share.expiresAt
+                    ? localize('com_admin_debug_share_expires', {
+                        0: formatDateTime(share.expiresAt, locale),
+                      })
+                    : localize(
+                        share.scope === 'session'
+                          ? 'com_admin_debug_share_until_off'
+                          : 'com_admin_debug_share_no_expiry',
+                      )}
+                </span>
+                <span className="text-text-secondary">
+                  {localize('com_admin_debug_share_uses', { 0: formatNumber(share.uses, locale) })}
+                </span>
+              </div>
+              {share.url && (
+                <bdi dir="ltr" className="text-text-primary block font-mono break-all">
+                  {share.url}
+                </bdi>
+              )}
+              {share.active && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {share.url && (
+                    <Button size="compact" variant="outline" onClick={() => copy(share.url ?? '')}>
+                      {localize('com_ui_copy_to_clipboard')}
+                    </Button>
+                  )}
+                  <Button
+                    size="compact"
+                    variant="outline"
+                    disabled={revoke.isLoading}
+                    data-testid="admin-debug-share-revoke"
+                    onClick={() => {
+                      if (window.confirm(localize('com_admin_debug_share_revoke_confirm'))) {
+                        revoke.mutate(share.id, {
+                          onError: () =>
+                            showToast({
+                              status: 'error',
+                              message: localize('com_admin_save_error'),
+                            }),
+                        });
+                      }
+                    }}
+                  >
+                    {localize('com_admin_debug_share_revoke')}
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const SEVERITY_CLASS: Record<TDebugSeverity, string> = {
+  critical: 'bg-status-error-subtle border-status-error-border text-status-error',
+  high: 'bg-status-error-subtle border-status-error-border text-status-error',
+  medium: 'bg-status-warning-subtle border-status-warning-border text-status-warning',
+  low: 'border-border-light text-text-secondary',
+};
+
+const SEVERITY_KEYS: Record<TDebugSeverity, TranslationKeys> = {
+  critical: 'com_admin_debug_severity_critical',
+  high: 'com_admin_debug_severity_high',
+  medium: 'com_admin_debug_severity_medium',
+  low: 'com_admin_debug_severity_low',
+};
+
+const STATUS_KEYS: Record<TDebugSectionStatus, TranslationKeys> = {
+  ok: 'com_admin_debug_status_ok',
+  warning: 'com_admin_debug_status_warning',
+  error: 'com_admin_debug_status_error',
+  off: 'com_admin_debug_status_off',
+  unknown: 'com_admin_debug_status_unknown',
+};
+
+const STATUS_CLASS: Record<TDebugSectionStatus, string> = {
+  ok: 'text-status-success',
+  warning: 'text-status-warning',
+  error: 'text-status-error',
+  off: 'text-text-secondary',
+  unknown: 'text-text-secondary',
+};
+
+/** Problems the UI has its own copy for; any other code shows the report's English text. */
+const PROBLEM_KEYS: Record<string, [TranslationKeys, TranslationKeys]> = {
+  dependency_down: [
+    'com_admin_debug_problem_dependency_down',
+    'com_admin_debug_problem_dependency_down_hint',
+  ],
+  local_model_missing: [
+    'com_admin_debug_problem_local_model_missing',
+    'com_admin_debug_problem_local_model_missing_hint',
+  ],
+  restart_crash: [
+    'com_admin_debug_problem_restart_crash',
+    'com_admin_debug_problem_restart_crash_hint',
+  ],
+  restart_oom_suspected: [
+    'com_admin_debug_problem_restart_oom',
+    'com_admin_debug_problem_restart_oom_hint',
+  ],
+  restart_killed_unknown: [
+    'com_admin_debug_problem_restart_killed',
+    'com_admin_debug_problem_restart_killed_hint',
+  ],
+  memory_high: ['com_admin_debug_problem_memory_high', 'com_admin_debug_problem_memory_high_hint'],
+  event_loop_lag: [
+    'com_admin_debug_problem_event_loop_lag',
+    'com_admin_debug_problem_event_loop_lag_hint',
+  ],
+  config_missing: [
+    'com_admin_debug_problem_config_missing',
+    'com_admin_debug_problem_config_missing_hint',
+  ],
+  uncaught_exception: [
+    'com_admin_debug_problem_uncaught_exception',
+    'com_admin_debug_problem_uncaught_exception_hint',
+  ],
+  http_5xx: ['com_admin_debug_problem_http_5xx', 'com_admin_debug_problem_http_5xx_hint'],
+  slow_route: ['com_admin_debug_problem_slow_route', 'com_admin_debug_problem_slow_route_hint'],
+  mcp_oauth_failed: [
+    'com_admin_debug_problem_mcp_oauth_failed',
+    'com_admin_debug_problem_mcp_oauth_failed_hint',
+  ],
+  mcp_connection_failed: [
+    'com_admin_debug_problem_mcp_connection_failed',
+    'com_admin_debug_problem_mcp_connection_failed_hint',
+  ],
+  model_errors: [
+    'com_admin_debug_problem_model_errors',
+    'com_admin_debug_problem_model_errors_hint',
+  ],
+  billing_failures: [
+    'com_admin_debug_problem_billing_failures',
+    'com_admin_debug_problem_billing_failures_hint',
+  ],
+  clip_failures: [
+    'com_admin_debug_problem_clip_failures',
+    'com_admin_debug_problem_clip_failures_hint',
+  ],
+  error_group: ['com_admin_debug_problem_error_group', 'com_admin_debug_problem_error_group_hint'],
+  debug_store_failing: [
+    'com_admin_debug_problem_debug_store_failing',
+    'com_admin_debug_problem_debug_store_failing_hint',
+  ],
+  debug_off: ['com_admin_debug_problem_debug_off', 'com_admin_debug_problem_debug_off_hint'],
+};
+
+const SECTION_KEYS: Record<string, TranslationKeys> = {
+  app: 'com_admin_debug_section_app',
+  boots: 'com_admin_debug_section_boots',
+  dependencies: 'com_admin_debug_section_dependencies',
+  errors: 'com_admin_debug_section_errors',
+  features: 'com_admin_debug_section_features',
+};
+
+/** The admin view reads the light sections; the share link adds logs and the clip workers. */
+const REPORT_PARAMS = { section: 'app,boots,dependencies,errors,features' };
+
+function ProblemRow({ problem }: { problem: TDebugProblem }) {
+  const localize = useLocalize();
+  const keys = PROBLEM_KEYS[problem.code];
+  const values = {
+    0: String(
+      problem.params?.service ??
+        problem.params?.server ??
+        problem.params?.model ??
+        problem.params?.route ??
+        problem.params?.features ??
+        '',
+    ),
+    1: String(problem.count ?? ''),
+  };
+  return (
+    <li
+      className={`rounded-lg border p-3 text-sm ${SEVERITY_CLASS[problem.severity]}`}
+      data-testid="admin-debug-problem"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{localize(SEVERITY_KEYS[problem.severity])}</span>
+        <span className="text-text-primary">
+          {keys ? localize(keys[0], values) : problem.title}
+        </span>
+      </div>
+      <p className="text-text-secondary mt-1 text-xs">
+        {keys ? localize(keys[1], values) : problem.hint}
+      </p>
+      {problem.where && (
+        <bdi dir="ltr" className="text-text-secondary mt-1 block font-mono text-xs">
+          {problem.where}
+        </bdi>
+      )}
+    </li>
+  );
+}
+
+function ReportSection({ name, section }: { name: string; section: TDebugReportSection }) {
+  const localize = useLocalize();
+  const [open, setOpen] = useState(false);
+  const status = section.status ?? 'unknown';
+  return (
+    <li
+      className="border-border-light rounded-lg border"
+      data-testid={`admin-debug-section-${name}`}
+    >
+      <details onToggle={(event) => setOpen((event.target as HTMLDetailsElement).open)}>
+        <summary className="text-text-primary flex cursor-pointer flex-wrap items-center gap-2 px-3 py-2 text-sm">
+          <span className="font-medium">
+            {SECTION_KEYS[name] ? localize(SECTION_KEYS[name]) : name}
+          </span>
+          <span className={`text-xs ${STATUS_CLASS[status]}`}>{localize(STATUS_KEYS[status])}</span>
+        </summary>
+        {open && (
+          <div className="space-y-2 px-3 pb-3">
+            {section.hints && section.hints.length > 0 && (
+              <ul dir="ltr" className="text-text-secondary list-disc ps-5 text-xs">
+                {section.hints.map((hint) => (
+                  <li key={hint}>{hint}</li>
+                ))}
+              </ul>
+            )}
+            <pre
+              dir="ltr"
+              className="bg-surface-secondary max-h-96 overflow-auto rounded-md p-2 text-xs"
+            >
+              {JSON.stringify(section, null, 2)}
+            </pre>
+          </div>
+        )}
+      </details>
+    </li>
+  );
+}
+
+function DebugReportView({ locale }: { locale: string }) {
+  const localize = useLocalize();
+  const report = useAdminDebugReportQuery(REPORT_PARAMS, true);
+  const problems = report.data?.problems ?? [];
+  const sections = Object.entries(report.data?.sections ?? {});
+
+  return (
+    <section
+      aria-labelledby="admin-debug-report"
+      className="border-border-light space-y-3 rounded-xl border p-4"
+      data-testid="admin-debug-report"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <h3 id="admin-debug-report" className="text-text-primary text-sm font-medium">
+            {localize('com_admin_debug_report_title')}
+          </h3>
+          <p className="text-text-secondary text-xs">{localize('com_admin_debug_report_desc')}</p>
         </div>
+        <Button
+          size="compact"
+          variant="outline"
+          disabled={report.isFetching}
+          onClick={() => report.refetch()}
+          data-testid="admin-debug-report-run"
+        >
+          {localize('com_ui_refresh')}
+        </Button>
+      </div>
+      {report.isLoading && <Skeleton className="h-24 w-full" />}
+      {report.isError && (
+        <p role="alert" className="text-text-destructive text-sm">
+          {localize('com_admin_debug_trace_error')}
+        </p>
+      )}
+      {report.data && (
+        <>
+          <p className="text-text-secondary text-xs">
+            {localize('com_admin_debug_report_checked', {
+              0: formatDateTime(report.data.generatedAt, locale),
+            })}
+          </p>
+          <h4 className="text-text-primary text-sm font-semibold">
+            {localize('com_admin_debug_problems')}
+          </h4>
+          {problems.length === 0 ? (
+            <p className="text-status-success text-sm">{localize('com_admin_debug_no_problems')}</p>
+          ) : (
+            <ol className="space-y-2" data-testid="admin-debug-problems">
+              {problems.map((problem, index) => (
+                <ProblemRow key={`${problem.code}-${index}`} problem={problem} />
+              ))}
+            </ol>
+          )}
+          <h4 className="text-text-primary text-sm font-semibold">
+            {localize('com_admin_debug_sections')}
+          </h4>
+          <ul className="space-y-2">
+            {sections.map(([name, section]) => (
+              <ReportSection key={name} name={name} section={section} />
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );
@@ -382,9 +742,9 @@ function SystemLog({ locale, live }: { locale: string; live: boolean }) {
 }
 
 /**
- * The admin's «دیباگ»: a switch that turns debug mode on for a while, the chat requests it
- * traced (what each step decided and which tools reached the model) and this server's recent
- * log lines.
+ * The admin's «دیباگ»: the switch (on until turned off, across restarts), the whole-system
+ * report with its ranked problems, the share links (copy, revoke), the chat requests debug
+ * mode traced and this server's recent log lines.
  */
 export default function DebugPanel() {
   const localize = useLocalize();
@@ -425,9 +785,11 @@ export default function DebugPanel() {
         <p className="text-text-secondary text-sm">{localize('com_admin_debug_description')}</p>
       </div>
 
+      <DebugReportView locale={locale} />
+
       <DebugSwitch locale={locale} />
 
-      <DebugShareCode />
+      <DebugShareLinks locale={locale} debugOn={live} />
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
