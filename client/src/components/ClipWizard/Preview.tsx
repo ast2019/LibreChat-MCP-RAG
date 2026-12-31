@@ -11,7 +11,7 @@ import {
 } from '~/store/clipWizard';
 import { usePreviewClipWizardMutation } from '~/data-provider';
 import { clipWizardErrorCode } from './errors';
-import { useClipBuildMode } from './ModeCards';
+import { useClipBuildMode } from './useClipBuildMode';
 import { useLocalize } from '~/hooks';
 import Notice from './Notice';
 

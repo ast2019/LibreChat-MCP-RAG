@@ -4,11 +4,11 @@ import type { TClipWizardRenderResponse } from 'librechat-data-provider';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
 import { effectsCheckScenes, parseEffects } from '../effects/validate';
-import { resolveImages, imageRefusalCode } from './effect';
+import { resolveImages, imageRefusalCode } from './images';
 import { openWizard, renderAvailable } from './access';
 import { getSafeErrorMetadata } from '~/utils/errors';
 import { RemotionServiceError } from '../client';
-import { effectsAvailable } from '../config';
+import { buildModeOf, resolveBuildEngine } from '../engines';
 import { projectLimits } from './projects';
 import { applyOwnVoice } from './ownVoice';
 import { parseClipInput } from '../scene';
@@ -46,8 +46,11 @@ export async function startWizardRender(
   }
   const { storyboard, settings, project } = body.data;
   /** «افکت‌دار»: templates instead of pictures; the job goes to the effects worker */
-  const effectsMode = settings.mode === 'effects';
-  if (effectsMode && !effectsAvailable(gate.config, env)) {
+  const engine = resolveBuildEngine(settings.mode, gate.config, env);
+  const effectsMode = engine.ok
+    ? engine.mode === 'effects'
+    : buildModeOf(settings.mode) === 'effects';
+  if (!engine.ok) {
     logWizardStep(
       'render',
       'failed',
@@ -57,7 +60,7 @@ export async function startWizardRender(
     );
     return fail('unavailable');
   }
-  const buildMode = effectsMode ? 'effects' : 'storyboard';
+  const buildMode = engine.mode;
   const fields = {
     mode: buildMode,
     scenes: Array.isArray(storyboard.scenes) ? storyboard.scenes.length : 0,

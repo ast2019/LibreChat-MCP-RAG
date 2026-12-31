@@ -2,7 +2,7 @@ import { clipWizardEstimateRequestSchema } from 'librechat-data-provider';
 import type { TClipToolsConfig, TClipWizardEstimateResponse } from 'librechat-data-provider';
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
-import { resolveImages, imageRefusalCode } from './effect';
+import { resolveImages, imageRefusalCode } from './images';
 import { effectsCheckScenes } from '../effects/validate';
 import { findClipTone, toneSpeeds } from '../tones';
 import { storyboardDurationSec } from './duration';

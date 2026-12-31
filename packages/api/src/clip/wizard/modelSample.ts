@@ -4,7 +4,7 @@ import type { ServerRequest } from '~/types';
 import { getSafeErrorMetadata } from '~/utils/errors';
 import { isTextToImageModel } from './models';
 import { getClipConfig } from '../config';
-import { wizardImagesOn } from './effect';
+import { wizardImagesOn } from './images';
 import { openWizard } from './access';
 
 type Sample = { mime: string; base64: string };

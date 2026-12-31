@@ -51,7 +51,7 @@ export const clipWizardStepAtom = atom<ClipWizardStep>('topic');
 export const clipWizardTopicAtom = atom('');
 /**
  * How the clip is made: «استوری‌بورد» (a picture or video per scene), «افکت‌دار» (motion
- * templates, no footage) or «سریع» (the storyboard way with every default).
+ * templates, no footage). A saved «سریع» (removed) reads as storyboard.
  */
 export const clipWizardBuildModeAtom = atom<TClipWizardBuildMode>('storyboard');
 /** `topic`: a subject to write about; `script`: the user's own text, kept as written */
@@ -66,11 +66,6 @@ export const clipWizardSettingsAtom = atom<ClipWizardSettingsState>(DEFAULT_CLIP
  * the AI never drafts with settings they have not seen.
  */
 export const clipWizardSettingsConfirmedAtom = atom(false);
-/**
- * True while «سریع» is what marked the settings as confirmed (the user never opened them), so
- * picking another mode takes that mark back and the settings step shows what «سریع» filled in.
- */
-export const clipWizardQuickConfirmedAtom = atom(false);
 /** A draft is being written; kept here so it survives leaving and re-entering a step */
 export const clipWizardDraftingAtom = atom(false);
 /** Why the last draft failed, shown on whichever step the user is on */
@@ -264,7 +259,8 @@ export const loadClipWizardProjectAtom = atom(
     set(clipWizardTopicAtom, project.mode === 'topic' ? project.source : '');
     set(clipWizardScriptAtom, project.mode === 'script' ? project.source : '');
     set(clipWizardModeAtom, project.mode);
-    set(clipWizardBuildModeAtom, saved.mode ?? 'storyboard');
+    /** a project saved in the removed «سریع» mode opens as a storyboard */
+    set(clipWizardBuildModeAtom, saved.mode === 'effects' ? 'effects' : 'storyboard');
     set(clipWizardScriptResultAtom, null);
     set(clipWizardSettingsAtom, {
       aspectRatio: saved.aspectRatio ?? DEFAULT_CLIP_WIZARD_SETTINGS.aspectRatio,
@@ -319,7 +315,6 @@ export const resetClipWizardAtom = atom(null, (_get, set) => {
   set(clipWizardScriptResultAtom, null);
   set(clipWizardSettingsAtom, DEFAULT_CLIP_WIZARD_SETTINGS);
   set(clipWizardSettingsConfirmedAtom, false);
-  set(clipWizardQuickConfirmedAtom, false);
   set(clipWizardDraftingAtom, false);
   set(clipWizardDraftFailureAtom, null);
   set(clipWizardStoryboardAtom, null);

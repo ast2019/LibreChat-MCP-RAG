@@ -112,7 +112,6 @@ flowchart LR
 | --- | --- | --- |
 | استوری‌بورد | «هر صحنه یک تصویر یا ویدیو و متن روی آن؛ مثل یک استوری‌بورد که صدا رویش می‌خواند.» (با عکس و فوتیج استوک یا آپلود) | Remotion |
 | افکت‌دار | «بدون نیاز به ویدیو: متن شما با حرکت، نمودار، نقشه و مرحله‌ها به ویدیو تبدیل می‌شود.» | HyperFrames |
-| سریع | «کوتاه‌ترین راه: قالب آماده، صدای پیش‌فرض و یک رندر ساده.» | Remotion با پیش‌فرض‌ها |
 
 قواعد:
 - نام Remotion و HyperFrames در هیچ متنی، خطایی یا لاگی که به کاربر می‌رسد نمی‌آید. مقدار `engine` فقط در قرارداد داخلی api و کارگر است.
@@ -467,7 +466,7 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 - `docker-compose.yml`: سرویس `hyperframes` با سقف‌ها و بدون شبکه؛ `.env.example` و `.env.coolify.example`.
 - `packages/api/src/clip/`: `engine` در `scene.ts` و `jobs.ts`، مسیر ساخت `hyperframes`، شمای `props`، `packages/data-provider/src/clip.ts`: `hyperframes.*`.
 - `packages/api/src/clip/wizard/`: برنامه‌ریز که از متن گفتار قالب و props پیشنهاد می‌دهد (مدل فقط شناسهٔ قالب و JSON می‌دهد).
-- `client/src/components/ClipWizard/ModeCards.tsx`: کارت‌های «استوری‌بورد»، «افکت‌دار»، «سریع» بدون نام موتور.
+- `client/src/components/ClipWizard/ModeCards.tsx`: کارت‌های «استوری‌بورد» و «افکت‌دار» بدون نام موتور.
 - `docs/saas/clip-wizard-fa.md`: بخش HyperFrames؛ `CHANGELOG.md` و `VERSION`.
 
 معیار پذیرش:
@@ -607,3 +606,26 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 - بررسی حقوقی CC BY-SA برای ویدیوی ساخته‌شده (شرط Share-Alike).
 - ظاهر `Footage.tsx` در مرورگر (فقط Jest).
 - ساخت `docker build` با ffmpeg تازه (docker در sandbox نبود).
+
+## جدا بودن دو موتور (۰.۴۰.۷۲)
+
+دو موتور دو مسیر مستقل هستند و فقط از یک در رد می‌شوند: `packages/api/src/clip/engines.ts`.
+
+| | استوری‌بورد (Remotion) | افکت‌دار (HyperFrames) |
+| --- | --- | --- |
+| کارگر | `deploy/remotion` | `deploy/hyperframes` |
+| بلوک تنظیم | `clipTools` (`renderTimeoutSec`، تصویر، استوک، نریشن) | `clipTools.hyperframes` (`enabled`، `templates`، `timeoutSec`) |
+| متغیر محیطی | `REMOTION_SERVICE_URL/TOKEN` | `HYPERFRAMES_SERVICE_URL/TOKEN` |
+| کد api | `clip/scene.ts`، `images.ts`، `stock.ts`، `narration.ts` | `clip/effects/*`، `clip/wizard/planner.ts` |
+| حالت در API | `buildMode`/`settings.mode` برابر `storyboard` یا نبود | `effects` |
+| کار (job) | `request.engine` نبود یا `remotion` | `request.engine === 'hyperframes'` |
+| قاعدهٔ بازپرداخت | فقط `narration_failed` و `image_failed` | فهرست `EFFECTS_REFUNDABLE` |
+
+نقطهٔ انتخاب موتور (کوچک و تک‌جا):
+- `buildModeOf(x)`: هر مقدار نبود، ناشناخته یا حذف‌شده (`quick`) را `storyboard` می‌خواند. پروژه‌ها و کلاینت‌های قدیمی خراب نمی‌شوند.
+- `resolveBuildEngine(mode, config, env)`: برای `effects` سه چیز لازم است (کلید `enabled`، دست‌کم یک قالب، آدرس و توکن کارگر). اگر نباشد جواب `{ ok: false }` است و `draft` و `render` هر دو `unavailable` برمی‌گردانند. **جایگزین بی‌صدا با استوری‌بورد نیست.** استوری‌بورد هرگز با تنظیم افکت‌دار بسته نمی‌شود.
+- `engineOf(job)` و `refundableFailure(engine, code)`: همان قاعدهٔ قبلی کارها، حالا کنار هم و با آزمون جدا (`engines.spec.ts`).
+- کلاینت: `useClipBuildMode.ts` تنها جایی است که حالت مؤثر را می‌خواند؛ «افکت‌دار» فقط وقتی `config.effects.enabled` خاموش است استوری‌بورد حساب می‌شود (کارت پنهان است و پروژهٔ قدیمی باید باز شود). `ModeCards.tsx` فقط حالت را می‌گذارد و دیگر هیچ پیش‌فرضی پر نمی‌کند.
+- `wizard/effect.ts` که در واقع قاعدهٔ تصویر بود `wizard/images.ts` شد تا با `effects/` اشتباه نشود (فقط جابه‌جایی).
+
+آنچه هنوز مشترک است و عمداً ماند: اجرای کار (`createClipJobRunner` در `jobs.ts` برای هر دو، با `engineOf` در `submit` و `step`)، قرارداد `ClipRequest`، صف و اعتبار، و فونت و موسیقی که تصویر داکر HyperFrames از `deploy/remotion/public` کپی می‌کند. جدا کردن اجراکنندهٔ کار از هم بازنویسی است و در این تغییر نیامد.

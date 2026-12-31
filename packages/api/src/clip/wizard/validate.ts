@@ -3,7 +3,7 @@ import type { TClipWizardIssue, TClipWizardValidateResponse } from 'librechat-da
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
 import { parseClipInput } from '../scene';
-import { resolveImages } from './effect';
+import { resolveImages } from './images';
 import { openWizard } from './access';
 import { fail } from './types';
 

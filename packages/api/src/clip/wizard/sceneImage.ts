@@ -16,7 +16,7 @@ import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ClipAspectRatio } from '../scene';
 import type { ServerRequest } from '~/types';
 import type { LlmParsed } from './llm';
-import { imageRefusalCode, wizardImagesOn } from './effect';
+import { imageRefusalCode, wizardImagesOn } from './images';
 import { getSafeErrorMetadata } from '~/utils/errors';
 import { findWizardModel } from './models';
 import { openWizard } from './access';
