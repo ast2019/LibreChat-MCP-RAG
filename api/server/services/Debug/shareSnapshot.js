@@ -7,6 +7,7 @@ const {
   getClipConfig,
   getHyperframesDiagnostics,
   buildHyperframesShareSection,
+  buildVoicesShareSection,
 } = require('@librechat/api');
 const { getAppConfig } = require('~/server/services/Config');
 
@@ -130,6 +131,19 @@ async function buildDebugShareSnapshot() {
     notes.push('Could not collect the effects (hyperframes) diagnostics.');
   }
 
+  let voices;
+  try {
+    const { studioVoices } = require('~/server/services/Clip');
+    voices = buildVoicesShareSection(
+      await studioVoices.diagnostics(await getAppConfig({ baseOnly: true })),
+    );
+    notes.push(
+      'voices: studio voices route B (voices and piper services: library versions, converter checkpoint, piper reachability), route B voices by state and failure code, and hints. Read hints first.',
+    );
+  } catch {
+    notes.push('Could not collect the studio voices (route B) diagnostics.');
+  }
+
   return {
     ...(appVersion && { appVersion }),
     ...(librechatVersion && { librechatVersion }),
@@ -141,6 +155,7 @@ async function buildDebugShareSnapshot() {
     ...(logs && { logs }),
     ...(remotion && { remotion }),
     ...(hyperframes && { hyperframes }),
+    ...(voices && { voices }),
     notes,
   };
 }

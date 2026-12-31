@@ -573,6 +573,16 @@ export function getAdminVoices(): Promise<sv.TStudioVoiceListResponse> {
   return request.get(endpoints.adminVoices());
 }
 
+/** Queues route B again for every voice whose route B failed. */
+export function rebuildFailedAdminVoices(): Promise<sv.TStudioVoiceRebuildResponse> {
+  return request.post(endpoints.adminVoicesRebuildFailed(), {});
+}
+
+/** The route B services' deep health (library versions, checkpoint, base voice service). */
+export function getAdminVoicesService(): Promise<sv.TStudioVoicesServiceHealth> {
+  return request.get(endpoints.adminVoicesService());
+}
+
 export function getAdminVoice(id: string): Promise<sv.TStudioVoice> {
   return request.get(endpoints.adminVoice(id));
 }

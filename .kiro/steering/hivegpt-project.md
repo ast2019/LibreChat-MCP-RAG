@@ -116,7 +116,7 @@ file, the repository or a chat.
     Design, endpoints, credit rules and what was not tested: `docs/saas/clip-wizard-fa.md`.
   - Studio voices (0.40.53, `clipTools.studioVoices`, off by default): the owner uploads recordings in the back
     office «صداها» panel (`/api/admin/voices`, `packages/api/src/clip/studio`), builds route A (hosted clone) and
-    route B (`deploy/voices` + `deploy/piper`, CPU, internal network), compares, publishes; published voices merge
+    route B (`deploy/voices` + `deploy/piper`, CPU; not network-isolated since 0.40.63, the tokens protect them), compares, publishes; published voices merge
     into the wizard catalogue as `provider: 'studio'` with gender/tone/age filters. Provider names never reach
     users. Owner guide: `docs/saas/studio-voices-fa.md`; plan and what was not run: `docs/saas/clip-engines-map-fa.md`.
   - Since 0.40.54 studio voices are on for the site, and route A is offered only with `ELEVENLABS_API_KEY`. The owner has no

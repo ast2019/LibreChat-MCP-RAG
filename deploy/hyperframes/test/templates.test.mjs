@@ -81,7 +81,7 @@ test('render refuses a bad quality before touching anything', async () => {
   await assert.rejects(render({ template: 'title', propsFile: 'x', out: 'y', quality: 'ultra' }), PropsError);
 });
 
-test('Vazirmatn fonts are found next to the remotion worker', () => {
+test('Vazirmatn fonts are found in the shared clip-assets folder', () => {
   assert.ok(fontDir());
 });
 

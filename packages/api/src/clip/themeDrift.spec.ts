@@ -67,14 +67,12 @@ describe('storyboard contract matches the Remotion worker (drift guard)', () => 
 
   it('the bundled music tracks exist', () => {
     for (const track of CLIP_MUSIC_TRACKS) {
-      expect(fs.existsSync(path.join(root, `deploy/remotion/public/music/${track}.mp3`))).toBe(
-        true,
-      );
+      expect(fs.existsSync(path.join(root, `deploy/clip-assets/music/${track}.mp3`))).toBe(true);
     }
   });
 
   it('every track has a wizard preview and a CC0 license row', () => {
-    const licenses = read('deploy/remotion/public/music/LICENSE.md');
+    const licenses = read('deploy/clip-assets/music/LICENSE.md');
     for (const track of CLIP_MUSIC_TRACKS) {
       const preview = path.join(root, `client/public/assets/clip-music/${track}.mp3`);
       expect(fs.existsSync(preview)).toBe(true);

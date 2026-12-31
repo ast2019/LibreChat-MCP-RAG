@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 import {
+  CLIP_ENGINE_DIRS,
   SHARED_COPIES,
+  crossEngineCopies,
   composeBuilds,
   defaultImageReference,
   unpinnedImageDefaults,
@@ -168,4 +171,18 @@ test('unpinnedImageDefaults flags floating latest/main defaults and untagged ima
     'bare: nginx',
     'registryPort: localhost:5000/team/app',
   ]);
+});
+
+test('neither clip engine image copies from the other engine folder', () => {
+  for (const dir of CLIP_ENGINE_DIRS) {
+    const dockerfile = readFileSync(new URL(`../${dir}/Dockerfile`, import.meta.url), 'utf8');
+    assert.deepEqual(crossEngineCopies(dockerfile, dir), [], dir);
+    assert.match(dockerfile, /COPY deploy\/clip-assets\/fonts /, dir);
+  }
+  const bad = 'FROM x\nCOPY deploy/remotion/public/music ./music\nCOPY --from=b deploy/remotion/x ./y\n';
+  assert.deepEqual(crossEngineCopies(bad, 'deploy/hyperframes'), ['deploy/remotion/public/music']);
+  assert.deepEqual(crossEngineCopies('COPY ./deploy/hyperframes/src ./src\n', 'deploy/remotion'), [
+    './deploy/hyperframes/src',
+  ]);
+  assert.deepEqual(crossEngineCopies('COPY deploy/clip-assets/music ./music\n', 'deploy/remotion'), []);
 });

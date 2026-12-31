@@ -64,6 +64,28 @@ function setup(speaker?: StudioSpeaker) {
 }
 
 describe('narration with studio voices', () => {
+  it('prepares the text of a self-hosted (route B) voice: digits and dates in words', async () => {
+    const speaker: StudioSpeaker = jest.fn(async () => ({
+      audio: Buffer.from('wav'),
+      format: 'wav' as const,
+    }));
+    const { service } = setup(speaker);
+    await service.generate(req, 'سال ۱۴۰۳ بود.', { ...studio, provider: 'selfhosted' as const });
+    const spoken = (speaker as jest.Mock).mock.calls[0][1].text as string;
+    expect(spoken).not.toMatch(/[0-9۰-۹]/);
+    expect(spoken).toContain('هزار');
+  });
+
+  it('leaves the text of the hosted clone (route A) as written', async () => {
+    const speaker: StudioSpeaker = jest.fn(async () => ({
+      audio: Buffer.from('mp3'),
+      format: 'mp3' as const,
+    }));
+    const { service } = setup(speaker);
+    await service.generate(req, 'سال ۱۴۰۳', studio);
+    expect((speaker as jest.Mock).mock.calls[0][1].text).toBe('سال ۱۴۰۳');
+  });
+
   it('speaks through the studio speaker and charges the per-character estimate once', async () => {
     const speaker: StudioSpeaker = jest.fn(async () => ({
       audio: Buffer.from('mp3'),

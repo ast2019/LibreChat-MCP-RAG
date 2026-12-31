@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAtom } from 'jotai';
+import { STUDIO_FEMALE_BASE_VOICES } from 'librechat-data-provider';
 import { Button, Input, Label, Spinner, useToastContext } from '@librechat/client';
 import type {
   TStudioVoice,
@@ -7,6 +8,7 @@ import type {
   TStudioVoiceUpdate,
   TStudioVoiceRouteInfo,
 } from 'librechat-data-provider';
+import type { TStudioBaseVoice } from 'librechat-data-provider';
 import type { TranslationKeys } from '~/hooks';
 import {
   useAdminBuildVoiceMutation,
@@ -19,9 +21,11 @@ import {
   AgeField,
   ToneField,
   GenderField,
+  BaseVoiceField,
   useAgeLabel,
   useToneLabel,
   useGenderLabel,
+  useBaseVoiceLabel,
 } from './fields';
 import { routeErrorKey, voiceErrorKey } from './errors';
 import { editingVoiceIdAtom } from './atoms';
@@ -74,6 +78,7 @@ function EditForm({ voice, onDone }: { voice: TStudioVoice; onDone: () => void }
     gender: voice.gender,
     tone: voice.tone ?? '',
     age: voice.age ?? '',
+    baseVoice: voice.baseVoice ?? '',
   });
   const id = `voice-edit-${voice.id}`;
 
@@ -83,6 +88,10 @@ function EditForm({ voice, onDone }: { voice: TStudioVoice; onDone: () => void }
       gender: form.gender,
       ...(form.tone ? { tone: form.tone } : {}),
       ...(form.age ? { age: form.age as TStudioVoiceUpdate['age'] } : {}),
+      /** Only sent when it changed; empty goes back to the base voice picked by gender */
+      ...(form.baseVoice !== (voice.baseVoice ?? '')
+        ? { baseVoice: form.baseVoice ? (form.baseVoice as TStudioBaseVoice) : null }
+        : {}),
     };
     update.mutate(
       { id: voice.id, update: patch },
@@ -119,7 +128,19 @@ function EditForm({ voice, onDone }: { voice: TStudioVoice; onDone: () => void }
           onChange={(tone) => setForm({ ...form, tone })}
         />
         <AgeField idPrefix={id} value={form.age} onChange={(age) => setForm({ ...form, age })} />
+        {voice.lang === 'fa' && (
+          <BaseVoiceField
+            idPrefix={id}
+            value={form.baseVoice}
+            onChange={(baseVoice) => setForm({ ...form, baseVoice })}
+          />
+        )}
       </div>
+      {form.baseVoice !== (voice.baseVoice ?? '') && (
+        <p className="text-text-secondary text-xs">
+          {localize('com_admin_voices_base_voice_rebuild_hint')}
+        </p>
+      )}
       <div className="flex gap-2">
         <Button onClick={save} disabled={update.isLoading || form.label.trim() === ''}>
           {update.isLoading ? <Spinner className="size-4" /> : localize('com_ui_save')}
@@ -140,16 +161,20 @@ function EditForm({ voice, onDone }: { voice: TStudioVoice; onDone: () => void }
 export default function VoiceCard({
   voice,
   routes = ALL_ROUTES,
+  appVersion,
 }: {
   voice: TStudioVoice;
   /** The routes the server offers */
   routes?: readonly TStudioVoiceRoute[];
+  /** The running app version: an automatic rebuild of this version is pointed out */
+  appVersion?: string;
 }) {
   const localize = useLocalize();
   const { showToast } = useToastContext();
   const toneLabel = useToneLabel();
   const genderLabel = useGenderLabel();
   const ageLabel = useAgeLabel();
+  const baseVoiceLabel = useBaseVoiceLabel();
   const [editingId, setEditingId] = useAtom(editingVoiceIdAtom);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const build = useAdminBuildVoiceMutation();
@@ -267,6 +292,34 @@ export default function VoiceCard({
                   <Badge state={info.state} />
                 </div>
                 <p className="text-text-secondary text-xs">{localize(ROUTE_DESC_KEYS[route])}</p>
+                {route === 'b' && info.baseVoice != null && (
+                  <p className="text-text-secondary text-xs" data-testid={`voice-base-${voice.id}`}>
+                    {localize('com_admin_voices_base_voice_used', {
+                      0: baseVoiceLabel(info.baseVoice),
+                    })}
+                  </p>
+                )}
+                {route === 'b' &&
+                  info.baseVoice != null &&
+                  voice.gender === 'female' &&
+                  !STUDIO_FEMALE_BASE_VOICES.includes(info.baseVoice) && (
+                    <p
+                      className="text-text-secondary text-xs"
+                      data-testid={`voice-base-note-${voice.id}`}
+                    >
+                      {localize('com_admin_voices_base_voice_female_note')}
+                    </p>
+                  )}
+                {route === 'b' &&
+                  info.autoRebuiltFor != null &&
+                  info.autoRebuiltFor === appVersion && (
+                    <p
+                      className="text-text-secondary text-xs"
+                      data-testid={`voice-auto-${voice.id}`}
+                    >
+                      {localize('com_admin_voices_auto_rebuilt', { 0: info.autoRebuiltFor })}
+                    </p>
+                  )}
                 {info.state === 'failed' && (
                   <p role="alert" className="text-text-destructive text-xs">
                     {localize(routeErrorKey(info.errorCode, single != null))}

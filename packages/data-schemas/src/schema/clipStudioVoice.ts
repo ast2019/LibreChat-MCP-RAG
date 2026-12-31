@@ -20,6 +20,8 @@ const clipStudioVoiceSchema: Schema<IClipStudioVoice> = new Schema<IClipStudioVo
     gender: { type: String, enum: ['female', 'male'], required: true },
     tone: { type: String },
     age: { type: String, enum: ['young', 'adult', 'senior'] },
+    /** Route B's base voice (a Piper voice id); absent = by gender */
+    baseVoice: { type: String },
     status: { type: String, enum: ['draft', 'building', 'ready', 'failed'], default: 'draft' },
     published: { type: Boolean, default: false, index: true },
     chosenRoute: { type: String, enum: ['a', 'b', null], default: null },
@@ -32,7 +34,8 @@ const clipStudioVoiceSchema: Schema<IClipStudioVoice> = new Schema<IClipStudioVo
       sampleRate: { type: Number },
     },
     routeA: { ...route, elevenVoiceId: { type: String } },
-    routeB: { ...route },
+    /** autoRetryVersion: the app version that queued route B again after a fixed failure */
+    routeB: { ...route, autoRetryVersion: { type: String } },
     hasSample: { a: { type: Boolean, default: false }, b: { type: Boolean, default: false } },
     samples: { a: { type: sample }, b: { type: sample } },
   },

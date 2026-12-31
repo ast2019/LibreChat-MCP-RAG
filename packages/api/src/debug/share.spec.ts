@@ -1,6 +1,7 @@
 import {
   maskShareLogText,
   buildHyperframesShareSection,
+  buildVoicesShareSection,
   selectShareLogLines,
   createDebugShareHandlers,
   createMemoryDebugShareStore,
@@ -184,5 +185,25 @@ describe('buildHyperframesShareSection', () => {
     const out = buildHyperframesShareSection({ ...base, workerLogs }, 10_000);
     expect(Buffer.byteLength(JSON.stringify(out))).toBeLessThanOrEqual(10_000);
     expect(out.workerLogs[out.workerLogs.length - 1]?.id).toBe(149);
+  });
+});
+
+describe('buildVoicesShareSection', () => {
+  it('masks secrets in every string and keeps the counts', () => {
+    const token = 'b'.repeat(64);
+    const out = buildVoicesShareSection({
+      enabled: true,
+      configured: true,
+      urlHost: 'voices',
+      routes: ['b'],
+      appVersion: '0.40.74',
+      timeoutSec: 120,
+      health: { configured: true, reachable: false, ok: false, errorCode: 'rejected' },
+      routeB: { total: 1, states: { failed: 1 }, failures: { rejected: 1 }, rebuiltThisVersion: 0 },
+      hints: [`sent Authorization: Bearer ${token} from 10.1.2.3`],
+    });
+    expect(JSON.stringify(out)).not.toContain(token);
+    expect(JSON.stringify(out)).not.toContain('10.1.2.3');
+    expect(out.routeB.failures).toEqual({ rejected: 1 });
   });
 });

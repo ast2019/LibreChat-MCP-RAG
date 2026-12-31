@@ -1,4 +1,4 @@
-# Installed after torch (CPU wheels, see the Dockerfile). Versions are the ones the voice harness
+# Installed after torch (CPU wheels, torch==2.6.0 pinned by TORCH_VERSION in the Dockerfile). Versions are the ones the voice harness
 # ran with on Python 3.11 (scripts/voice-harness/openvoice-convert.py). wavmark, faster-whisper
 # and whisper-timestamped are not needed: the service does its own ffmpeg segmentation and
 # switches the watermark off.

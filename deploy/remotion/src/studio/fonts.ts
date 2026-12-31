@@ -1,6 +1,6 @@
 import { staticFile } from 'remotion';
 
-/** Bundled faces (SIL OFL 1.1, licences in public/fonts). Loaded before any text is measured. */
+/** Bundled faces (SIL OFL 1.1, licences in public/fonts; Vazirmatn comes from deploy/clip-assets). Loaded before any text is measured. */
 const FACES: Array<{ family: string; file: string; weight: string }> = [
   { family: 'Vazirmatn', file: 'Vazirmatn-Regular.ttf', weight: '400' },
   { family: 'Vazirmatn', file: 'Vazirmatn-Bold.ttf', weight: '700' },

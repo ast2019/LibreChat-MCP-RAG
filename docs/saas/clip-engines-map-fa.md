@@ -63,7 +63,7 @@
 | شمای پیکربندی | `packages/data-provider/src/clip.ts` | `clipVoiceSchema`، `clipToolsSchema` |
 | کارگر رندر | `deploy/remotion/src/server.mjs`، `deploy/remotion/src/storyboard.mjs`، `deploy/remotion/src/tts.mjs` | Remotion 4.0.544؛ `REMOTION_BODY_LIMIT_MB` پیش‌فرض 80 (بیشینه 200)، `REMOTION_MAX_CONCURRENT` پیش‌فرض 1 و بیشینه 4 در کد، 2 در `docker-compose.yml`، `REMOTION_MAX_QUEUE` پیش‌فرض 10 |
 | compose | `docker-compose.yml` سرویس `remotion` | `cpus: 6`، `memory: 8g` (متغیر `REMOTION_CPUS`، `REMOTION_MEMORY`) |
-| فونت | `deploy/remotion/LICENSES.md` | Vazirmatn 33.003 (OFL 1.1) در `deploy/remotion/public/fonts/` |
+| فونت | `deploy/remotion/LICENSES.md` | Vazirmatn 33.003 (OFL 1.1) در پوشهٔ مشترک `deploy/clip-assets/fonts/` (`deploy/clip-assets/LICENSES.md`) |
 
 سرور (گفتهٔ مالک، در مخزن اندازه‌گیری نشده): حدود 120 گیگابایت RAM، 24 هستهٔ CPU، **بدون GPU**، cgroup سرویس remotion برابر 8 گیگابایت، `maxConcurrent` برابر 4، `maxQueue` برابر 10، `renderConcurrency` برابر 4، Chromium 156. یک رندر 13 صحنه‌ای، 86 ثانیه‌ای، 720x1280 حدود 233 ثانیه طول کشیده است. توجه: `clipTools.maxConcurrent` در `config/librechat.saas.yaml` الان 2 است (سقف کارهای هم‌زمان سمت api)، و `REMOTION_MAX_CONCURRENT` در compose پیش‌فرض 2؛ پیش از فاز 4 مقدار واقعی محیط production را تأیید کنید.
 
@@ -628,4 +628,6 @@ HyperFrames: مجوز Apache 2.0 (فایل LICENSE مخزن `heygen-com/hyperfra
 - کلاینت: `useClipBuildMode.ts` تنها جایی است که حالت مؤثر را می‌خواند؛ «افکت‌دار» فقط وقتی `config.effects.enabled` خاموش است استوری‌بورد حساب می‌شود (کارت پنهان است و پروژهٔ قدیمی باید باز شود). `ModeCards.tsx` فقط حالت را می‌گذارد و دیگر هیچ پیش‌فرضی پر نمی‌کند.
 - `wizard/effect.ts` که در واقع قاعدهٔ تصویر بود `wizard/images.ts` شد تا با `effects/` اشتباه نشود (فقط جابه‌جایی).
 
-آنچه هنوز مشترک است و عمداً ماند: اجرای کار (`createClipJobRunner` در `jobs.ts` برای هر دو، با `engineOf` در `submit` و `step`)، قرارداد `ClipRequest`، صف و اعتبار، و فونت و موسیقی که تصویر داکر HyperFrames از `deploy/remotion/public` کپی می‌کند. جدا کردن اجراکنندهٔ کار از هم بازنویسی است و در این تغییر نیامد.
+آنچه هنوز مشترک است و عمداً ماند: اجرای کار (`createClipJobRunner` در `jobs.ts` برای هر دو، با `engineOf` در `submit` و `step`)، قرارداد `ClipRequest`، صف و اعتبار. جدا کردن اجراکنندهٔ کار از هم بازنویسی است و در این تغییر نیامد.
+
+از نسخهٔ ۰٫۴۰٫۷۴ فونت وزیرمتن (با فایل OFL) و موسیقی در پوشهٔ مشترک `deploy/clip-assets` هستند و هر دو Dockerfile از همان کپی می‌کنند؛ هیچ ایمیجی از پوشهٔ موتور دیگر چیزی برنمی‌دارد. ایمیج استوری‌بورد هم از ریشهٔ مخزن ساخته می‌شود (`context: .` در compose) و فایل‌ها را در همان مسیر قبلی `public/fonts` و `public/music` می‌گذارد، پس رندر تغییری نمی‌بیند. آزمون `test/isolation.test.mjs` در هر دو موتور و بررسی `verify:prod` اگر یکی از Dockerfileها از پوشهٔ موتور دیگر کپی کند شکست می‌خورند. آزمون‌های هر موتور جدا اجرا می‌شوند: `node --test test/*.test.mjs` در `deploy/remotion` یا `deploy/hyperframes` و در api `jobs.spec.ts` (استوری‌بورد) و `jobsEffects.spec.ts` (افکت‌دار).

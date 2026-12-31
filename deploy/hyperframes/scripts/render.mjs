@@ -35,7 +35,7 @@ export class PropsError extends Error {
 }
 
 export function fontDir() {
-  const candidates = [process.env.HF_FONT_DIR, path.join(ROOT, 'fonts'), path.join(ROOT, '..', 'remotion', 'public', 'fonts')];
+  const candidates = [process.env.HF_FONT_DIR, path.join(ROOT, 'fonts'), path.join(ROOT, '..', 'clip-assets', 'fonts')];
   return candidates.find((d) => d && FONT_FILES.every((f) => existsSync(path.join(d, f))));
 }
 

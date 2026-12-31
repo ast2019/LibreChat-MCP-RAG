@@ -114,6 +114,27 @@ export function missingCopySources(
   return missing;
 }
 
+/**
+ * The two clip engines (storyboard `deploy/remotion`, effects `deploy/hyperframes`) build on their
+ * own: each Dockerfile may copy its own folder and the shared `deploy/clip-assets` (Vazirmatn and
+ * the music), never the other engine's folder. Answers the offending COPY sources.
+ */
+export const CLIP_ENGINE_DIRS = ['deploy/remotion', 'deploy/hyperframes'] as const;
+export const CLIP_SHARED_ASSETS_DIR = 'deploy/clip-assets';
+
+export function crossEngineCopies(dockerfile: string, ownDir: string): string[] {
+  const others = CLIP_ENGINE_DIRS.filter((dir) => dir !== ownDir);
+  const bad: string[] = [];
+  for (const copy of parseCopies(dockerfile)) {
+    if (copy.fromStage) continue;
+    for (const source of copy.sources) {
+      const path = source.replace(/^\.\//, '');
+      if (others.some((dir) => path === dir || path.startsWith(`${dir}/`))) bad.push(source);
+    }
+  }
+  return bad;
+}
+
 export interface EdgeTtsPin {
   /** `ARG EDGE_TTS_VERSION=<version>`, or null when the Dockerfile does not pin it */
   version: string | null;
@@ -487,6 +508,23 @@ async function staticDockerChecks(): Promise<ComposeService[]> {
   return builds;
 }
 
+function checkClipEngineIsolation(): void {
+  const started = Date.now();
+  const problems = CLIP_ENGINE_DIRS.flatMap((dir) => {
+    const dockerfile = `${dir}/Dockerfile`;
+    if (!existsSync(resolve(ROOT, dockerfile))) return [`${dockerfile} is missing`];
+    return crossEngineCopies(readText(dockerfile), dir).map(
+      (source) => `${dockerfile}: copies "${source}" from the other clip engine; use ${CLIP_SHARED_ASSETS_DIR}`,
+    );
+  });
+  record(
+    'clip engine images copy only their own folder and deploy/clip-assets',
+    problems.length > 0 ? 'fail' : 'pass',
+    problems.join('\n'),
+    started,
+  );
+}
+
 function checkSharedCopies(): void {
   const started = Date.now();
   const problems = differingCopies(SHARED_COPIES, (path) =>
@@ -597,7 +635,7 @@ async function main(): Promise<number> {
       process.execPath,
       [
         '--test',
-        ...['diagnostics', 'e2e', 'server', 'storyboard', 'transitions', 'ttsapi'].map((n) => `test/${n}.test.mjs`),
+        ...['diagnostics', 'e2e', 'isolation', 'server', 'storyboard', 'transitions', 'ttsapi'].map((n) => `test/${n}.test.mjs`),
       ],
       resolve(ROOT, 'deploy/remotion'),
     );
@@ -613,11 +651,13 @@ async function main(): Promise<number> {
 
   const builds = await staticDockerChecks();
   checkSharedCopies();
+  checkClipEngineIsolation();
   checkEdgeTts();
 
   const started = Date.now();
   if (dockerDaemonUp()) {
-    for (const build of builds.filter((b) => b.context.includes('deploy/'))) {
+    // deploy/* services, including those built from the root (remotion, hyperframes)
+    for (const build of builds.filter((b) => join(b.context, b.dockerfile).includes('deploy/'))) {
       const context = resolve(ROOT, build.context);
       runBuildStep(
         `docker build ${build.name}`,

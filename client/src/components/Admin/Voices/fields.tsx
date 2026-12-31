@@ -1,5 +1,10 @@
 import { Dropdown } from '@librechat/client';
-import { CLIP_TONE_IDS, STUDIO_VOICE_AGES, STUDIO_VOICE_GENDERS } from 'librechat-data-provider';
+import {
+  CLIP_TONE_IDS,
+  STUDIO_BASE_VOICES,
+  STUDIO_VOICE_AGES,
+  STUDIO_VOICE_GENDERS,
+} from 'librechat-data-provider';
 import type { TranslationKeys } from '~/hooks';
 import { useLocalize } from '~/hooks';
 
@@ -26,6 +31,11 @@ const TONE_KEYS: Record<(typeof CLIP_TONE_IDS)[number], TranslationKeys> = {
   luxury: 'com_admin_voices_tone_luxury',
   children: 'com_admin_voices_tone_children',
   suspense: 'com_admin_voices_tone_suspense',
+};
+
+const BASE_VOICE_KEYS: Record<(typeof STUDIO_BASE_VOICES)[number], TranslationKeys> = {
+  amir: 'com_admin_voices_base_voice_amir',
+  ganji: 'com_admin_voices_base_voice_ganji',
 };
 
 type FieldProps = { value: string; onChange: (value: string) => void; idPrefix: string };
@@ -114,6 +124,30 @@ export function AgeField(props: FieldProps) {
       ]}
     />
   );
+}
+
+/** Route B's base voice: by gender (empty) or one of the bundled Persian base voices. */
+export function BaseVoiceField(props: FieldProps) {
+  const localize = useLocalize();
+  return (
+    <Field
+      {...props}
+      name="base-voice"
+      label={localize('com_admin_voices_base_voice')}
+      options={[
+        { value: '', label: localize('com_admin_voices_base_voice_auto') },
+        ...STUDIO_BASE_VOICES.map((value) => ({ value, label: localize(BASE_VOICE_KEYS[value]) })),
+      ]}
+    />
+  );
+}
+
+export function useBaseVoiceLabel() {
+  const localize = useLocalize();
+  return (id?: string) =>
+    id != null && id in BASE_VOICE_KEYS
+      ? localize(BASE_VOICE_KEYS[id as keyof typeof BASE_VOICE_KEYS])
+      : id;
 }
 
 /** The tone label for a stored tone id, or the id itself when it is not one of the built-in ones. */

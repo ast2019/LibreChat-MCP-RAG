@@ -11,7 +11,18 @@ import urllib.request
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from app import BadAudio, Config, Limiter, Busy, VoicesApp, probe_seconds, split_segments  # noqa: E402
+from app import (  # noqa: E402
+    BadAudio,
+    Busy,
+    Config,
+    Limiter,
+    VoicesApp,
+    merge_short_tail,
+    probe_seconds,
+    queue_wait_for,
+    split_segments,
+)
+import wave  # noqa: E402
 
 TOKEN = "t" * 40
 WAV = b"RIFF....WAVEfake"
@@ -71,7 +82,14 @@ class Server(unittest.TestCase):
             self.engine.calls.append(("piper",))
             return WAV
 
-        self.app = VoicesApp(make(self.tmp.name), self.engine, piper=piper, probe=lambda path: 12.5)
+        self.piper_up = True
+        self.app = VoicesApp(
+            make(self.tmp.name),
+            self.engine,
+            piper=piper,
+            probe=lambda path: 12.5,
+            piper_health=lambda config: {"reachable": self.piper_up, "voices": ["amir", "ganji"]},
+        )
         self.start(self.app)
 
     def start(self, app):
@@ -106,6 +124,34 @@ class Server(unittest.TestCase):
     def test_health_needs_no_token(self):
         status, body, _ = self.req("GET", "/health", token=None)
         self.assertEqual((status, json.loads(body)), (200, {"ok": True}))
+
+    def test_deep_health_needs_the_token_and_reports_versions_checkpoint_and_piper(self):
+        self.assertEqual(self.req("GET", "/health?deep=1", token=None)[0], 401)
+        self.assertEqual(self.req("GET", "/health?deep=1", token="wrong")[0], 401)
+        self.engine.info = lambda: {"torch": "2.6.0+cpu", "numpy": "2.4.6", "librosa": "0.11.0", "checkpoint": True}
+        status, body, _ = self.req("GET", "/health?deep=1")
+        report = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["engine"]["torch"], "2.6.0+cpu")
+        self.assertEqual(report["piper"], {"reachable": True, "voices": ["amir", "ganji"]})
+        self.assertEqual(report["voices"], ["amir", "ganji"])
+        self.piper_up = False
+        report = json.loads(self.req("GET", "/health?deep=1")[1])
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["piper"]["reachable"])
+        # the plain check stays open and cheap
+        self.assertEqual(json.loads(self.req("GET", "/health?x=1", token=None)[1]), {"ok": True})
+
+    def test_deep_health_reports_a_broken_engine_without_raising(self):
+        def broken():
+            raise RuntimeError("secret path /opt/x")
+
+        self.engine.info = broken
+        status, body, _ = self.req("GET", "/health?deep=1")
+        self.assertEqual(status, 200)
+        self.assertNotIn(b"secret", body)
+        self.assertFalse(json.loads(body)["ok"])
 
     def test_auth(self):
         sha = "a" * 64
@@ -256,6 +302,29 @@ class Queue(unittest.TestCase):
         with limiter:  # the slot is free again
             pass
 
+    def test_queue_wait_is_half_the_callers_deadline_at_most_the_default(self):
+        config = make(tempfile.mkdtemp(), VOICES_QUEUE_TIMEOUT_S="60")
+        self.assertEqual(queue_wait_for(config, None), 60)
+        self.assertEqual(queue_wait_for(config, "120000"), 60)
+        self.assertEqual(queue_wait_for(config, "60000"), 30)
+        self.assertEqual(queue_wait_for(config, "200"), 0.5)
+        self.assertEqual(queue_wait_for(config, "-5"), 60)
+        self.assertEqual(queue_wait_for(config, "abc"), 60)
+
+    def test_default_queue_wait_fits_inside_the_api_timeout(self):
+        """The api waits 120 s by default (clipTools.studioVoices.selfhosted.timeoutSec)."""
+        self.assertLess(Config({}).queue_timeout_s, 120)
+
+    def test_a_call_with_a_short_deadline_waits_less(self):
+        limiter = Limiter(1, 1, 5)
+        with limiter:
+            started = time.monotonic()
+            with self.assertRaises(Busy) as waited:
+                with limiter(0.1):
+                    pass
+            self.assertEqual(waited.exception.status, 503)
+            self.assertLess(time.monotonic() - started, 2)
+
     def test_speak_returns_429_over_http_when_full(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -320,6 +389,58 @@ class Ffmpeg(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(BadAudio):
                 split_segments("in.wav", tmp, run=run)
+
+
+def write_wav(path, seconds, rate=22050):
+    with wave.open(path, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(rate)
+        handle.writeframes(b"\x01\x00" * int(seconds * rate))
+
+
+def frames(path):
+    with wave.open(path, "rb") as handle:
+        return handle.getnframes()
+
+
+class Segments(unittest.TestCase):
+    """OpenVoice's reflect padding fails on a piece of 384 samples (about 17 ms) or less."""
+
+    def test_a_tiny_tail_is_joined_to_the_piece_before_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pieces = [os.path.join(tmp, f"{i:03d}.wav") for i in range(3)]
+            for path, seconds in zip(pieces, (15, 15, 0.01)):
+                write_wav(path, seconds)
+            merged = merge_short_tail(pieces)
+            self.assertEqual(merged, pieces[:2])
+            self.assertFalse(os.path.exists(pieces[2]))
+            self.assertEqual(frames(pieces[1]), 15 * 22050 + int(0.01 * 22050))
+
+    def test_split_segments_never_returns_a_piece_under_the_padding(self):
+        def run(argv, **kwargs):
+            folder = os.path.dirname(argv[-1])
+            for i, seconds in enumerate((15, 15, 0.015)):
+                write_wav(os.path.join(folder, f"{i:03d}.wav"), seconds)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pieces = split_segments("in.wav", os.path.join(tmp, "s"), run=run)
+            self.assertEqual(len(pieces), 2)
+            self.assertTrue(all(frames(p) > 384 for p in pieces))
+
+    def test_a_long_enough_tail_stays_its_own_piece(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pieces = [os.path.join(tmp, f"{i:03d}.wav") for i in range(2)]
+            write_wav(pieces[0], 15)
+            write_wav(pieces[1], 2)
+            self.assertEqual(merge_short_tail(pieces), pieces)
+
+    def test_a_recording_too_short_to_embed_is_bad_audio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            only = os.path.join(tmp, "000.wav")
+            write_wav(only, 0.01)
+            with self.assertRaises(BadAudio):
+                merge_short_tail([only])
 
 
 class Probe(unittest.TestCase):

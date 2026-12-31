@@ -16,6 +16,7 @@ export type StudioDb = Pick<
   | 'setClipStudioVoiceSample'
   | 'findClipStudioVoiceSample'
   | 'deleteClipStudioVoice'
+  | 'claimClipStudioVoiceAutoRebuild'
 >;
 
 export interface StudioClients {

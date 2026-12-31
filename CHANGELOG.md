@@ -7,6 +7,47 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.74] - 2026-12-31
+### Fixed
+- **Studio voices route B builds again after an upgrade.** Every route B build failed from 0.40.53 to 0.40.63
+  (`bad_audio`, fixed in 0.40.64) and those voices stayed `failed`. On api start, and on the first open of
+  «صداها», a route B that failed with a code a newer version may have fixed (`rejected` for the service's 4xx such
+  as `bad_audio`, `unavailable` for `internal` or an unreachable service, `timeout`) is queued again, once per voice
+  per app version (`routeB.autoRetryVersion`, set by the atomic `claimClipStudioVoiceAutoRebuild`), audited as
+  `clip_voice.auto_rebuilt` (actor: system) and marked on the card. A «ساخت دوبارهٔ همه» button queues every
+  failed route B (`POST /api/admin/voices/rebuild-failed`).
+- `clipTools.studioVoices.selfhosted.timeoutSec` is read: each call carries it and sends it as
+  `X-Request-Timeout-Ms`; the voices service waits for a slot at most half of it. `VOICES_QUEUE_TIMEOUT_S` default
+  120 → 60, so the queue no longer outlasts the api's 120 s.
+- The voices service joins an ffmpeg tail under 1 s to the piece before it; a ~10 ms tail crashed OpenVoice's
+  reflect padding (`spectrogram_torch`). A recording under 0.1 s is `bad_audio`.
+- Route B text gets the same Persian preparation as the other Persian voices (numbers, dates, times and codes in
+  words), for the sample and for narration. It used to reach espeak raw.
+- Comments in the voices and piper Dockerfiles, `.env.coolify.example`, `.env.example`, compose and the voices
+  README no longer say the containers sit on an internal network (they have not since 0.40.63; the tokens protect them).
+### Changed
+- **torch is pinned** in `deploy/voices/Dockerfile` (`TORCH_VERSION=2.6.0`, CPU wheel; torchaudio is not installed,
+  nothing imports it), and the build runs `smoke.py --engine`: the converter checkpoint must load with no missing
+  key and convert a generated tone, so a broken image fails at build. The engine loads the checkpoint itself with
+  `weights_only=True` and refuses a missing model key (upstream's `load_ckpt` only printed them).
+- Route B's base voice is chosen per voice («صدای پایهٔ مسیر B», `baseVoice`), else by gender
+  (`selfhosted.baseVoiceByGender`), else `piperVoice`. No licence-clear female Persian Piper voice exists (`gyro`
+  and `magnoliasis` have no clear licence), so female voices stay on `amir` and the panel says so.
+- **Shared clip assets:** Vazirmatn (with its OFL) and the eight CC0 tracks moved (`git mv`) from
+  `deploy/remotion/public` to `deploy/clip-assets` with its `LICENSES.md`. Both engine Dockerfiles copy from there;
+  the storyboard image is now built from the repository root (`context: .`) and still puts the files in
+  `public/fonts` and `public/music`. In a checkout the storyboard worker bundles a merged copy
+  (`src/sharedAssets.mjs`). `deploy/remotion/.dockerignore` is gone (root context).
+### Added
+- `GET /health?deep=1` on the voices service (token): torch, numpy and librosa versions, checkpoint loaded, piper
+  reachable. Shown in «صداها» («بررسی سرویس», `GET /api/admin/voices/service`) and as the `voices` section of the
+  debug share with hints. The piper `/health` lists its voices.
+- Tests: `test/isolation.test.mjs` in both engines and a `verify:prod` check fail when an engine Dockerfile copies
+  from the other engine's folder; `routeB.spec.ts`, handler, narration, share and data-schemas specs; voices
+  pytest for the tail merge, deep health and queue wait; client tests for the new panel parts.
+- `docs/saas/studio-voices-fa.md`: route B's honest quality limit (base voice plus tone conversion is not a clone)
+  and the better path (fine-tune Piper on 30 to 60 minutes of recordings, or Mana-Persian-Piper as the base).
+
 ## [0.40.73] - 2026-12-31
 ### Changed
 - **The «داخلی» local model is Google Gemma 4 26B-A4B** (`LOCAL_MODEL` default `gemma4:26b-a4b`, built as

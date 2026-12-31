@@ -23,6 +23,7 @@ import {
   validateStoryboard,
 } from './storyboard.mjs';
 import { iconNodesFor } from './icons.mjs';
+import { bundlePublicDir } from './sharedAssets.mjs';
 import { resolveAssetRef, validRef } from './assetRef.mjs';
 import { parseSceneLines, proportionalWords } from './narration.mjs';
 import { pickVoice, probeAudioSec, synthesizeScenes } from './tts.mjs';
@@ -73,7 +74,6 @@ const STILLS_TIMEOUT_MS = intEnv('REMOTION_STILLS_TIMEOUT_MS', 150_000, 5_000, 6
 const WORK_DIR_PREFIX = 'hivegpt-clip-';
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{6,80}$/;
 const ENTRY = path.join(__dirname, 'index.ts');
-const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const COMPOSITION = 'HiveGPTStudio';
 /** Icons the scenes use themselves (markers, arrows, the fallback). */
 const BUILTIN_ICONS = ['sparkles', 'check', 'arrow-left', 'arrow-right', 'point', 'map-pin'];
@@ -98,7 +98,7 @@ export function createBundleManager({ bundleImpl, diag, entry = ENTRY }) {
       try {
         const result = await bundleImpl({
           entryPoint: entry,
-          publicDir: PUBLIC_DIR,
+          publicDir: bundlePublicDir(),
           webpackOverride: (config) => config,
         });
         location = result;
