@@ -21,6 +21,11 @@ jest.mock('@librechat/api', () => {
     },
     hashSecret: jest.fn(),
     revokeUserCodeEnvironmentWorkers: jest.fn(),
+    getHermesService: () => null,
+    createHermesServiceClient: jest.fn(),
+    createHermesUserHandlers: () => handlers,
+    createHermesLlmHandlers: () => handlers,
+    createHermesAdminHandlers: () => handlers,
   };
 });
 
