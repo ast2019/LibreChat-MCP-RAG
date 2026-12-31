@@ -30,7 +30,7 @@ import {
 } from '~/store/clipWizard';
 import { useDraftClipWizardMutation, useSaveClipProjectMutation } from '~/data-provider';
 import { clipWizardErrorCode, clipWizardScriptLimits } from './errors';
-import { useClipBuildMode } from './ModeCards';
+import { useClipBuildMode } from './useClipBuildMode';
 import { useClipWizardModel } from './Model';
 
 /**

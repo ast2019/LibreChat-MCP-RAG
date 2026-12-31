@@ -7,6 +7,26 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.72] - 2026-12-31
+### Changed
+- **The two clip engines are separate.** `packages/api/src/clip/engines.ts` is the one place that tells «استوریبورد»
+  (Remotion) from «افکت‌دار» (HyperFrames): `buildModeOf`, `resolveBuildEngine`, `engineOf` (moved from `jobs.ts`,
+  still exported there) and `refundableFailure`. `POST draft` and `POST render` now refuse `effects` with
+  `unavailable` when the effects engine is off; the draft no longer silently becomes a storyboard (the card is
+  hidden by the config, so users do not reach this). The storyboard path is never gated by effects settings.
+- `wizard/effect.ts` (the picture rules) is now `wizard/images.ts`; `useClipBuildMode` moved from `ModeCards.tsx`
+  to `useClipBuildMode.ts`. No behavior change.
+- `docs/saas/clip-engines-map-fa.md` has a section on what is separate and what is still shared.
+### Removed
+- **The «سریع» (quick) build mode**: `quick` in `clipWizardBuildModes`, `QUICK_PRESET`, `quickDraftParser`, the
+  prompt rules, the card and note in `ModeCards.tsx`, `clipWizardQuickConfirmedAtom` and the
+  `com_clipwizard_build_quick*` keys (en, fa). The cards are now a two-column grid. A request, project or stored
+  setting that carries `quick` reads as `storyboard` (`clipWizardBuildModeSchema`, `buildModeOf`, the store loader).
+### Added
+- Tests: `packages/api/src/clip/engines.spec.ts`, `packages/data-provider/specs/clipBuildMode.spec.ts`, draft
+  tests for the removed mode and the refused effects draft, client tests for the two cards and for a project
+  saved as `quick`.
+
 ## [0.40.71] - 2026-12-31
 ### Changed
 - **Clip wizard «سریع» now does what its text says.** From a topic it asks for a short clip of one hook, three or

@@ -26,7 +26,7 @@ import { useEstimateClipWizardMutation, useValidateClipStoryboardMutation } from
 import SceneImage, { IMAGE_SCENES, sceneImagesOffered } from './SceneImage';
 import { AiEditBox, AiUndo, AskAiButton } from './AiEdit';
 import { clipWizardErrorCode } from './errors';
-import { useClipBuildMode } from './ModeCards';
+import { useClipBuildMode } from './useClipBuildMode';
 import StyleSamples from './StyleSamples';
 import { useLocalize } from '~/hooks';
 import Effects from './Effects';

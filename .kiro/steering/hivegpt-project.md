@@ -105,8 +105,10 @@ file, the repository or a chat.
     the card is `client/.../Content/MediaJob.tsx`. One clip per turn and per user.
   - The worker's storyboard contract (`deploy/remotion/src/storyboard.mjs`) and the api's
     (`clip/scene.ts`) must stay in sync; `themeDrift.spec.ts` checks the shared lists.
-  - «سریع» (0.40.71): `QUICK_PRESET` in `clip/wizard/prompt.ts` (about 30 s, 5 to 6 scenes, theme `midnight`), parser `quickDraftParser`;
-    the card fills a free voice, the first music track and free pictures and skips the settings step.
+  - The two engines are separate (0.40.72): «استوریبورد» (`deploy/remotion`) and «افکتدار» (`deploy/hyperframes`,
+    `clip/effects/*`). The wizard picks one only through `clip/engines.ts` (`resolveBuildEngine`); a switched-off
+    effects engine is refused (`unavailable`), never drafted as a storyboard. «سریع» was removed; a saved `quick`
+    reads as `storyboard`. See `docs/saas/clip-engines-map-fa.md`.
   - Worker tests: `node --test test/*.test.mjs` in `deploy/remotion`; real Chromium gates with
     `REMOTION_E2E=1` (and `REMOTION_E2E_TTS=1` for Edge TTS, which needs network).
   - The `/clip` wizard page (phases 2a and 2b, `clipTools.wizard`, `packages/api/src/clip/wizard`): AI

@@ -8,7 +8,7 @@ import { createRemotionServiceClient, RemotionServiceError } from '../client';
 import { getRemotionServiceTarget } from '../config';
 import { recordClipEvent } from '../diagnostics';
 import { parseClipInput } from '../scene';
-import { resolveImages } from './effect';
+import { resolveImages } from './images';
 import { openWizard } from './access';
 import { toIssue } from './validate';
 import { fail } from './types';

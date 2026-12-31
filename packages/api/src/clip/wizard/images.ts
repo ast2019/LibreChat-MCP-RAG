@@ -148,7 +148,7 @@ export function resolveDraftImages(
   config: TClipToolsConfig,
   deps: Pick<ClipWizardDeps, 'images'>,
   images: TClipWizardImages | undefined,
-  buildMode: 'storyboard' | 'effects' | 'quick' | undefined,
+  buildMode: 'storyboard' | 'effects' | undefined,
   env: Record<string, string | undefined>,
 ): { ok: true; value: DraftImages } | { ok: false; reply: WizardReply<WizardErrorBody> } {
   if (buildMode === 'effects') {

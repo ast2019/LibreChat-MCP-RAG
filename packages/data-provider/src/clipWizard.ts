@@ -189,12 +189,21 @@ export const clipWizardMusicTracks = [
 export const clipWizardAspectRatios = ['9:16', '4:5', '1:1', '16:9'] as const;
 
 /**
- * How a clip is made: `storyboard` (one picture or video per scene with text over it), `effects`
- * (motion templates, no footage needed) and `quick` (the storyboard way with every default).
- * The render engine behind each is internal and never named to the user.
+ * How a clip is made: `storyboard` (one picture or video per scene with text over it) or `effects`
+ * (motion templates, no footage needed). The render engine behind each is internal and never named
+ * to the user. The two modes are separate engines: see `docs/saas/clip-engines-map-fa.md`.
  */
-export const clipWizardBuildModes = ['storyboard', 'effects', 'quick'] as const;
+export const clipWizardBuildModes = ['storyboard', 'effects'] as const;
 export type TClipWizardBuildMode = (typeof clipWizardBuildModes)[number];
+
+/**
+ * A build mode off the wire. `quick` was removed in 0.40.72, but projects and clients saved before
+ * it still carry it: it reads as `storyboard` (what it drafted and rendered as) instead of failing.
+ */
+export const clipWizardBuildModeSchema = z.preprocess(
+  (value) => (value === 'quick' ? 'storyboard' : value),
+  z.enum(clipWizardBuildModes),
+);
 
 /** What a scene of an effects clip shows: a vetted template and its JSON props. */
 export const clipWizardEffectSchema = z.object({
@@ -403,7 +412,7 @@ export const clipWizardRenderRequestSchema = z.object({
   settings: z
     .object({
       /** How the clip is made; absent is `storyboard` (every saved project and older client) */
-      mode: z.enum(clipWizardBuildModes).optional(),
+      mode: clipWizardBuildModeSchema.optional(),
       aspectRatio: z.enum(clipWizardAspectRatios).optional(),
       /** A catalogue voice id; empty or absent renders without narration */
       voiceId: z.string().min(1).max(60).optional(),
@@ -474,7 +483,7 @@ export const clipWizardDraftRequestSchema = z.object({
   modelId: z.string().min(1).max(100),
   images: clipWizardImagesSchema.optional(),
   /** How the clip is made; it changes what the model writes. Absent is `storyboard` */
-  buildMode: z.enum(clipWizardBuildModes).optional(),
+  buildMode: clipWizardBuildModeSchema.optional(),
 });
 
 export type TClipWizardDraftRequest = z.infer<typeof clipWizardDraftRequestSchema>;
@@ -565,7 +574,7 @@ export const clipWizardEstimateRequestSchema = z.object({
   settings: z
     .object({
       /** The price is the same in every mode for the same scenes and length */
-      mode: z.enum(clipWizardBuildModes).optional(),
+      mode: clipWizardBuildModeSchema.optional(),
       aspectRatio: z.enum(clipWizardAspectRatios).optional(),
       voiceId: z.string().min(1).max(60).optional(),
       toneId: z.string().min(1).max(40).optional(),

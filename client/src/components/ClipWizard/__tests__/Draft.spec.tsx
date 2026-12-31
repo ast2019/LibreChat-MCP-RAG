@@ -33,14 +33,14 @@ jest.mock('~/hooks', () => ({
 
 const drafted = { title: 'Solar', scenes: [{ type: 'hook', narration: 'Hello' }] };
 
-function mount() {
+function mount(cfg: typeof config = config) {
   const store = createStore();
   store.set(clipWizardTopicAtom, 'why solar is cheaper');
   store.set(clipWizardSettingsConfirmedAtom, true);
   render(
     <Provider store={store}>
       <MemoryRouter>
-        <Topic config={config} />
+        <Topic config={cfg} />
       </MemoryRouter>
     </Provider>,
   );
@@ -94,10 +94,10 @@ describe('ClipWizard draft with AI', () => {
 
   it('sends the build mode the user picked', () => {
     mockDraft.mockImplementation(() => undefined);
-    const store = mount();
-    act(() => store.set(clipWizardBuildModeAtom, 'quick'));
+    const store = mount({ ...config, effects: { enabled: true, templates: [] } });
+    act(() => store.set(clipWizardBuildModeAtom, 'effects'));
     write();
-    expect(mockDraft.mock.calls[0][0]).toMatchObject({ buildMode: 'quick' });
+    expect(mockDraft.mock.calls[0][0]).toMatchObject({ buildMode: 'effects' });
   });
 
   it('lists models by label only', () => {

@@ -14,7 +14,7 @@ import { enabledStockProviders, stockKey } from '../stock';
 import { enabledFootageSources } from '../footage';
 import { getMediaConfig } from '~/media/config';
 import { effectsAvailable } from '../config';
-import { wizardImagesOn } from './effect';
+import { wizardImagesOn } from './images';
 import { openWizard } from './access';
 import { clipTones } from '../tones';
 

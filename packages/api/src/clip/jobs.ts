@@ -25,6 +25,7 @@ import {
 } from './stock';
 import { creditFile, verifyCredit } from './footage/creditSig';
 import { getSafeErrorMetadata } from '~/utils/errors';
+import { engineOf, refundableFailure } from './engines';
 import { splitForSpeech } from './effects/client';
 import { creditLicence } from './footage/licence';
 import { RemotionServiceError } from './client';
@@ -216,23 +217,7 @@ function terminalSubmitCode(error: RemotionServiceError): ClipJobErrorCode | nul
   return 'render_failed';
 }
 
-/** The engine a job renders on; jobs stored before the effects mode have none and are storyboard jobs. */
-export const engineOf = (payload: Pick<ClipJobPayload, 'request'> | undefined): ClipEngine =>
-  payload?.request.engine === 'hyperframes' ? 'hyperframes' : 'remotion';
-
-/**
- * Failures that are the service's fault, not the user's: an effects job refunds what it charged
- * for them (decision 19 keeps its price equal to a storyboard clip, and a failed render is not
- * a delivered one). Storyboard jobs keep their existing rule (only provider failures refund).
- */
-const EFFECTS_REFUNDABLE: ReadonlySet<ClipJobErrorCode> = new Set([
-  'narration_failed',
-  'image_failed',
-  'render_failed',
-  'worker_lost',
-  'unavailable',
-  'timeout',
-]);
+export { engineOf };
 
 const assetBytes = (assets: WorkerJobRequest['assets']): number =>
   Object.values(assets).reduce(
@@ -344,10 +329,7 @@ export function createClipJobRunner(deps: ClipJobRunnerDeps): {
    */
   async function fail(job: MediaJobRecord, code: ClipJobErrorCode, reason?: string): Promise<void> {
     const payload = job.payload ? payloadOf(job) : undefined;
-    const refundable =
-      engineOf(payload) === 'hyperframes'
-        ? EFFECTS_REFUNDABLE.has(code)
-        : code === 'narration_failed' || code === 'image_failed';
+    const refundable = refundableFailure(engineOf(payload), code);
     const spent = payload ? spentCredits(payload) : 0;
     /** What is still charged after the refund; everything for a failure that keeps its files. */
     let owed: RefundOwed | undefined;

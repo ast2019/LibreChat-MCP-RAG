@@ -1,6 +1,6 @@
 import type { TClipToolsConfig, TClipWizardStoryboard } from 'librechat-data-provider';
 import type { LlmParsed } from './llm';
-import { QUICK_PRESET, repairFeedback } from './prompt';
+import { repairFeedback } from './prompt';
 import { parseClipInput } from '../scene';
 import { extractJson } from './llm';
 import { SCRIPT_KEEP_RATIO, scriptKept } from './script';
@@ -50,26 +50,6 @@ export const draftParser =
     return issues.length
       ? { ok: false, feedback: repairFeedback(issues) }
       : { ok: true, value: board };
-  };
-
-/**
- * Parser for a «سریع» draft from a topic: a valid storyboard of a few scenes. The scene count is
- * checked here because the prompt alone does not hold a model to it.
- */
-export const quickDraftParser =
-  (config: TClipToolsConfig, aspectRatio?: string) =>
-  (text: string): LlmParsed<TClipWizardStoryboard> => {
-    const parsed = draftParser(config, aspectRatio)(text);
-    if (!parsed.ok) {
-      return parsed;
-    }
-    const count = Array.isArray(parsed.value.scenes) ? parsed.value.scenes.length : 0;
-    return count >= QUICK_PRESET.minScenes && count <= QUICK_PRESET.maxScenes
-      ? parsed
-      : {
-          ok: false,
-          feedback: `The storyboard has ${count} scenes. Make exactly ${QUICK_PRESET.sceneRange} scenes: one hook, three or four content scenes and one closing cta, and answer again with the same JSON format only.`,
-        };
   };
 
 /** Every scene's narration, joined. */

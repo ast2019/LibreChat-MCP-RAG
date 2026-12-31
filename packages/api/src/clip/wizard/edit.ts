@@ -11,7 +11,7 @@ import type { LlmParsed } from './llm';
 import { boardIssues, cleanBoard, isObj } from './board';
 import { editSystem, repairFeedback } from './prompt';
 import { findWizardModel } from './models';
-import { resolveImages } from './effect';
+import { resolveImages } from './images';
 import { openWizard } from './access';
 import { extractJson } from './llm';
 import { fail } from './types';

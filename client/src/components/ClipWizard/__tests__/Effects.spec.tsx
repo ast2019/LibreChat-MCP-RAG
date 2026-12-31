@@ -1,16 +1,15 @@
 import { Provider, createStore } from 'jotai';
 import { MemoryRouter } from 'react-router-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { TClipWizardConfigResponse } from 'librechat-data-provider';
 import {
   clipWizardBuildModeAtom,
-  clipWizardImagesAtom,
+  loadClipWizardProjectAtom,
   clipWizardMusicAtom,
   clipWizardSettingsConfirmedAtom,
   clipWizardStepAtom,
   clipWizardStoryboardAtom,
   clipWizardVoiceIdAtom,
-  defaultClipWizardImages,
 } from '~/store/clipWizard';
 import { wizardConfig } from 'test/clipwizard';
 import ModeCards from '../ModeCards';
@@ -92,14 +91,13 @@ function mount(
 }
 
 describe('ClipWizard mode cards', () => {
-  it('shows the three functional names with their one-line explanation, as radios', () => {
+  it('shows the two functional names with their one-line explanation, as radios', () => {
     mount(<ModeCards config={effectsOn} />);
     const radios = screen.getAllByRole('radio');
-    expect(radios).toHaveLength(3);
+    expect(radios).toHaveLength(2);
     for (const [mode, key] of [
       ['storyboard', 'com_clipwizard_build_storyboard'],
       ['effects', 'com_clipwizard_build_effects'],
-      ['quick', 'com_clipwizard_build_quick'],
     ]) {
       const card = screen.getByTestId(`clipwizard-build-${mode}`);
       expect(card).toHaveTextContent(key);
@@ -116,7 +114,7 @@ describe('ClipWizard mode cards', () => {
       store.set(clipWizardBuildModeAtom, 'effects'),
     );
     expect(screen.queryByTestId('clipwizard-build-effects')).toBeNull();
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.getByRole('radio', { name: 'com_clipwizard_build_storyboard' })).toBeChecked();
   });
 
@@ -126,57 +124,42 @@ describe('ClipWizard mode cards', () => {
     expect(screen.queryByTestId('clipwizard-build-effects')).toBeNull();
   });
 
-  it('picks a mode; quick fills a free voice and music and lets the AI write at once', () => {
+  it('picks a mode and nothing else changes: no voice, music, picture or settings default is filled', () => {
     const store = mount(<ModeCards config={effectsOn} />);
     fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_effects' }));
     expect(store.get(clipWizardBuildModeAtom)).toBe('effects');
-    expect(store.get(clipWizardSettingsConfirmedAtom)).toBe(false);
-    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_quick' }));
-    expect(store.get(clipWizardBuildModeAtom)).toBe('quick');
-    expect(store.get(clipWizardVoiceIdAtom)).toBe('fa-IR-DilaraNeural');
-    expect(store.get(clipWizardMusicAtom)).toBe('ambient');
-    expect(store.get(clipWizardSettingsConfirmedAtom)).toBe(true);
-  });
-
-  it('quick drops a paid picture source for a free one and explains what it fixed', () => {
-    const store = mount(<ModeCards config={effectsOn} />, (s) =>
-      s.set(clipWizardImagesAtom, { source: 'openrouter' }),
-    );
-    expect(screen.queryByTestId('clipwizard-build-quick-note')).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_quick' }));
-    expect(store.get(clipWizardImagesAtom)).toEqual(
-      defaultClipWizardImages(effectsOn.imageSources),
-    );
-    expect(store.get(clipWizardImagesAtom).source).not.toBe('openrouter');
-    expect(screen.getByTestId('clipwizard-build-quick-note')).toHaveTextContent(
-      'com_clipwizard_build_quick_note',
-    );
-  });
-
-  it('quick keeps a free picture source the user already chose', () => {
-    const store = mount(<ModeCards config={effectsOn} />, (s) =>
-      s.set(clipWizardImagesAtom, { source: 'stock' }),
-    );
-    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_quick' }));
-    expect(store.get(clipWizardImagesAtom)).toEqual({ source: 'stock' });
-  });
-
-  it('leaving quick takes back the settings confirmation quick gave, so the settings are seen', () => {
-    const store = mount(<ModeCards config={effectsOn} />);
-    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_quick' }));
-    expect(store.get(clipWizardSettingsConfirmedAtom)).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_storyboard' }));
+    expect(store.get(clipWizardBuildModeAtom)).toBe('storyboard');
+    expect(store.get(clipWizardVoiceIdAtom)).toBe('');
+    expect(store.get(clipWizardMusicAtom)).toBe('');
     expect(store.get(clipWizardSettingsConfirmedAtom)).toBe(false);
-    expect(screen.queryByTestId('clipwizard-build-quick-note')).toBeNull();
   });
 
-  it('leaving quick keeps a confirmation the user gave in the settings step', () => {
-    const store = mount(<ModeCards config={effectsOn} />, (s) =>
-      s.set(clipWizardSettingsConfirmedAtom, true),
+  it('lays the two cards out in two columns and has no removed quick card', () => {
+    mount(<ModeCards config={effectsOn} />);
+    expect(screen.queryByTestId('clipwizard-build-quick')).toBeNull();
+    expect(screen.getByTestId('clipwizard-build-modes').querySelector('.grid')).toHaveClass(
+      'sm:grid-cols-2',
     );
-    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_quick' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_effects' }));
-    expect(store.get(clipWizardSettingsConfirmedAtom)).toBe(true);
+  });
+
+  it('a project saved in the removed quick mode opens as a storyboard', () => {
+    const store = mount(<ModeCards config={effectsOn} />);
+    act(() =>
+      store.set(loadClipWizardProjectAtom, {
+        part: 1,
+        project: {
+          id: 'p1',
+          title: 't',
+          mode: 'topic',
+          source: 'x',
+          settings: { mode: 'quick' },
+          parts: [{ index: 1, title: 'a', outline: 'b', status: 'empty' }],
+        } as never,
+      }),
+    );
+    expect(store.get(clipWizardBuildModeAtom)).toBe('storyboard');
+    expect(screen.getByRole('radio', { name: 'com_clipwizard_build_storyboard' })).toBeChecked();
   });
 
   it('never shows an engine name', () => {

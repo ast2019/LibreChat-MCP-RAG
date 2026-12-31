@@ -28,7 +28,7 @@ import {
 import { clipWizardErrorCode, clipWizardErrorIssues } from './errors';
 import MediaJob from '~/components/Chat/Messages/Content/MediaJob';
 import { useStartClipRenderMutation } from '~/data-provider';
-import { useClipBuildMode } from './ModeCards';
+import { useClipBuildMode } from './useClipBuildMode';
 import { effectsReady } from './Effects';
 import { useLocalize } from '~/hooks';
 import Notice from './Notice';
