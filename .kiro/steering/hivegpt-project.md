@@ -21,9 +21,9 @@ file, the repository or a chat.
   exposed outside the Docker network) and SearXNG. Web search uses Serper → SerpAPI → Tavily →
   SearXNG, and pages are read by Keenable (`api.keenable.ai`, an external service; keyless with a
   public rate limit, or `KEENABLE_API_KEY`).
-- Local models: `hivegpt-local` (spec `local`; Persian translation is done in its normal chat, Huihui Qwen4 abliterated, CPU) for everyone with local access,
+- Local models: `hivegpt-local` (spec `local`; Persian translation and letters are done in its normal chat, Google Gemma 4 26B-A4B `gemma4:26b-a4b` since 0.40.73, thinking off, CPU) for everyone with local access,
   and `hivegpt-uncensored` (Qwen4-35B-A3B-Cyber; specs `local-uncensored`, `local-uncensored-think`) for admins only.
-  The server's RAM and CPU are still unknown; ask before proposing a bigger local model.
+  Up to two local models stay in RAM (`LOCAL_MODEL_MAX_LOADED=2`). Ask before proposing a bigger local model.
 
 ## How the owner wants work done
 

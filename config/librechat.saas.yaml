@@ -1242,11 +1242,11 @@ endpoints:
     #   over the hours the model is busy (30% of the month ≈ 219 h), i.e. $0.0000825 per
     #   busy second. A token costs that divided by the model's speed on this CPU
     #   (Ryzen 9 3900, 12 threads), in USD per 1M tokens:
-    #     Huihui Qwen4 abliterated and Qwen4-35B-A3B-Cyber (both 35B MoE, 3B active)
+    #     Gemma 4 26B-A4B (~3.8B active) and Qwen4-35B-A3B-Cyber (~3B active)
     #                           ~50 tok/s reading, ~10 tok/s writing → 1.6 / 8
-    #   Both models are the same size class, so they share one price. These figures were
-    #   measured on the previous 35B MoE local model and are KEPT for Qwen4 until the new
-    #   speeds are measured on the server; re-measure and scale them then. A stronger model is
+    #   Both read about the same weights per token, so they share one price. These figures were
+    #   measured on the previous 35B MoE local model and are KEPT until the new speeds are
+    #   measured on the server; re-measure and scale them then. A stronger model is
     #   slower per token, so it costs more. Thinking tokens bill as output,
     #   so the "think" spec costs more per answer at the same rate. Re-measure the speeds
     #   (`ollama run --verbose`) and scale these numbers when the server or models change.
@@ -1254,7 +1254,7 @@ endpoints:
       apiKey: 'ollama'
       baseURL: 'http://ollama:11434/v1'
       models:
-        # Built by the ollama container from LOCAL_MODEL (huihui_ai/Qwen4-abliterated) with the
+        # Built by the ollama container from LOCAL_MODEL (gemma4:26b-a4b) with the
         # thread count and context set; see docker-compose.yml. Translation uses this normal chat too.
         default: ['hivegpt-local']
         fetch: false
