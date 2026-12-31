@@ -17,11 +17,11 @@ jest.mock('~/server/services/Config', () => ({
 const mockDebugState = { enabled: false, level: 'warn' };
 const mockSystemLines = [];
 const mockProblemLines = [];
-jest.mock('~/server/services/Debug', () => ({
+const debugDeps = {
   debugMode: { getState: jest.fn(async () => mockDebugState) },
   getSystemLog: () => ({ lines: mockSystemLines, dropped: 0 }),
   getProblemLog: () => ({ lines: mockProblemLines, dropped: 0 }),
-}));
+};
 
 const { getBrowserStartupConfig } = require('@librechat/api');
 const { getAppConfig } = require('~/server/services/Config');
@@ -57,7 +57,7 @@ describe('buildDebugShareSnapshot browser flag', () => {
   });
 
   it('reports browser from getBrowserStartupConfig, not a missing top-level AppConfig.browser', async () => {
-    const snapshot = await buildDebugShareSnapshot();
+    const snapshot = await buildDebugShareSnapshot(debugDeps);
 
     expect(getBrowserStartupConfig).toHaveBeenCalled();
     expect(snapshot.browser).toEqual({ enabled: true, openSessions: null });
@@ -71,7 +71,7 @@ describe('buildDebugShareSnapshot browser flag', () => {
   it('keeps browser disabled when the startup helper says the service is off', async () => {
     getBrowserStartupConfig.mockReturnValue({ enabled: false });
 
-    const snapshot = await buildDebugShareSnapshot();
+    const snapshot = await buildDebugShareSnapshot(debugDeps);
 
     expect(snapshot.browser).toEqual({ enabled: false, openSessions: null });
   });
@@ -91,7 +91,7 @@ describe('buildDebugShareSnapshot logs', () => {
       message: '[Login] [Login failed] [Username: a@b.com] [User ID: abc] [Request-IP: 10.0.4.17]',
     });
 
-    const snapshot = await buildDebugShareSnapshot();
+    const snapshot = await buildDebugShareSnapshot(debugDeps);
 
     expect(snapshot.logs.sources).toEqual(['problems']);
     expect(snapshot.logs.lines).toHaveLength(1);
@@ -138,7 +138,7 @@ describe('buildDebugShareSnapshot remotion', () => {
   });
 
   it('adds a masked remotion section with health, status, workerLogs, clipEvents and hints', async () => {
-    const snapshot = await buildDebugShareSnapshot();
+    const snapshot = await buildDebugShareSnapshot(debugDeps);
 
     expect(snapshot.remotion).toMatchObject({
       configured: true,
@@ -158,13 +158,13 @@ describe('buildDebugShareSnapshot remotion', () => {
 
   it('reports not configured when the env is missing', async () => {
     delete process.env.REMOTION_SERVICE_URL;
-    const snapshot = await buildDebugShareSnapshot();
+    const snapshot = await buildDebugShareSnapshot(debugDeps);
     expect(snapshot.remotion.configured).toBe(false);
     expect(snapshot.remotion.hints.join(' ')).toContain('REMOTION_SERVICE_URL');
   });
 
   it('always has a hyperframes section; unconfigured says why', async () => {
-    const snapshot = await buildDebugShareSnapshot();
+    const snapshot = await buildDebugShareSnapshot(debugDeps);
     expect(snapshot.hyperframes.configured).toBe(false);
     expect(snapshot.hyperframes.reason).toMatch(/enabled is false/);
     expect(snapshot.notes.join(' ')).toMatch(/hyperframes:/);
@@ -176,7 +176,7 @@ describe('buildDebugShareSnapshot remotion', () => {
     });
     process.env.HYPERFRAMES_SERVICE_URL = 'http://hyperframes:3300';
     process.env.HYPERFRAMES_SERVICE_TOKEN = 'h'.repeat(40);
-    const snapshot = await buildDebugShareSnapshot();
+    const snapshot = await buildDebugShareSnapshot(debugDeps);
     expect(snapshot.hyperframes).toMatchObject({
       configured: true,
       urlHost: 'hyperframes',

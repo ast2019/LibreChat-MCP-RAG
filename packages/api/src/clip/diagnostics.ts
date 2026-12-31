@@ -38,6 +38,15 @@ const FORBIDDEN_KEY =
   /text|base64|body|heading|headline|narration|prompt|query|bullets|token|secret|authorization|password/i;
 
 const events: ClipEvent[] = [];
+let sink: ((event: ClipEvent) => void) | null = null;
+
+/**
+ * Also hands every recorded event to `next` (the debug store, so clip events outlive a
+ * restart); null stops it. The sink must not throw and must not block.
+ */
+export function setClipEventSink(next: ((event: ClipEvent) => void) | null): void {
+  sink = next;
+}
 
 function clean(data: ClipEventData): ClipEvent['data'] {
   const out: ClipEvent['data'] = {};
@@ -59,9 +68,15 @@ export function recordClipEvent(
   now: () => number = Date.now,
 ): void {
   const { event, level = 'info', ...data } = input;
-  events.push({ at: new Date(now()).toISOString(), event, level, data: clean(data) });
+  const entry: ClipEvent = { at: new Date(now()).toISOString(), event, level, data: clean(data) };
+  events.push(entry);
   if (events.length > CLIP_EVENT_LIMIT) {
     events.splice(0, events.length - CLIP_EVENT_LIMIT);
+  }
+  try {
+    sink?.({ ...entry, data: { ...entry.data } });
+  } catch {
+    /* the debug store must never break the clip tool */
   }
 }
 

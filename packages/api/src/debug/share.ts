@@ -1,16 +1,28 @@
+import { logger } from '@librechat/data-schemas';
 import { createHash, randomBytes } from 'node:crypto';
-import { logger, redactMessage } from '@librechat/data-schemas';
-import type { TDebugLogLine } from 'librechat-data-provider';
+import type {
+  TDebugLogLine,
+  TDebugShareSummary,
+  TDebugShareCreateResponse,
+} from 'librechat-data-provider';
+import type { DebugShareRecord, DebugShareCreate, DebugShareScope } from '@librechat/data-schemas';
 import type { Request, Response } from 'express';
+import type { DebugReportParams } from './report';
+import { maskShareLogText, maskDeep } from './redact';
+import { parseReportParams } from './report';
+
+export { maskShareLogText } from './redact';
 import type { HyperframesDiagnostics } from '~/clip/effects/probe';
 import type { RemotionDiagnostics } from '~/clip/probe';
 
+/** A link minted while debug mode is off lasts this long unless the admin picks another time */
 export const DEBUG_SHARE_DEFAULT_TTL_MS: number = 60 * 60 * 1000;
-export const DEBUG_SHARE_MAX_TTL_MS: number = 24 * 60 * 60 * 1000;
+export const DEBUG_SHARE_MAX_TTL_MS: number = 30 * 24 * 60 * 60 * 1000;
 
 export type DebugShareSnapshot = {
   generatedAt: string;
-  expiresAt: string;
+  /** null: no expiry of its own (it ends when revoked or when debug mode is turned off) */
+  expiresAt: string | null;
   appVersion?: string;
   librechatVersion?: string;
   build?: { commit?: string; branch?: string; date?: string };
@@ -51,68 +63,8 @@ export type DebugShareLogs = {
 
 export const DEBUG_SHARE_LOG_LINES = 300;
 export const DEBUG_SHARE_LOG_WINDOW_MINUTES = 120;
-const SHARE_LINE_CHARS = 1_000;
-
-const IPV4 = /\b(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}\b/g;
-/** Four or more hex groups: IPv6, never a `12:33:28` time */
-const IPV6 = /\b([0-9a-f]{1,4})(?::[0-9a-f]{0,4}){3,7}\b/gi;
-
-/**
- * A stack frame's location: `(file:///app/node_modules/@remotion/renderer/x.js:10:5)`, a bare
- * `at /app/x.js:1:2`, or a Windows path. Scoped packages put an `@` in the path, which the email
- * redaction would otherwise read as `local@domain.js` and mask the whole frame.
- */
-const STACK_LOCATION =
-  /(?<=\(|\bat )(?:file:\/\/\/?|\/|[A-Za-z]:\\)[^()\s]*?:\d+(?::\d+)?(?=\)|\s|$)/g;
-/** The `@` of a scoped package directory (`/@scope/`), the only `@` a frame keeps. */
-const SCOPE_AT = /([/\\])@(?=[\w.-]+[/\\])/g;
-const SCOPE_SLOT = '\u0000scope\u0000';
-const FRAME_SLOT = (i: number): string => `\u0000frame${i}\u0000`;
-
-/** A frame through the full redaction (tokens, keys, emails), its scoped package names intact. */
-function maskFrame(location: string): string {
-  return redactMessage(location.replace(SCOPE_AT, `$1${SCOPE_SLOT}`)).replaceAll(SCOPE_SLOT, '@');
-}
-
-/**
- * A log text made safe for a link anyone holding the code can open: the logger's redaction
- * again (tokens, keys, cookies, emails), IP addresses cut to their network, and a length cap.
- */
-export function maskShareLogText(text: string): string {
-  const frames: string[] = [];
-  const shielded = text.replace(STACK_LOCATION, (location) => {
-    frames.push(maskFrame(location));
-    return FRAME_SLOT(frames.length - 1);
-  });
-  return (
-    redactMessage(shielded)
-      // eslint-disable-next-line no-control-regex -- NUL is the frame placeholder delimiter
-      .replace(/\u0000frame(\d+)\u0000/g, (_, i: string) => frames[Number(i)] ?? '')
-      .replace(IPV4, '$1.$2.x.x')
-      .replace(IPV6, '$1:…')
-      .slice(0, SHARE_LINE_CHARS)
-  );
-}
-
 export const DEBUG_SHARE_REMOTION_MAX_BYTES = 60_000;
 export const DEBUG_SHARE_HYPERFRAMES_MAX_BYTES = 40_000;
-
-function maskDeep<T>(value: T, depth = 0): T {
-  if (typeof value === 'string') {
-    return maskShareLogText(value) as T;
-  }
-  if (depth > 8 || value == null || typeof value !== 'object') {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => maskDeep(item, depth + 1)) as T;
-  }
-  const out: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-    out[key] = maskDeep(item, depth + 1);
-  }
-  return out as T;
-}
 
 /**
  * The `remotion` section of a share: every string masked, and kept under about 60 KB by
@@ -204,40 +156,100 @@ export function selectShareLogLines(
   };
 }
 
-type ShareRecord = {
-  hash: string;
-  expiresAt: number;
-  createdBy?: string;
-  snapshot: DebugShareSnapshot;
-};
-
+/** Where share links live; the api wires it to the `DebugShare` collection. */
 export interface DebugShareStore {
-  save(record: ShareRecord): Promise<void>;
-  /** Returns the record for this hash if present and not expired. */
-  take(hash: string): Promise<ShareRecord | null>;
+  create(input: DebugShareCreate): Promise<DebugShareRecord>;
+  /** The link when it is neither revoked nor past its own expiry. */
+  findValid(hash: string): Promise<DebugShareRecord | null>;
+  touch(id: string): Promise<void>;
+  list(): Promise<DebugShareRecord[]>;
+  revoke(id: string, reason: string): Promise<boolean>;
+  /** Ends every open link of a scope (every link when omitted); returns how many. */
+  revokeAll(scope: DebugShareScope | undefined, reason: string): Promise<number>;
 }
 
-/** Process-local store; fine for a single api replica and short TTL codes. */
-export function createMemoryDebugShareStore(): DebugShareStore {
-  let current: ShareRecord | null = null;
+/** The database methods behind {@link createPersistentDebugShareStore}. */
+export interface DebugShareMethods {
+  createDebugShare(input: DebugShareCreate): Promise<DebugShareRecord>;
+  findValidDebugShare(hash: string): Promise<DebugShareRecord | null>;
+  touchDebugShare(id: string): Promise<void>;
+  listDebugShares(limit?: number): Promise<DebugShareRecord[]>;
+  revokeDebugShare(id: string, reason: string): Promise<boolean>;
+  revokeDebugShares(filter: { scope?: DebugShareScope }, reason: string): Promise<number>;
+}
+
+/** Links in Mongo: they outlive restarts and redeploys. */
+export function createPersistentDebugShareStore(db: DebugShareMethods): DebugShareStore {
   return {
-    async save(record) {
-      current = record;
+    create: (input) => db.createDebugShare(input),
+    findValid: (hash) => db.findValidDebugShare(hash),
+    touch: (id) => db.touchDebugShare(id),
+    list: () => db.listDebugShares(20),
+    revoke: (id, reason) => db.revokeDebugShare(id, reason),
+    revokeAll: (scope, reason) => db.revokeDebugShares(scope ? { scope } : {}, reason),
+  };
+}
+
+/** Process-local store, for tests and for a deployment without the database methods. */
+export function createMemoryDebugShareStore(now: () => number = Date.now): DebugShareStore {
+  const records: DebugShareRecord[] = [];
+  let next = 1;
+  const isOpen = (record: DebugShareRecord) =>
+    !record.revokedAt && (record.expiresAt == null || record.expiresAt.getTime() > now());
+  return {
+    async create(input) {
+      const record: DebugShareRecord = {
+        id: String(next++).padStart(24, '0'),
+        hash: input.hash,
+        ...(input.sealed && { sealed: input.sealed }),
+        scope: input.scope,
+        ...(input.createdBy && { createdBy: input.createdBy }),
+        createdAt: new Date(now()),
+        expiresAt: input.expiresAt,
+        revokedAt: null,
+        lastUsedAt: null,
+        uses: 0,
+      };
+      records.unshift(record);
+      return record;
     },
-    async take(hash) {
-      if (!current || current.hash !== hash) {
-        return null;
+    async findValid(hash) {
+      return records.find((record) => record.hash === hash && isOpen(record)) ?? null;
+    },
+    async touch(id) {
+      const record = records.find((row) => row.id === id);
+      if (record) {
+        record.uses += 1;
+        record.lastUsedAt = new Date(now());
       }
-      if (current.expiresAt <= Date.now()) {
-        current = null;
-        return null;
+    },
+    async list() {
+      return records.slice(0, 20);
+    },
+    async revoke(id, reason) {
+      const record = records.find((row) => row.id === id && !row.revokedAt);
+      if (!record) {
+        return false;
       }
-      return current;
+      record.revokedAt = new Date(now());
+      record.revokedReason = reason;
+      return true;
+    },
+    async revokeAll(scope, reason) {
+      let count = 0;
+      for (const record of records) {
+        if (!record.revokedAt && (!scope || record.scope === scope)) {
+          record.revokedAt = new Date(now());
+          record.revokedReason = reason;
+          count += 1;
+        }
+      }
+      return count;
     },
   };
 }
 
-function hashCode(code: string): string {
+export function hashShareCode(code: string): string {
   return createHash('sha256').update(code).digest('hex');
 }
 
@@ -245,90 +257,192 @@ function mintCode(): string {
   return randomBytes(24).toString('base64url');
 }
 
-export type BuildDebugShareSnapshot = () => Promise<
-  Omit<DebugShareSnapshot, 'generatedAt' | 'expiresAt'>
->;
+export type BuildDebugShareSnapshot = (
+  params?: DebugReportParams,
+) => Promise<Record<string, unknown>>;
+
+type ShareRequest = Request & { user?: { id?: string } };
+type ShareHandler = (req: ShareRequest, res: Response) => Promise<Response>;
 
 export interface DebugShareHandlers {
-  mintShare: (req: Request, res: Response) => Promise<Response>;
-  fetchShare: (req: Request, res: Response) => Promise<Response>;
+  mintShare: ShareHandler;
+  fetchShare: ShareHandler;
+  listShares: ShareHandler;
+  revokeShare: ShareHandler;
 }
 
-export function createDebugShareHandlers(deps: {
+export interface DebugShareDeps {
   store?: DebugShareStore;
   buildSnapshot: BuildDebugShareSnapshot;
   publicBaseUrl?: () => string | undefined;
+  /** Expiry of a link minted while debug mode is off */
   defaultTtlMs?: number;
-}): DebugShareHandlers {
-  const store = deps.store ?? createMemoryDebugShareStore();
-  const defaultTtlMs = deps.defaultTtlMs ?? DEBUG_SHARE_DEFAULT_TTL_MS;
+  /** Whether debug mode is on now; a `session` link opens only while it is */
+  isDebugOn?: () => Promise<boolean>;
+  /** Encrypts the code for storage, so the admin tab can show the link again */
+  seal?: (code: string) => string;
+  open?: (sealed: string) => string;
+  now?: () => number;
+}
 
-  async function mintShare(req: Request, res: Response) {
+/**
+ * Share links: an admin mints one, anyone holding it reads the sanitized report.
+ *
+ * - Minted while debug mode is on: a `session` link, valid until it is revoked or debug mode
+ *   is turned off; no expiry of its own unless the admin picks one (`ttlMs`).
+ * - Minted while debug mode is off: a `standalone` link with an expiry (one hour by default).
+ *
+ * Only the code's hash is looked up; the code itself is stored encrypted (when `seal` is wired)
+ * so the admin tab can show and copy it again. The report is rebuilt on every open, with the
+ * reader's `?since=&level=&section=&q=&cursor=&limit=` filters.
+ */
+export function createDebugShareHandlers(deps: DebugShareDeps): DebugShareHandlers {
+  const store = deps.store ?? createMemoryDebugShareStore();
+  const now = deps.now ?? Date.now;
+  const defaultTtlMs = deps.defaultTtlMs ?? DEBUG_SHARE_DEFAULT_TTL_MS;
+  const debugOn = async () => {
+    try {
+      return deps.isDebugOn ? await deps.isDebugOn() : false;
+    } catch {
+      return false;
+    }
+  };
+  const linkFor = (code: string) => {
+    const base = deps.publicBaseUrl?.()?.replace(/\/$/, '') ?? '';
+    const path = `/api/debug/share/${code}`;
+    return base ? `${base}${path}` : path;
+  };
+  const openCode = (record: DebugShareRecord): string | undefined => {
+    if (!record.sealed || !deps.open) {
+      return undefined;
+    }
+    try {
+      const code = deps.open(record.sealed);
+      return hashShareCode(code) === record.hash ? code : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  async function mintShare(req: ShareRequest, res: Response) {
     const body = (req.body ?? {}) as { ttlMs?: unknown };
-    let ttlMs = defaultTtlMs;
-    if (body.ttlMs !== undefined) {
+    const on = await debugOn();
+    let ttlMs: number | null = on ? null : defaultTtlMs;
+    if (body.ttlMs !== undefined && body.ttlMs !== null && body.ttlMs !== 0) {
       if (typeof body.ttlMs !== 'number' || !Number.isFinite(body.ttlMs) || body.ttlMs < 60_000) {
         return res.status(400).json({ error: 'ttlMs must be at least 60000' });
       }
       ttlMs = Math.min(Math.trunc(body.ttlMs), DEBUG_SHARE_MAX_TTL_MS);
+    } else if ((body.ttlMs === null || body.ttlMs === 0) && !on) {
+      return res
+        .status(400)
+        .json({ error: 'A link without expiry needs debug mode on; pick ttlMs instead' });
     }
     try {
       const code = mintCode();
-      const expiresAt = Date.now() + ttlMs;
-      const partial = await deps.buildSnapshot();
-      const snapshot: DebugShareSnapshot = {
-        ...partial,
-        generatedAt: new Date().toISOString(),
-        expiresAt: new Date(expiresAt).toISOString(),
-      };
-      await store.save({
-        hash: hashCode(code),
+      let sealed: string | undefined;
+      try {
+        sealed = deps.seal?.(code);
+      } catch {
+        sealed = undefined;
+      }
+      const expiresAt = ttlMs == null ? null : new Date(now() + ttlMs);
+      const record = await store.create({
+        hash: hashShareCode(code),
+        ...(sealed && { sealed }),
+        scope: on ? 'session' : 'standalone',
+        ...(req.user?.id && { createdBy: req.user.id }),
         expiresAt,
-        createdBy: (req as Request & { user?: { id?: string } }).user?.id,
-        snapshot,
       });
-      const base = deps.publicBaseUrl?.()?.replace(/\/$/, '') ?? '';
-      const path = `/api/debug/share/${code}`;
-      return res.status(201).json({
+      const response: TDebugShareCreateResponse = {
+        id: record.id,
         code,
-        expiresAt: snapshot.expiresAt,
-        url: base ? `${base}${path}` : path,
-      });
+        expiresAt: expiresAt ? expiresAt.toISOString() : null,
+        url: linkFor(code),
+        scope: record.scope,
+      };
+      return res.status(201).json(response);
     } catch (error) {
       logger.error('[debug/share] mint failed', error);
       return res.status(500).json({ error: 'Failed to create debug share code' });
     }
   }
 
-  async function fetchShare(req: Request, res: Response) {
+  async function fetchShare(req: ShareRequest, res: Response) {
     const code = typeof req.params?.code === 'string' ? req.params.code.trim() : '';
     if (!code || code.length < 16 || code.length > 128) {
       return res.status(400).json({ error: 'Invalid share code' });
     }
     try {
-      const record = await store.take(hashCode(code));
+      const record = await store.findValid(hashShareCode(code));
       if (!record) {
         return res.status(404).json({ error: 'Share code not found or expired' });
       }
-      /** Built again on each read, so the link shows what happened after it was made (an
-       *  admin reproduces the problem, then the helper opens the same link). The stored copy
-       *  answers if the rebuild fails. */
-      try {
-        const partial = await deps.buildSnapshot();
-        return res.status(200).json({
-          ...partial,
-          generatedAt: new Date().toISOString(),
-          expiresAt: record.snapshot.expiresAt,
-        });
-      } catch (error) {
-        logger.warn('[debug/share] live rebuild failed; serving the minted snapshot', error);
-        return res.status(200).json(record.snapshot);
+      if (record.scope === 'session' && !(await debugOn())) {
+        void store.revoke(record.id, 'debug_off').catch(() => undefined);
+        return res.status(404).json({ error: 'Share code ended: debug mode is off' });
       }
+      void store.touch(record.id).catch(() => undefined);
+      const params = parseReportParams(req.query as Record<string, unknown> | undefined, now());
+      const report = await deps.buildSnapshot(params);
+      res.setHeader?.('Cache-Control', 'no-store');
+      return res.status(200).json({
+        ...report,
+        generatedAt: new Date(now()).toISOString(),
+        expiresAt: record.expiresAt ? record.expiresAt.toISOString() : null,
+        share: { scope: record.scope, createdAt: record.createdAt.toISOString() },
+      });
     } catch (error) {
       logger.error('[debug/share] fetch failed', error);
       return res.status(500).json({ error: 'Failed to read debug share' });
     }
   }
 
-  return { mintShare, fetchShare };
+  async function listShares(_req: ShareRequest, res: Response) {
+    try {
+      const on = await debugOn();
+      const records = await store.list();
+      const shares: TDebugShareSummary[] = records.map((record) => {
+        const expired = record.expiresAt != null && record.expiresAt.getTime() <= now();
+        const active = !record.revokedAt && !expired && (record.scope !== 'session' || on);
+        const code = active ? openCode(record) : undefined;
+        return {
+          id: record.id,
+          scope: record.scope,
+          createdAt: record.createdAt.toISOString(),
+          expiresAt: record.expiresAt ? record.expiresAt.toISOString() : null,
+          revokedAt: record.revokedAt ? record.revokedAt.toISOString() : null,
+          ...(record.revokedReason && { revokedReason: record.revokedReason }),
+          lastUsedAt: record.lastUsedAt ? record.lastUsedAt.toISOString() : null,
+          uses: record.uses,
+          active,
+          ...(code && { code, url: linkFor(code) }),
+        };
+      });
+      return res.status(200).json({ shares });
+    } catch (error) {
+      logger.error('[debug/share] list failed', error);
+      return res.status(500).json({ error: 'Failed to list debug share links' });
+    }
+  }
+
+  async function revokeShare(req: ShareRequest, res: Response) {
+    const id = typeof req.params?.id === 'string' ? req.params.id : '';
+    if (!/^[a-f0-9]{24}$/i.test(id)) {
+      return res.status(400).json({ error: 'Invalid share id' });
+    }
+    try {
+      const revoked = await store.revoke(id, 'admin');
+      if (!revoked) {
+        return res.status(404).json({ error: 'Share link not found or already ended' });
+      }
+      logger.warn(`[admin/debug] Debug share link revoked by admin ${req.user?.id ?? 'unknown'}`);
+      return res.status(200).json({ revoked: true });
+    } catch (error) {
+      logger.error('[debug/share] revoke failed', error);
+      return res.status(500).json({ error: 'Failed to revoke the debug share link' });
+    }
+  }
+
+  return { mintShare, fetchShare, listShares, revokeShare };
 }

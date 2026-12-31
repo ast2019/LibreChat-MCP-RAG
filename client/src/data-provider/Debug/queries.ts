@@ -2,11 +2,16 @@ import { QueryKeys, dataService } from 'librechat-data-provider';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   TDebugTrace,
+  TDebugReport,
   TDebugModeUpdate,
   TDebugModeResponse,
+  TDebugReportParams,
   TDebugTraceListParams,
   TDebugSystemLogResponse,
   TDebugTraceListResponse,
+  TDebugShareListResponse,
+  TDebugShareCreateRequest,
+  TDebugShareCreateResponse,
 } from 'librechat-data-provider';
 import type { UseMutationResult, QueryObserverResult } from '@tanstack/react-query';
 
@@ -18,7 +23,7 @@ export const useAdminDebugModeQuery = (): QueryObserverResult<TDebugModeResponse
     retry: false,
   });
 
-/** Turns debug mode on for a few minutes, or off. */
+/** Turns debug mode on (until turned off, or for a few minutes), or off. */
 export const useAdminDebugModeMutation = (): UseMutationResult<
   TDebugModeResponse,
   unknown,
@@ -30,6 +35,8 @@ export const useAdminDebugModeMutation = (): UseMutationResult<
     onSettled: () => {
       queryClient.invalidateQueries([QueryKeys.adminDebugMode]);
       queryClient.invalidateQueries([QueryKeys.adminDebugTraces]);
+      /* Turning it off ends the links minted while it was on */
+      queryClient.invalidateQueries([QueryKeys.adminDebugShares]);
     },
   });
 };
@@ -69,12 +76,47 @@ export const useAdminDebugSystemLogQuery = (
     { enabled, refetchInterval: live ? 5_000 : false, refetchOnWindowFocus: false, retry: false },
   );
 
-/** Mints a short-lived code an admin can paste to an AI for sanitized diagnostics. */
+/** Mints a share link: until revoked while debug mode is on, or for the chosen time. */
 export const useAdminDebugShareMutation = (): UseMutationResult<
-  import('librechat-data-provider').TDebugShareCreateResponse,
+  TDebugShareCreateResponse,
   unknown,
-  import('librechat-data-provider').TDebugShareCreateRequest | void
-> => useMutation((body) => dataService.createAdminDebugShare(body ?? {}));
+  TDebugShareCreateRequest | void
+> => {
+  const queryClient = useQueryClient();
+  return useMutation((body) => dataService.createAdminDebugShare(body ?? {}), {
+    onSettled: () => queryClient.invalidateQueries([QueryKeys.adminDebugShares]),
+  });
+};
+
+/** The share links, newest first, with the link itself for the open ones. */
+export const useAdminDebugSharesQuery = (): QueryObserverResult<TDebugShareListResponse> =>
+  useQuery<TDebugShareListResponse>(
+    [QueryKeys.adminDebugShares],
+    () => dataService.getAdminDebugShares(),
+    { refetchOnWindowFocus: false, retry: false },
+  );
+
+export const useAdminRevokeDebugShareMutation = (): UseMutationResult<
+  { revoked: boolean },
+  unknown,
+  string
+> => {
+  const queryClient = useQueryClient();
+  return useMutation((id: string) => dataService.revokeAdminDebugShare(id), {
+    onSettled: () => queryClient.invalidateQueries([QueryKeys.adminDebugShares]),
+  });
+};
+
+/** The whole-system report (problems and sections), read on demand: it probes every service. */
+export const useAdminDebugReportQuery = (
+  params: TDebugReportParams,
+  enabled: boolean,
+): QueryObserverResult<TDebugReport> =>
+  useQuery<TDebugReport>(
+    [QueryKeys.adminDebugReport, params],
+    () => dataService.getAdminDebugReport(params),
+    { enabled, refetchOnWindowFocus: false, retry: false, staleTime: 30_000 },
+  );
 
 export const useAdminClearDebugTracesMutation = (): UseMutationResult<
   { deleted: number },

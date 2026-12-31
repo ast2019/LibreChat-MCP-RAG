@@ -17,7 +17,13 @@ export {
   resolveClipTheme,
 } from './themes';
 export type { ClipTheme } from './themes';
-export { recordClipEvent, getClipEvents, clearClipEvents, CLIP_EVENT_LIMIT } from './diagnostics';
+export {
+  recordClipEvent,
+  getClipEvents,
+  clearClipEvents,
+  setClipEventSink,
+  CLIP_EVENT_LIMIT,
+} from './diagnostics';
 export type { ClipEvent, ClipEventName } from './diagnostics';
 export { getRemotionDiagnostics } from './probe';
 export type { RemotionDiagnostics, RemotionWorkerLogLine } from './probe';

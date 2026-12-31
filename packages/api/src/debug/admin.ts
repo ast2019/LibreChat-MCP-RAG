@@ -12,7 +12,9 @@ import type {
   DebugTraceListParams,
 } from '@librechat/data-schemas';
 import type { Request, Response } from 'express';
+import type { DebugReportParams } from './report';
 import type { DebugMode } from './mode';
+import { parseReportParams } from './report';
 import { isDebugLogLevel } from './mode';
 
 export interface DebugTraceStore {
@@ -28,6 +30,12 @@ export interface DebugAdminDeps {
   traces: DebugTraceStore;
   /** This process's recent log lines */
   getSystemLog: () => TDebugSystemLogResponse;
+  /** This process start, shown next to the switch */
+  boot?: { bootId: string; startedAt: Date };
+  /** Called after an admin turns debug mode off (ends the session share links) */
+  onDisabled?: () => Promise<unknown>;
+  /** The whole report, as the share link returns it */
+  buildReport?: (params: DebugReportParams) => Promise<Record<string, unknown>>;
 }
 
 type AdminRequest = Request & { user?: { id?: string; email?: string } };
@@ -40,6 +48,7 @@ export interface DebugAdminHandlers {
   getTrace: Handler;
   clearTraces: Handler;
   getLogs: Handler;
+  getReport: Handler;
 }
 
 const iso = (value: Date | string) => (value instanceof Date ? value.toISOString() : value);
@@ -57,10 +66,14 @@ export function createDebugAdminHandlers({
   debugMode,
   traces,
   getSystemLog,
+  boot,
+  onDisabled,
+  buildReport,
 }: DebugAdminDeps): DebugAdminHandlers {
   const withLines = async (): Promise<TDebugModeResponse> => ({
     ...(await debugMode.getState()),
     systemLogLines: getSystemLog().lines.length,
+    ...(boot && { bootId: boot.bootId, startedAt: boot.startedAt.toISOString() }),
   });
 
   async function getDebugMode(_req: Request, res: Response) {
@@ -80,19 +93,30 @@ export function createDebugAdminHandlers({
     if (body.level !== undefined && !isDebugLogLevel(body.level)) {
       return res.status(400).json({ error: 'Unknown log level' });
     }
-    if (body.minutes !== undefined && (typeof body.minutes !== 'number' || body.minutes <= 0)) {
-      return res.status(400).json({ error: '`minutes` must be a positive number' });
+    if (
+      body.minutes !== undefined &&
+      body.minutes !== null &&
+      (typeof body.minutes !== 'number' || !Number.isFinite(body.minutes) || body.minutes < 0)
+    ) {
+      return res
+        .status(400)
+        .json({ error: '`minutes` must be a positive number, or 0 or null for no expiry' });
     }
     try {
       const adminId = req.user?.id ?? 'unknown';
       if (body.enabled) {
         await debugMode.enable({
-          minutes: body.minutes as number | undefined,
+          minutes: body.minutes as number | null | undefined,
           level: body.level as Parameters<DebugMode['enable']>[0]['level'],
           by: req.user?.email || adminId,
         });
       } else {
         await debugMode.disable();
+        await onDisabled?.().catch((error: unknown) =>
+          logger.warn('[admin/debug] Could not end the share links', {
+            error: (error as Error)?.message,
+          }),
+        );
       }
       logger.warn(
         `[admin/debug] Debug mode turned ${body.enabled ? 'on' : 'off'} by admin ${adminId}`,
@@ -161,5 +185,21 @@ export function createDebugAdminHandlers({
     res.status(200).json(getSystemLog());
   }
 
-  return { getDebugMode, updateDebugMode, listTraces, getTrace, clearTraces, getLogs };
+  async function getReport(req: Request, res: Response) {
+    if (!buildReport) {
+      return res.status(404).json({ error: 'Debug report is not available' });
+    }
+    try {
+      const report = await buildReport(
+        parseReportParams(req.query as Record<string, unknown> | undefined),
+      );
+      res.setHeader?.('Cache-Control', 'no-store');
+      return res.status(200).json({ ...report, generatedAt: new Date().toISOString() });
+    } catch (error) {
+      logger.error('[admin/debug] Failed to build the debug report', error);
+      return res.status(500).json({ error: 'Failed to build the debug report' });
+    }
+  }
+
+  return { getDebugMode, updateDebugMode, listTraces, getTrace, clearTraces, getLogs, getReport };
 }

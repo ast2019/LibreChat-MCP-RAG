@@ -5,20 +5,24 @@ import {
 } from 'librechat-data-provider';
 import type { TDebugLogLevel, TDebugModeState } from 'librechat-data-provider';
 
-/** What the store keeps while debug mode is on; absent once it is off or has run out. */
+/** What the store keeps while debug mode is on; absent once it is off. */
 export interface StoredDebugMode {
-  enabledUntil: number;
+  /** Epoch ms it turns itself off; null keeps it on until an admin turns it off */
+  enabledUntil: number | null;
   enabledBy: string;
   level: TDebugLogLevel;
+  /** Epoch ms it was turned on */
+  enabledAt?: number;
 }
 
 /**
- * Where the switch lives. The cache it is wired to is Redis when the deployment has it, so every
- * replica sees one switch, and the stored entry expires with the debug window.
+ * Where the switch lives. The api wires it to the `DebugSetting` collection, so the switch
+ * survives restarts and redeploys and every replica reads the same one.
  */
 export interface DebugModeStore {
   get(): Promise<StoredDebugMode | undefined>;
-  set(value: StoredDebugMode, ttlMs: number): Promise<void>;
+  /** `ttlMs` null: no expiry of its own */
+  set(value: StoredDebugMode, ttlMs: number | null): Promise<void>;
   delete(): Promise<void>;
 }
 
@@ -29,7 +33,17 @@ export interface DebugMode {
   isActiveNow(): boolean;
   /** The level the last read found, for log paths that cannot wait */
   levelNow(): TDebugLogLevel;
-  enable(input: { minutes?: number; level?: TDebugLogLevel; by: string }): Promise<TDebugModeState>;
+  /** Whether the switch has been read at least once since the process started */
+  isKnown(): boolean;
+  /**
+   * Turns it on. `minutes` omitted, null or 0 keeps it on until {@link DebugMode.disable};
+   * any other value is clamped to 1..{@link DEBUG_MODE_MAX_MINUTES}.
+   */
+  enable(input: {
+    minutes?: number | null;
+    level?: TDebugLogLevel;
+    by: string;
+  }): Promise<TDebugModeState>;
   disable(): Promise<TDebugModeState>;
   /** Called with each new state, so the log level can follow the switch */
   onChange(listener: (state: TDebugModeState) => void): void;
@@ -45,10 +59,20 @@ export const clampDebugMinutes = (minutes: unknown): number => {
   return Math.min(Math.max(1, Math.round(value)), DEBUG_MODE_MAX_MINUTES);
 };
 
+/** Whether `minutes` asks for a timed window rather than "until turned off". */
+export const isTimedDebugWindow = (minutes: unknown): minutes is number =>
+  typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0;
+
 export const isDebugLogLevel = (level: unknown): level is TDebugLogLevel =>
   typeof level === 'string' && (DEBUG_LOG_LEVELS as readonly string[]).includes(level);
 
-const OFF: TDebugModeState = { enabled: false, enabledUntil: null, enabledBy: null, level: 'warn' };
+const OFF: TDebugModeState = {
+  enabled: false,
+  enabledUntil: null,
+  enabledAt: null,
+  enabledBy: null,
+  level: 'warn',
+};
 
 export function createDebugMode({
   store,
@@ -63,10 +87,12 @@ export function createDebugMode({
   const listeners: Array<(state: TDebugModeState) => void> = [];
 
   const toState = (stored: StoredDebugMode | undefined): TDebugModeState =>
-    stored && stored.enabledUntil > now()
+    stored && (stored.enabledUntil == null || stored.enabledUntil > now())
       ? {
           enabled: true,
-          enabledUntil: new Date(stored.enabledUntil).toISOString(),
+          enabledUntil:
+            stored.enabledUntil == null ? null : new Date(stored.enabledUntil).toISOString(),
+          enabledAt: stored.enabledAt != null ? new Date(stored.enabledAt).toISOString() : null,
           enabledBy: stored.enabledBy,
           level: isDebugLogLevel(stored.level) ? stored.level : 'debug',
         }
@@ -87,8 +113,9 @@ export function createDebugMode({
     return next;
   };
 
-  /** The window can run out between reads; the cached state must not outlive it. */
-  const expired = () => state.enabled && Date.parse(state.enabledUntil ?? '') <= now();
+  /** A timed window can run out between reads; the cached state must not outlive it. */
+  const expired = () =>
+    state.enabled && state.enabledUntil != null && Date.parse(state.enabledUntil) <= now();
 
   async function getState() {
     if (now() - readAt < REFRESH_MS && !expired()) {
@@ -98,6 +125,7 @@ export function createDebugMode({
       reading = store
         .get()
         .then((stored) => apply(toState(stored)))
+        /* A failed read (the database is down) keeps the last state rather than switching off */
         .catch(() => apply(expired() ? OFF : state))
         .finally(() => {
           reading = null;
@@ -110,10 +138,13 @@ export function createDebugMode({
     getState,
     isActiveNow: () => state.enabled && !expired(),
     levelNow: () => state.level,
+    isKnown: () => readAt > -Infinity,
     async enable({ minutes, level, by }) {
-      const span = clampDebugMinutes(minutes) * 60_000;
+      const span = isTimedDebugWindow(minutes) ? clampDebugMinutes(minutes) * 60_000 : null;
+      const at = now();
       const stored: StoredDebugMode = {
-        enabledUntil: now() + span,
+        enabledUntil: span == null ? null : at + span,
+        enabledAt: at,
         enabledBy: by,
         level: isDebugLogLevel(level) ? level : 'debug',
       };
