@@ -12,6 +12,7 @@ const {
   createAdminBrowserAccessHandlers,
   createAdminAttachVmAccessHandlers,
   createAdminHiggsfieldAccessHandlers,
+  createAdminHermesAccessHandlers,
   createAdminSetPasswordHandler,
   createAdminBulkAccessHandler,
   hashSecret,
@@ -27,6 +28,7 @@ const {
   purgeAgentTriggerDeliveriesForUser,
 } = require('~/server/services/Agents/triggers');
 const { processDeleteRequest } = require('~/server/services/Files/process');
+const { wipeHermes } = require('~/server/services/Hermes');
 const { invalidateCachedTools } = require('~/server/services/Config/getCachedTools');
 const { getMCPManager, getMCPServersRegistry } = require('~/config');
 const { maybeUninstallOAuthMCP } = require('~/server/services/MCP/oauthCleanup');
@@ -121,6 +123,13 @@ const higgsfieldAccess = createAdminHiggsfieldAccessHandlers({
     db.updateUser(id, { higgsfieldAccess: value }, {}, { preserveExpiresAt: true }),
 });
 
+/** Turning Hermes off for a user also erases its memory (best effort, logged). */
+const hermesAccess = createAdminHermesAccessHandlers({
+  saveUserHermesAccess: (id, value) =>
+    db.updateUser(id, { hermesAccess: value }, {}, { preserveExpiresAt: true }),
+  wipeHermes,
+});
+
 /** An admin sets a user's password when they cannot recover it; their sessions end. */
 const setPassword = createAdminSetPasswordHandler({
   findUser: (id) => db.findUser({ _id: id }, 'role email provider'),
@@ -146,6 +155,9 @@ const bulkAccess = createAdminBulkAccessHandler({
     db.updateUser(id, { attachVmAccess: value }, {}, { preserveExpiresAt: true }),
   saveHiggsfieldAccess: (id, value) =>
     db.updateUser(id, { higgsfieldAccess: value }, {}, { preserveExpiresAt: true }),
+  saveHermesAccess: (id, value) =>
+    db.updateUser(id, { hermesAccess: value }, {}, { preserveExpiresAt: true }),
+  wipeHermes,
 });
 
 router.use(requireJwtAuth, requireAdminAccess);
@@ -160,6 +172,7 @@ router.patch('/:id/browser-access', requireManageUsers, browserAccess.updateBrow
 router.patch('/:id/attach-vm-access', requireManageUsers, attachVmAccess.updateAttachVmAccess);
 router.patch('/:id/password', requireManageUsers, setPassword);
 router.patch('/:id/higgsfield-access', requireManageUsers, higgsfieldAccess.updateHiggsfieldAccess);
+router.patch('/:id/hermes-access', requireManageUsers, hermesAccess.updateHermesAccess);
 // router.delete('/:id', requireManageUsers, handlers.deleteUser);
 
 module.exports = router;

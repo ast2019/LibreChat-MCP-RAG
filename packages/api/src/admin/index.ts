@@ -11,6 +11,7 @@ export {
   createAdminBrowserAccessHandlers,
   createAdminAttachVmAccessHandlers,
   createAdminHiggsfieldAccessHandlers,
+  createAdminHermesAccessHandlers,
   createAdminBulkAccessHandler,
   readBulkUserIds,
   MAX_BULK_USERS,
@@ -48,6 +49,7 @@ export type {
   AdminBrowserAccessDeps,
   AdminAttachVmAccessDeps,
   AdminHiggsfieldAccessDeps,
+  AdminHermesAccessDeps,
   AdminBulkAccessDeps,
 } from './access';
 export type { AccessRules, RoleAccess, EffectiveAccessUser } from './effectiveAccess';

@@ -66,6 +66,8 @@ import type {
   TAdminAttachVmAccessResponse,
   TAdminHiggsfieldAccessRequest,
   TAdminHiggsfieldAccessResponse,
+  TAdminHermesAccessRequest,
+  TAdminHermesAccessResponse,
   TAdminSetPasswordRequest,
   TAdminSetPasswordResponse,
   TAdminMediaAccessResponse,
@@ -116,6 +118,7 @@ import type { TFileConfig } from './file-config';
 import type * as sv from './clipStudioVoice';
 import type * as tl from './types/tools';
 import type * as b from './browser';
+import type * as hm from './hermes';
 import type * as dbg from './debug';
 import type * as t from './types';
 import { codeSetupAttemptSchema, codeSetupApprovalRequestSchema } from './codeSetup';
@@ -496,6 +499,44 @@ export function updateAdminUserHiggsfieldAccess({
   higgsfieldAccess,
 }: TAdminHiggsfieldAccessRequest): Promise<TAdminHiggsfieldAccessResponse> {
   return request.patch(endpoints.adminUserHiggsfieldAccess(userId), { higgsfieldAccess });
+}
+
+export function updateAdminUserHermesAccess({
+  userId,
+  hermesAccess,
+}: TAdminHermesAccessRequest): Promise<TAdminHermesAccessResponse> {
+  return request.patch(endpoints.adminUserHermesAccess(userId), { hermesAccess });
+}
+
+/** The signed-in user's Hermes Agent: its state, and whether memory is stored. */
+export function getHermesStatus(): Promise<hm.THermesStatus> {
+  return request.get(endpoints.hermesStatus());
+}
+
+/** Starts the user's Hermes and waits until it answers (or is refused). */
+export function startHermes(): Promise<hm.THermesStatus> {
+  return request.post(endpoints.hermesStart(), {});
+}
+
+export function stopHermes(): Promise<hm.THermesStatus> {
+  return request.post(endpoints.hermesStop(), {});
+}
+
+/** Stops the user's Hermes and erases its memory, skills and files. */
+export function resetHermes(): Promise<hm.THermesStatus> {
+  return request.post(endpoints.hermesReset(), {});
+}
+
+export function getAdminHermes(): Promise<hm.TAdminHermesStatus> {
+  return request.get(endpoints.adminHermes());
+}
+
+export function stopAdminHermes(userId: string): Promise<{ stopped: boolean }> {
+  return request.post(endpoints.adminHermesStop(userId), {});
+}
+
+export function wipeAdminHermes(userId: string): Promise<{ wiped: boolean }> {
+  return request.post(endpoints.adminHermesWipe(userId), {});
 }
 
 export function getBrowserSession(conversationId: string): Promise<b.TBrowserSessionResponse> {

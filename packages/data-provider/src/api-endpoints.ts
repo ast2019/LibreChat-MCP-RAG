@@ -608,6 +608,22 @@ export const adminUserPassword = (userId: string) =>
   `${BASE_URL}/api/admin/users/${encodeURIComponent(userId)}/password`;
 export const adminUserHiggsfieldAccess = (userId: string) =>
   `${BASE_URL}/api/admin/users/${encodeURIComponent(userId)}/higgsfield-access`;
+export const adminUserHermesAccess = (userId: string) =>
+  `${BASE_URL}/api/admin/users/${encodeURIComponent(userId)}/hermes-access`;
+/** The signed-in user's own Hermes Agent */
+export const hermes = () => `${BASE_URL}/api/hermes`;
+export const hermesStatus = () => `${hermes()}/status`;
+export const hermesStart = () => `${hermes()}/start`;
+export const hermesStop = () => `${hermes()}/stop`;
+export const hermesReset = () => `${hermes()}/reset`;
+/** One message to the user's Hermes; answers as an event stream */
+export const hermesChat = () => `${hermes()}/chat`;
+/** Admin: running Hermes instances, with stop and wipe */
+export const adminHermes = () => `${BASE_URL}/api/admin/hermes`;
+export const adminHermesStop = (userId: string) =>
+  `${adminHermes()}/${encodeURIComponent(userId)}/stop`;
+export const adminHermesWipe = (userId: string) =>
+  `${adminHermes()}/${encodeURIComponent(userId)}/wipe`;
 export const adminServer = () => `${BASE_URL}/api/admin/server`;
 /** The signed-in user's agent browser in one conversation */
 export const browserSession = (conversationId: string) =>

@@ -25,6 +25,7 @@ export * from './persian';
 export * from './office';
 export * from './clip';
 export * from './browser';
+export * from './hermes';
 /* admin debug mode */
 export * from './debug';
 export * from './payments';

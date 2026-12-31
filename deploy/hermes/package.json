@@ -1,0 +1,16 @@
+{
+  "name": "hivegpt-hermes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Supervisor of HiveGPT's per-user Hermes Agent instances, and their egress forwarder",
+  "type": "module",
+  "main": "src/server.mjs",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "egress": "node src/egress-main.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

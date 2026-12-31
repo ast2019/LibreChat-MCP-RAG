@@ -8,6 +8,7 @@ import {
   resolveBrowserAccess,
   resolveAttachVmAccess,
   resolveHiggsfieldSharedAccess,
+  resolveHermesAccess,
   resolveModelClassAccess,
 } from 'librechat-data-provider';
 import type { TPackGrants, TUserModelAccess, TEffectiveAccessMap } from 'librechat-data-provider';
@@ -52,6 +53,7 @@ export interface EffectiveAccessUser {
   browserAccess?: boolean;
   attachVmAccess?: boolean;
   higgsfieldAccess?: boolean;
+  hermesAccess?: boolean;
   /** `user.packId`, which local, private and API enforcement read from the loaded user */
   packId?: string;
   /** The balance pack, which media enforcement reads */
@@ -107,6 +109,11 @@ export function computeEffectiveAccess(
     higgsfield: resolveHiggsfieldSharedAccess({
       isAdmin,
       override: user.higgsfieldAccess,
+    }),
+    hermes: resolveHermesAccess({
+      isAdmin,
+      override: user.hermesAccess,
+      packGrant: userGrants?.hermes,
     }),
   };
 }

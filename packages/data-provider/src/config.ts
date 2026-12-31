@@ -6,6 +6,7 @@ import type { TPaymentsStartupConfig } from './payments';
 import type { TReferralStartupConfig } from './referral';
 import type { TBrowserStartupConfig } from './browser';
 import type { TClipToolsStartupConfig } from './clip';
+import type { THermesStartupConfig } from './hermes';
 import {
   MAX_SUBAGENTS,
   MAX_SUBAGENTS_CEILING,
@@ -51,6 +52,7 @@ import { phoneLoginConfigSchema } from './phone';
 import { mediaGenerationSchema } from './media';
 import { browserConfigSchema } from './browser';
 import { persianToolsSchema } from './persian';
+import { hermesConfigSchema } from './hermes';
 import { officeToolsSchema } from './office';
 import { clipToolsSchema } from './clip';
 
@@ -3691,6 +3693,8 @@ export type TStartupConfig = {
   clipTools?: TClipToolsStartupConfig;
   /** The agent browser is set up, so the composer may offer it to users who have it */
   browser?: TBrowserStartupConfig;
+  /** A personal Hermes Agent is set up, so users who have it see its page */
+  hermes?: THermesStartupConfig;
   /** Where `interface.currency.rate` came from: the live source, or the yaml fallback. */
   currencyRate?: TCurrencyRateInfo;
   transactions?: TTransactionsConfig;
@@ -5016,6 +5020,8 @@ export const configSchema = z.object({
   clipTools: clipToolsSchema.optional(),
   /** The agent browser's limits (experimental). */
   browser: browserConfigSchema.optional(),
+  /** A personal Hermes Agent per user (experimental, off by default). */
+  hermes: hermesConfigSchema.optional(),
   transactions: transactionsSchema.optional(),
   speech: z
     .object({

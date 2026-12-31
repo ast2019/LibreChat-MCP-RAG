@@ -3,7 +3,7 @@ import { z } from 'zod';
 /**
  * The per-user access classes an admin manages: local and private model specs, media generation
  * (image, video, speech, Higgsfield API), the programming API, the agent browser, Attached VM, and
- * the shared Higgsfield account.
+ * the shared Higgsfield account, and a personal Hermes Agent.
  */
 export type TAccessClass =
   | 'local'
@@ -12,7 +12,8 @@ export type TAccessClass =
   | 'api'
   | 'browser'
   | 'attachVm'
-  | 'higgsfield';
+  | 'higgsfield'
+  | 'hermes';
 
 export const ACCESS_CLASSES: readonly TAccessClass[] = [
   'local',
@@ -22,6 +23,7 @@ export const ACCESS_CLASSES: readonly TAccessClass[] = [
   'browser',
   'attachVm',
   'higgsfield',
+  'hermes',
 ];
 
 /** Browsers one user may have open at once when the pack does not say. */
@@ -46,6 +48,8 @@ export const packGrantsSchema = z
     attachVm: z.boolean().optional(),
     /** Not used by packs; the shared Higgsfield account is admin-granted only. */
     higgsfield: z.boolean().optional(),
+    /** A personal Hermes Agent; off without a pack or user grant */
+    hermes: z.boolean().optional(),
   })
   .strict();
 
@@ -226,4 +230,20 @@ export function resolveHiggsfieldSharedAccess({
     return { allowed: override, source: 'user' };
   }
   return { allowed: false, source: 'rule' };
+}
+
+/**
+ * A personal Hermes Agent: admin (always), then the user's override, then the pack. Without a
+ * deciding pack it stays off, since every instance takes server memory and runs shell commands.
+ */
+export function resolveHermesAccess({
+  isAdmin,
+  override,
+  packGrant,
+}: {
+  isAdmin: boolean;
+  override?: boolean | null;
+  packGrant?: boolean;
+}): TEffectiveAccess {
+  return resolveBrowserAccess({ isAdmin, override, packGrant });
 }

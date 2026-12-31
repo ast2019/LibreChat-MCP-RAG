@@ -3,6 +3,7 @@ import { logger, redactMessage } from '@librechat/data-schemas';
 import type { TDebugLogLine } from 'librechat-data-provider';
 import type { Request, Response } from 'express';
 import type { HyperframesDiagnostics } from '~/clip/effects/probe';
+import type { HermesShareSection } from '~/hermes/debug';
 import type { RemotionDiagnostics } from '~/clip/probe';
 
 export const DEBUG_SHARE_DEFAULT_TTL_MS: number = 60 * 60 * 1000;
@@ -35,6 +36,8 @@ export type DebugShareSnapshot = {
   remotion?: RemotionDiagnostics;
   /** Effects (HyperFrames) worker diagnostics, every string masked (see {@link buildHyperframesShareSection}) */
   hyperframes?: HyperframesDiagnostics;
+  /** Hermes Agent supervisor: configured, health, instances per state, hints */
+  hermes?: HermesShareSection;
   notes: string[];
 };
 

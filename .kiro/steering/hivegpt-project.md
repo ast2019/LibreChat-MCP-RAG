@@ -86,6 +86,21 @@ file, the repository or a chat.
   specs only with their own flag). Questions may carry `recommended`; the form marks it
   «پیشنهادی» and «پیشنهادها خوب است» accepts them. Four questions per form at most (SDK limit).
   Browser steps are not repeated on resume (`createBrowserStepMemo` in `browser/tools.ts`).
+- **Hermes Agent per user (0.40.76, experimental):** owner guide `docs/saas/hermes-fa.md`.
+  - Access class `hermes` (user switch `hermesAccess`, pack grant `grants.hermes`, admins always, off otherwise),
+    checked on every route and every model call. Setting a user to «خاموش» erases their Hermes (memory, skills,
+    files); «پیش‌فرض» does not. Self-deletion also erases it.
+  - Runtime: `deploy/hermes` supervisor (`hermes` service, `network_mode: none`, no Docker socket) runs one
+    `hermes gateway` per user under its own uid and home on `hermes-data`; `hermes_egress` is its only way out
+    (public-only web proxy, and model calls forwarded to `/api/hermes/llm/v1` with `HERMES_EGRESS_TOKEN`).
+    The api adds the OpenRouter key, forces `hermes.llm.model`, holds and charges credits (context `hermes`).
+  - Code: `packages/api/src/hermes` (client, `llm.ts` proxy, user/admin routes, debug section), page `/hermes`
+    (`client/src/components/Hermes`, sidebar link), admin tab «Hermes». Worker tests: `node --test test/*.test.mjs`
+    in `deploy/hermes`. The browser's `blocklist`, `address`, `egress` and `load` modules are copied there and
+    `npm run verify:prod` checks the copies stay identical.
+  - Not run on the server yet: the real Hermes process, its config keys, `read_only`, Coolify with
+    `network_mode: none`, real RAM/CPU per instance. Per-instance CPU is a soft SIGSTOP/SIGCONT cap; disk is
+    checked every 30 s.
 - **Content tools (0.30.0, experimental):** the article wizard (`skill/article-writer`,
   `create_word_document`) and the slide builder (`skill/slide-builder`, `create_presentation`),
   in `packages/api/src/office`.

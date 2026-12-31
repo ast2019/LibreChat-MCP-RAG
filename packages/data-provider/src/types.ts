@@ -365,6 +365,8 @@ export type TUser = {
   browserAccess?: boolean;
   attachVmAccess?: boolean;
   higgsfieldAccess?: boolean;
+  /** Per-user Hermes Agent override; absent follows the pack. */
+  hermesAccess?: boolean;
   /** The current balance pack; its `grants` (in the startup config's packs) apply. */
   packId?: string;
   /** Active Claude time-pack id; independent of credit `packId`. */

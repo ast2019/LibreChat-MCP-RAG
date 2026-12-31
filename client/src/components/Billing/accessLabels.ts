@@ -22,6 +22,7 @@ export const ACCESS_LABELS: Record<
     full: 'com_admin_higgsfield_access',
     short: 'com_admin_access_short_higgsfield',
   },
+  hermes: { full: 'com_admin_hermes_access', short: 'com_admin_access_short_hermes' },
 };
 
 /** The user's own override of a class: `true`, `false`, or `undefined` when the default applies. */
@@ -41,11 +42,14 @@ export function overrideOf(user: TAdminBillingUser, field: TAccessClass): boolea
   if (field === 'higgsfield') {
     return user.higgsfieldAccess;
   }
+  if (field === 'hermes') {
+    return user.hermesAccess;
+  }
   return user.mediaAccess;
 }
 
 /**
- * The pack that decides a class: `user.packId` for local, private, API and the browser, the
+ * The pack that decides a class: `user.packId` for local, private, API, the browser and Hermes, the
  * balance's for media.
  */
 export function decidingPack(

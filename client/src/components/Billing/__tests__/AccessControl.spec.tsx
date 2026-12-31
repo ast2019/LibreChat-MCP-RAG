@@ -7,6 +7,7 @@ const mockModelMutate = jest.fn();
 const mockApiMutate = jest.fn();
 const mockMediaMutate = jest.fn();
 const mockBrowserMutate = jest.fn();
+const mockHermesMutate = jest.fn();
 const mockShowToast = jest.fn();
 
 /** Renders keys with their values, so assertions name the key and what fills it. */
@@ -27,6 +28,7 @@ jest.mock('~/data-provider', () => ({
   useAdminUserBrowserAccessMutation: () => ({ mutate: mockBrowserMutate, isLoading: false }),
   useAdminUserAttachVmAccessMutation: () => ({ mutate: jest.fn(), isLoading: false }),
   useAdminUserHiggsfieldAccessMutation: () => ({ mutate: jest.fn(), isLoading: false }),
+  useAdminUserHermesAccessMutation: () => ({ mutate: mockHermesMutate, isLoading: false }),
 }));
 
 const packs = [{ id: 'pro', label: 'Pro', credits: 1, grants: { media: true } }];
@@ -48,6 +50,7 @@ const user: TAdminBillingUser = {
     browser: { allowed: false, source: 'rule' },
     attachVm: { allowed: false, source: 'rule' },
     higgsfield: { allowed: false, source: 'rule' },
+    hermes: { allowed: false, source: 'rule' },
   },
 };
 
@@ -134,6 +137,22 @@ describe('AccessControl', () => {
       expect.any(Object),
     );
     expect(mockModelMutate).not.toHaveBeenCalled();
+  });
+
+  it('sends Hermes through its own switch and warns that «off» erases its memory', async () => {
+    render(<AccessControl user={user} field="hermes" packs={packs} />);
+    expect(screen.getByText('com_admin_hermes_access_off_hint')).toBeInTheDocument();
+    await choose('hermes-access-u1', DENY);
+    expect(mockHermesMutate).toHaveBeenCalledWith(
+      { userId: 'u1', hermesAccess: false },
+      expect.any(Object),
+    );
+    expect(mockModelMutate).not.toHaveBeenCalled();
+  });
+
+  it('shows Hermes as always on for admins, with no switch', () => {
+    render(<AccessControl user={{ ...user, role: 'ADMIN' }} field="hermes" packs={packs} />);
+    expect(screen.queryByTestId('hermes-access-u1')).toBeNull();
   });
 
   it('shows the browser as always on for admins, with no switch', () => {

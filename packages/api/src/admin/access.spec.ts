@@ -111,8 +111,32 @@ describe('createAdminBulkAccessHandler.updateBulkAccess', () => {
       saveHiggsfieldAccess: jest.fn(async (id: string, value: boolean | null) =>
         id === userId ? { higgsfieldAccess: value ?? undefined } : null,
       ),
+      saveHermesAccess: jest.fn(async (id: string, value: boolean | null) =>
+        id === userId ? { hermesAccess: value ?? undefined } : null,
+      ),
+      wipeHermes: jest.fn(async () => true),
     };
   }
+
+  it('routes the hermes class to its own switch and erases Hermes only on «off»', async () => {
+    const deps = bulkDeps();
+    const { json } = await bulk(deps, {
+      userIds: [userId, otherId],
+      field: 'hermes',
+      value: false,
+    });
+    expect(json).toHaveBeenCalledWith({ updated: 1, notFound: [otherId] });
+    expect(deps.saveHermesAccess).toHaveBeenCalledWith(userId, false);
+    expect(deps.wipeHermes).toHaveBeenCalledTimes(1);
+    expect(deps.wipeHermes).toHaveBeenCalledWith(userId);
+    expect(deps.saveUserModelAccess).not.toHaveBeenCalled();
+
+    const on = bulkDeps();
+    await bulk(on, { userIds: [userId], field: 'hermes', value: true });
+    await bulk(on, { userIds: [userId], field: 'hermes', value: null });
+    expect(on.saveHermesAccess).toHaveBeenCalledTimes(2);
+    expect(on.wipeHermes).not.toHaveBeenCalled();
+  });
 
   it('routes the Higgsfield class to its own switch, not the model override', async () => {
     const deps = bulkDeps();

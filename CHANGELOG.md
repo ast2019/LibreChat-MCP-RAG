@@ -7,6 +7,46 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.76] - 2026-12-31
+### Added
+- **Hermes Agent per user (experimental).** An admin can give any user their own Hermes Agent (NousResearch
+  hermes-agent v1.1.2, MIT): a personal agent with lasting memory, skills and a terminal in its own sandbox.
+  - Access: new class `hermes` (user switch `hermesAccess` in the users sheet, pack grant `grants.hermes`,
+    admins always, off for everyone else). The server checks it on every route and on every model call.
+    Turning a user's Hermes «off» (one user or in bulk) erases its memory, skills and files; deleting an account
+    erases it too.
+  - Runtime: the `hermes` service (`deploy/hermes`) supervises one `hermes gateway` per user, each under its own
+    uid with a 0700 home on the `hermes-data` volume, in a container with `network_mode: none`, all capabilities
+    dropped but the six it needs to switch uids, and no Docker socket. The terminal backend is `local` inside
+    that sandbox. Limits per instance (RSS kill, SIGSTOP/SIGCONT CPU share, RLIMIT_NPROC, a disk quota checked
+    every 30 s), a server-wide cap (`maxInstances`, and refusal at 85% RAM or 90% CPU with
+    «ظرفیت فعلاً وجود ندارد، با پشتیبانی تماس بگیرید»), and a 15-minute idle stop that keeps the home.
+  - Egress: the `hermes_egress` service is the only way out, over unix sockets on the `hermes-run` volume: the
+    browser's public-only web proxy (ports 80 and 443) and a forwarder of model calls to the api with
+    `HERMES_EGRESS_TOKEN`.
+  - Model calls: `POST /api/hermes/llm/v1/chat/completions` (`packages/api/src/hermes/llm.ts`) checks the egress
+    token, the user's signed key and current access, forces `hermes.llm.model`, caps output tokens and calls per
+    minute, adds the platform key (never inside the container), holds credits for the estimate and charges the
+    tokens used at chat's rates (transactions with context `hermes`). Provider names and errors never pass.
+  - User page `/hermes` (sidebar «Hermes Agent»): state (off, starting, ready, sleeping, error), a chat whose
+    answers stream in with what Hermes is doing, stop answer, stop, and erase memory with confirmation. Persian
+    and English strings.
+  - Admin tab «Hermes»: RAM and CPU of the server, each instance with its RAM, CPU, disk and last activity, and
+    stop and erase.
+  - Config: `hermes` in `configSchema` (off by default); turned on for the site in `config/librechat.saas.yaml`
+    with 6 instances, 1.5 GB and 1 CPU each, 15 idle minutes. Compose: `hermes` and `hermes_egress` with pinned
+    images, limits and healthchecks; `.env.coolify.example` has `SERVICE_HEX_64_HERMES`,
+    `SERVICE_HEX_64_HERMESEGRESS` and `HERMES_CPUS`/`HERMES_MEMORY`/`HERMES_PIDS`.
+  - Debug share: a `hermes` section (configured, health, instances per state, load, hints).
+  - `npm run verify:prod` runs the supervisor tests and checks that the copied browser modules stay identical.
+  - Docs: `docs/saas/hermes-fa.md` (owner guide, risks, server steps, what was not run).
+- Tests: `packages/api/src/hermes/hermes.spec.ts` and `llm.spec.ts`, access and effective-access specs,
+  `deploy/hermes/test/*.test.mjs` (lifecycle, capacity, idle, memory, CPU, disk, wipe, port ownership, server,
+  forwarder), client specs for the page, the admin tab, the users-sheet switch and the sidebar entry point.
+### Not verified
+- Nothing ran in Docker here: the real Hermes process and its config keys, `read_only`, Coolify with
+  `network_mode: none`, the shared unix sockets, and real RAM/CPU per instance. See the guide.
+
 ## [0.40.73] - 2026-12-31
 ### Changed
 - **The «داخلی» local model is Google Gemma 4 26B-A4B** (`LOCAL_MODEL` default `gemma4:26b-a4b`, built as
