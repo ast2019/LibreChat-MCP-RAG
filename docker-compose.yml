@@ -518,18 +518,20 @@ services:
 
   # Local models (nothing leaves the server). CPU-only.
   # - hivegpt-local: the "داخلی" chat for everyone (and the Persian translation spec), built from
-  #   LOCAL_MODEL (huihui_ai/Qwen4-abliterated: Huihui Qwen4 abliterated, 35B MoE with 3B
-  #   active, ~36 GB download at Q4).
+  #   LOCAL_MODEL (gemma4:26b-a4b: Google Gemma 4 26B-A4B, MoE with ~3.8B active, ~17 GB
+  #   download at Q4). Chosen for translation and letters: about the same speed per token as
+  #   Qwen4-35B-A3B on this CPU, half the RAM, and good Persian. Thinking stays off (Gemma 4 only
+  #   thinks when the system prompt starts with <|think|>, and the yaml sends reasoning_effort none).
   # - hivegpt-uncensored: admin-only specs, built from LOCAL_MODEL_UNCENSORED
   #   (hf.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF:Q4_K_M: Qwen4-35B-A3B-Cyber, 3B active,
   #   ~30.6 GB download). Set LOCAL_MODEL_UNCENSORED=none to skip the download.
   # Each source is an Ollama library name or an `hf.co/{user}/{repo}:{quant}` GGUF reference;
   # both work with `ollama pull` and `FROM`. A source that fails to pull is skipped and does
   # not stop the other one.
-  # One model is loaded at a time (OLLAMA_MAX_LOADED_MODELS=1) and unloaded after
-  # LOCAL_MODEL_KEEP_ALIVE of inactivity (12h by default, so the «داخلی» model stays in RAM
-  # between users), so switching between them reloads (tens of seconds). The entrypoint loads
-  # hivegpt-local once at start. Check that it answers without thinking with
+  # Up to LOCAL_MODEL_MAX_LOADED models stay in RAM (2 by default: ~17 GB + ~30 GB fits the
+  # 56g cap, so opening the admin model no longer evicts «داخلی»). Ollama still unloads one
+  # when memory is short. Models unload after LOCAL_MODEL_KEEP_ALIVE of inactivity (12h).
+  # The entrypoint loads hivegpt-local once at start. Check that it answers without thinking with
   # `node config/check-local-thinking.js` in the api container.
   # Old gemma3:4b and huihui_ai/Qwen3.6-abliterated:35b are no longer built; remove their
   # downloads with the commands in docs/saas/DEPLOY_COOLIFY.md.
@@ -558,19 +560,19 @@ services:
         }
         build hivegpt-local "$${LOCAL_MODEL}" "$${LOCAL_MODEL_CONTEXT}"
         # Load the «داخلی» model now, without thinking, so the first user does not wait for the
-        # ~36 GB to come off the disk. Ignored when the model was not built.
+        # ~17 GB to come off the disk. Ignored when the model was not built.
         ollama run hivegpt-local --keepalive "$${OLLAMA_KEEP_ALIVE}" --think=false "ok" >/dev/null 2>&1 &
         build hivegpt-uncensored "$${LOCAL_MODEL_UNCENSORED}" "$${LOCAL_MODEL_UNCENSORED_CONTEXT}"
         wait
     environment:
-      LOCAL_MODEL: ${LOCAL_MODEL:-huihui_ai/Qwen4-abliterated}
+      LOCAL_MODEL: ${LOCAL_MODEL:-gemma4:26b-a4b}
       LOCAL_MODEL_CONTEXT: ${LOCAL_MODEL_CONTEXT:-16384}
       LOCAL_MODEL_UNCENSORED: ${LOCAL_MODEL_UNCENSORED:-hf.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF:Q4_K_M}
       LOCAL_MODEL_UNCENSORED_CONTEXT: ${LOCAL_MODEL_UNCENSORED_CONTEXT:-16384}
       LOCAL_MODEL_THREADS: ${LOCAL_MODEL_THREADS:-12}
       OLLAMA_KEEP_ALIVE: ${LOCAL_MODEL_KEEP_ALIVE:-12h}
       OLLAMA_NUM_PARALLEL: ${LOCAL_MODEL_PARALLEL:-1}
-      OLLAMA_MAX_LOADED_MODELS: 1
+      OLLAMA_MAX_LOADED_MODELS: ${LOCAL_MODEL_MAX_LOADED:-2}
       OLLAMA_FLASH_ATTENTION: '1'
     volumes:
       - ollama-models:/root/.ollama

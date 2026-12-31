@@ -7,6 +7,18 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.73] - 2026-12-31
+### Changed
+- **The «داخلی» local model is Google Gemma 4 26B-A4B** (`LOCAL_MODEL` default `gemma4:26b-a4b`, built as
+  `hivegpt-local`), chosen by the owner for translation and letters. It reads about as many weights per token as
+  Qwen4-35B-A3B (so similar speed on CPU), needs ~17 GB instead of ~37 GB, and has good Persian. Thinking stays off:
+  Gemma 4 thinks only when the system prompt starts with `<|think|>`, and the endpoint still sends
+  `reasoning_effort: none`.
+- `OLLAMA_MAX_LOADED_MODELS` follows `LOCAL_MODEL_MAX_LOADED` (default 2), so opening the admin model no longer
+  evicts «داخلی» from RAM.
+- Docs: `DEPLOY_COOLIFY.md` has the switch steps, the speed check and the `ollama rm` line for unused downloads.
+  Prices stay 1.6 / 8 until the speed is measured on the server.
+
 ## [0.40.72] - 2026-12-31
 ### Changed
 - **The two clip engines are separate.** `packages/api/src/clip/engines.ts` is the one place that tells «استوریبورد»
