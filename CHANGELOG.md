@@ -7,6 +7,33 @@ LibreChat versions are tracked separately in `package.json`.
 
 ## [Unreleased]
 
+## [0.40.71] - 2026-12-31
+### Changed
+- **Clip wizard «سریع» now does what its text says.** From a topic it asks for a short clip of one hook, three or
+  four points and a closing scene (5 to 6 scenes, about 30 s, or the length the user set) in one fixed theme
+  (`QUICK_PRESET` in `packages/api/src/clip/wizard/prompt.ts`). The draft parser (`quickDraftParser`) asks the model
+  once more for an answer with fewer than 4 or more than 7 scenes, and the server keeps the fixed theme whatever the
+  model picked. A pasted script keeps its own length and only gets the fixed theme. Picking «سریع» also swaps a
+  paid picture source for the free default, and picking another mode afterwards takes back the settings
+  confirmation «سریع» gave, so the settings step is shown.
+- **Card texts (fa and en) match what each mode does.** The Persian «استوریبورد» card no longer promises a video per
+  scene and the «افکتدار» card says the AI writes the scenes and picks an animation for each; «سریع» lists what it
+  fixes (new key `com_clipwizard_build_quick_note`) and where to change it.
+- **Local model stays loaded.** `LOCAL_MODEL_KEEP_ALIVE` defaults to `12h` (was `30m`) and the `ollama` entrypoint
+  loads `hivegpt-local` once at start with thinking off, so the first user after a pause does not wait for ~36 GB to
+  come off the disk.
+### Added
+- `node config/check-local-thinking.js` (`npm run check-local-thinking`): sends the chat's own request
+  (`reasoning_effort: none`) to Ollama and reports whether the model still thinks, with the time of a short answer
+  with and without the setting.
+- Tests: `packages/api/src/endpoints/openai/localThinking.spec.ts` builds the `Local` endpoint from
+  `config/librechat.saas.yaml` and asserts that the request body carries `reasoning_effort: "none"`.
+### Not verified
+- That Ollama really skips thinking for this model (no server or model in the build environment): run
+  `node config/check-local-thinking.js` after deploying. No browser or real render was run.
+- The existing `Translation.spec.ts` failure for `com_clipwizard_img_current` and the type error in
+  `SceneImage.spec.tsx` were already on `main` and are untouched.
+
 ## [0.40.70] - 2026-12-21
 ### Added
 - **Audit of the 37 HyperFrames registry blocks against the 19 effects templates.** Every block in `deploy/hyperframes/upstream-audit.json` is already adapted by a template, so no new template was added and none was left out. A new test in `deploy/hyperframes/test/catalog.test.mjs` fails when a block is not attributed to any template.

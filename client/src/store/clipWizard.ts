@@ -66,6 +66,11 @@ export const clipWizardSettingsAtom = atom<ClipWizardSettingsState>(DEFAULT_CLIP
  * the AI never drafts with settings they have not seen.
  */
 export const clipWizardSettingsConfirmedAtom = atom(false);
+/**
+ * True while «سریع» is what marked the settings as confirmed (the user never opened them), so
+ * picking another mode takes that mark back and the settings step shows what «سریع» filled in.
+ */
+export const clipWizardQuickConfirmedAtom = atom(false);
 /** A draft is being written; kept here so it survives leaving and re-entering a step */
 export const clipWizardDraftingAtom = atom(false);
 /** Why the last draft failed, shown on whichever step the user is on */
@@ -314,6 +319,7 @@ export const resetClipWizardAtom = atom(null, (_get, set) => {
   set(clipWizardScriptResultAtom, null);
   set(clipWizardSettingsAtom, DEFAULT_CLIP_WIZARD_SETTINGS);
   set(clipWizardSettingsConfirmedAtom, false);
+  set(clipWizardQuickConfirmedAtom, false);
   set(clipWizardDraftingAtom, false);
   set(clipWizardDraftFailureAtom, null);
   set(clipWizardStoryboardAtom, null);

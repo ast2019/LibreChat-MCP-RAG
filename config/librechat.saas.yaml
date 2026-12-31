@@ -1258,8 +1258,11 @@ endpoints:
         # thread count and context set; see docker-compose.yml. Translation uses this normal chat too.
         default: ['hivegpt-local']
         fetch: false
-      # Thinking off: Ollama skips the reasoning phase for `reasoning_effort: none`, so the
-      # «داخلی» chat answers at once (same as LocalUncensored).
+      # Thinking off: Ollama's OpenAI-compatible /v1 maps `reasoning_effort: none` to think=false,
+      # so the «داخلی» chat answers at once (same as LocalUncensored). Only this addParams
+      # reaches the model: no composer control exists for custom endpoints, titles and memory are
+      # off for it and the clip wizard never lists local specs. Prove it on the server with
+      # `node config/check-local-thinking.js` (packages/api localThinking.spec.ts checks the request).
       addParams:
         reasoning_effort: 'none'
       tokenConfig:

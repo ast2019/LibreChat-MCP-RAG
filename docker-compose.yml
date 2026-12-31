@@ -527,7 +527,10 @@ services:
   # both work with `ollama pull` and `FROM`. A source that fails to pull is skipped and does
   # not stop the other one.
   # One model is loaded at a time (OLLAMA_MAX_LOADED_MODELS=1) and unloaded after
-  # LOCAL_MODEL_KEEP_ALIVE of inactivity, so switching between them reloads (tens of seconds).
+  # LOCAL_MODEL_KEEP_ALIVE of inactivity (12h by default, so the «داخلی» model stays in RAM
+  # between users), so switching between them reloads (tens of seconds). The entrypoint loads
+  # hivegpt-local once at start. Check that it answers without thinking with
+  # `node config/check-local-thinking.js` in the api container.
   # Old gemma3:4b and huihui_ai/Qwen3.6-abliterated:35b are no longer built; remove their
   # downloads with the commands in docs/saas/DEPLOY_COOLIFY.md.
   #
@@ -554,6 +557,9 @@ services:
           ollama create "$$1" -f "/tmp/Modelfile-$$1"
         }
         build hivegpt-local "$${LOCAL_MODEL}" "$${LOCAL_MODEL_CONTEXT}"
+        # Load the «داخلی» model now, without thinking, so the first user does not wait for the
+        # ~36 GB to come off the disk. Ignored when the model was not built.
+        ollama run hivegpt-local --keepalive "$${OLLAMA_KEEP_ALIVE}" --think=false "ok" >/dev/null 2>&1 &
         build hivegpt-uncensored "$${LOCAL_MODEL_UNCENSORED}" "$${LOCAL_MODEL_UNCENSORED_CONTEXT}"
         wait
     environment:
@@ -562,7 +568,7 @@ services:
       LOCAL_MODEL_UNCENSORED: ${LOCAL_MODEL_UNCENSORED:-hf.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF:Q4_K_M}
       LOCAL_MODEL_UNCENSORED_CONTEXT: ${LOCAL_MODEL_UNCENSORED_CONTEXT:-16384}
       LOCAL_MODEL_THREADS: ${LOCAL_MODEL_THREADS:-12}
-      OLLAMA_KEEP_ALIVE: ${LOCAL_MODEL_KEEP_ALIVE:-30m}
+      OLLAMA_KEEP_ALIVE: ${LOCAL_MODEL_KEEP_ALIVE:-12h}
       OLLAMA_NUM_PARALLEL: ${LOCAL_MODEL_PARALLEL:-1}
       OLLAMA_MAX_LOADED_MODELS: 1
       OLLAMA_FLASH_ATTENTION: '1'
