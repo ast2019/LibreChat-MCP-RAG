@@ -65,7 +65,8 @@ def make_server(config, run=subprocess.run, host="0.0.0.0"):
 
         def do_GET(self):
             if self.path == "/health":
-                self._send(200, {"ok": True})
+                # The voices service's deep health shows these; names only, no paths
+                self._send(200, {"ok": True, "voices": list(VOICES)})
             else:
                 self._send(404, {"error": {"code": "not_found"}})
 

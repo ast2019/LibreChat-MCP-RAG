@@ -9,8 +9,11 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TARGET_LUFS, checkEntry, sha256 } from './musicManifest.mjs';
+import { assetDir } from '../src/sharedAssets.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** public/music in the image (filled from deploy/clip-assets at build), the shared folder in a checkout */
+const musicOut = assetDir('music');
 const manifest = JSON.parse(readFileSync(path.join(root, 'music', 'manifest.json'), 'utf8'));
 const dry = process.argv.includes('--dry');
 
@@ -31,8 +34,8 @@ async function main() {
     if (!res.ok) throw new Error(`${t.id}: download failed with ${res.status}`);
     const raw = Buffer.from(await res.arrayBuffer());
     if (sha256(raw) !== t.sha256) throw new Error(`${t.id}: sha256 mismatch, refusing the file`);
-    const tmp = path.join(root, 'public', 'music', `.${t.id}.src`);
-    const out = path.join(root, 'public', 'music', `${t.id}.mp3`);
+    const tmp = path.join(musicOut, `.${t.id}.src`);
+    const out = path.join(musicOut, `${t.id}.mp3`);
     mkdirSync(path.dirname(out), { recursive: true });
     writeFileSync(tmp, raw);
     const seconds = Number(

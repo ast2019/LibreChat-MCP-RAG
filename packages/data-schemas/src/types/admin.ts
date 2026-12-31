@@ -623,6 +623,8 @@ export const AUDIT_ACTIONS = [
   'clip_voice.unpublished',
   'clip_voice.updated',
   'clip_voice.deleted',
+  /** Route B queued again by the app itself after a fixed failure (actor: system) */
+  'clip_voice.auto_rebuilt',
   /** Reads of the audit log itself and retention purges. */
   'audit.read',
   'audit.exported',
@@ -674,6 +676,7 @@ export const AUDIT_ACTION_CATEGORY: Record<AuditAction, AuditCategory> = {
   'clip_voice.unpublished': 'config',
   'clip_voice.updated': 'config',
   'clip_voice.deleted': 'config',
+  'clip_voice.auto_rebuilt': 'config',
   'audit.read': 'audit',
   'audit.exported': 'audit',
   'audit.purged': 'audit',

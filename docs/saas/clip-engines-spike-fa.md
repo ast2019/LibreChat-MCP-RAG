@@ -35,7 +35,7 @@
 ### آنچه ساخته شد
 
 - `deploy/hyperframes/`: `Dockerfile` (Node 22، Chromium و FFmpeg از apt؛ **ساخته نشد**)، `package.json` (hyperframes 0.10.35 و gsap 3.14.2، هر دو نسخهٔ ثابت)، `scripts/render.mjs`.
-- `render.mjs` فقط شناسهٔ یک قالب بررسی‌شده و یک فایل JSON می‌گیرد. شناسه باید پوشه‌ای زیر `spike/templates/` باشد (regex و بررسی وجود). `props` با متغیرهای اعلام‌شدهٔ قالب (`data-composition-variables`) سنجیده می‌شود: کلید ناشناس، نوع غلط، رشتهٔ بیش از 2000 نویسه و رنگ غیر `#rrggbb` رد می‌شود. سپس پروژهٔ موقتی از قالب، GSAP محلی و فونت‌های Vazirmatn (همان فایل‌های `deploy/remotion/public/fonts`) ساخته و با `hyperframes render --variables-file` رندر می‌شود. هیچ HTML دلخواهی اجرا نمی‌شود.
+- `render.mjs` فقط شناسهٔ یک قالب بررسی‌شده و یک فایل JSON می‌گیرد. شناسه باید پوشه‌ای زیر `spike/templates/` باشد (regex و بررسی وجود). `props` با متغیرهای اعلام‌شدهٔ قالب (`data-composition-variables`) سنجیده می‌شود: کلید ناشناس، نوع غلط، رشتهٔ بیش از 2000 نویسه و رنگ غیر `#rrggbb` رد می‌شود. سپس پروژهٔ موقتی از قالب، GSAP محلی و فونت‌های Vazirmatn (از پوشهٔ مشترک `deploy/clip-assets/fonts`) ساخته و با `hyperframes render --variables-file` رندر می‌شود. هیچ HTML دلخواهی اجرا نمی‌شود.
 - سه قالب در `deploy/hyperframes/spike/templates/` با `props` نمونه در `spike/props/`:
   - `title`: نشان لاتین، عنوان و زیرعنوان فارسی با ارقام فارسی، پانویس با نسخهٔ لاتین و تاریخ فارسی. حرکت فقط **در سطح بلوک و خط**.
   - `words`: کپشن کلمه‌ای؛ هر کلمه یک `span` است و با زمان خودش ظاهر و پررنگ می‌شود، 5 کلمه در هر صفحه، 0.5 ثانیه برای هر کلمه. هیچ جا متن به حرف شکسته نمی‌شود.

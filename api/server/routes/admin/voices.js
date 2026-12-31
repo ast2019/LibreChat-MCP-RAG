@@ -21,6 +21,9 @@ router.use(requireJwtAuth, requireAdminAccess, configMiddleware);
 router.get('/', requireReadConfigs, handlers.list);
 /** The recording is read as a stream in `@librechat/api`, not parsed here. */
 router.post('/', requireManageConfigs, handlers.create);
+/** Before `/:id`: route B's deep health, and route B again for every failed voice */
+router.get('/service', requireReadConfigs, handlers.service);
+router.post('/rebuild-failed', requireManageConfigs, handlers.rebuildFailed);
 router.get('/:id', requireReadConfigs, handlers.get);
 router.patch('/:id', requireManageConfigs, handlers.update);
 router.delete('/:id', requireManageConfigs, handlers.remove);

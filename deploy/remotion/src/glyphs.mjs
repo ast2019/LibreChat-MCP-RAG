@@ -4,8 +4,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assetFile } from './sharedAssets.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+/** This worker's own fonts (Inter); Vazirmatn comes from deploy/clip-assets in a checkout (see sharedAssets.mjs). */
 export const FONT_DIR = path.join(__dirname, '..', 'public', 'fonts');
 export const FONT_FILES = [
   'Vazirmatn-Regular.ttf',
@@ -84,7 +86,7 @@ export function bundledCoverage() {
   if (!coverage) {
     coverage = new Set();
     for (const file of FONT_FILES) {
-      for (const point of readCmap(readFileSync(path.join(FONT_DIR, file)))) {
+      for (const point of readCmap(readFileSync(assetFile('fonts', file)))) {
         coverage.add(point);
       }
     }

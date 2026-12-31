@@ -1,8 +1,9 @@
 # HiveGPT piper service: Persian base speech (Piper TTS, GPL-3.0-or-later) for the voices service.
 # Piper runs only in this container; the voices service calls it over HTTP and never imports it.
 # Build:  docker build -f deploy/piper/Dockerfile deploy/piper -t hivegpt-piper
-# The network is used only while building (pip, voice models); at run time the container is on an
-# internal network with no route out.
+# The network is needed only while building (pip, voice models); at run time the service needs
+# nothing outside the compose network. It is NOT isolated: since 0.40.63 compose has no internal
+# network (Coolify gives every service outbound access), so its token is what protects it.
 FROM python:3.11-slim-bookworm
 
 ARG PIPER_VERSION=1.9.1

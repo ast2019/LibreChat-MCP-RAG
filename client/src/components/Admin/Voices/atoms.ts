@@ -8,6 +8,8 @@ export type VoiceDraft = {
   gender: TStudioVoiceMeta['gender'];
   tone: string;
   age: string;
+  /** Route B's base voice; empty = by gender */
+  baseVoice: string;
 };
 
 export const EMPTY_VOICE_DRAFT: VoiceDraft = {
@@ -16,6 +18,7 @@ export const EMPTY_VOICE_DRAFT: VoiceDraft = {
   gender: 'female',
   tone: '',
   age: '',
+  baseVoice: '',
 };
 
 export const voiceDraftAtom = atom<VoiceDraft>(EMPTY_VOICE_DRAFT);

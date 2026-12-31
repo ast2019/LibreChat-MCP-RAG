@@ -13,6 +13,10 @@ const mockChoose = jest.fn();
 const mockPublish = jest.fn();
 const mockRemove = jest.fn();
 const mockBuild = jest.fn();
+const mockUpdate = jest.fn();
+const mockRebuildAll = jest.fn();
+const mockService = jest.fn();
+const mockServiceRefetch = jest.fn();
 let mockCreateLoading = false;
 
 jest.mock('~/hooks', () => ({
@@ -28,7 +32,9 @@ jest.mock('~/data-provider', () => ({
   useAdminVoicesQuery: () => mockList(),
   useAdminVoiceAudioQuery: () => ({ data: undefined, isError: false }),
   useAdminCreateVoiceMutation: () => ({ mutate: mockCreate, isLoading: mockCreateLoading }),
-  useAdminUpdateVoiceMutation: () => ({ mutate: jest.fn(), isLoading: false }),
+  useAdminUpdateVoiceMutation: () => ({ mutate: mockUpdate, isLoading: false }),
+  useAdminRebuildFailedVoicesMutation: () => ({ mutate: mockRebuildAll, isLoading: false }),
+  useAdminVoicesServiceQuery: () => ({ ...mockService(), refetch: mockServiceRefetch }),
   useAdminBuildVoiceMutation: () => ({ mutate: mockBuild, isLoading: false }),
   useAdminChooseVoiceRouteMutation: () => ({ mutate: mockChoose, isLoading: false }),
   useAdminPublishVoiceMutation: () => ({ mutate: mockPublish, isLoading: false }),
@@ -66,6 +72,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockCreateLoading = false;
   mockList.mockReturnValue(listOf([]));
+  mockService.mockReturnValue({ data: undefined, isError: false, isFetching: false });
 });
 
 describe('VoicesPanel', () => {
@@ -181,6 +188,172 @@ describe('VoicesPanel', () => {
     );
     render(<VoicesPanel />);
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  describe('route B base voice, upgrade rebuild and service check', () => {
+    const failedB = (id: string, extra: object = {}) =>
+      voice({
+        id,
+        status: 'failed',
+        routes: {
+          a: { state: 'idle', hasSample: false },
+          b: { state: 'failed', hasSample: false, errorCode: 'rejected', ...extra },
+        },
+      });
+
+    it('names the base voice and says a female voice is converted from a male one', () => {
+      mockList.mockReturnValue(
+        listOf([
+          voice({
+            routes: {
+              a: { state: 'idle', hasSample: false },
+              b: { state: 'ready', hasSample: true, baseVoice: 'amir' },
+            },
+          }),
+        ]),
+      );
+      const { container } = render(<VoicesPanel />);
+      expect(screen.getByTestId('voice-base-studio-sara')).toHaveTextContent(
+        'Base voice: Amir (male)',
+      );
+      expect(screen.getByTestId('voice-base-note-studio-sara')).toHaveTextContent(
+        'No licence-clear female Persian base voice',
+      );
+      expect(container.textContent).not.toMatch(PROVIDER_NAMES);
+    });
+
+    it('has no gender note for a male voice', () => {
+      mockList.mockReturnValue(
+        listOf([
+          voice({
+            gender: 'male',
+            routes: {
+              a: { state: 'idle', hasSample: false },
+              b: { state: 'ready', hasSample: true, baseVoice: 'amir' },
+            },
+          }),
+        ]),
+      );
+      render(<VoicesPanel />);
+      expect(screen.queryByTestId('voice-base-note-studio-sara')).not.toBeInTheDocument();
+    });
+
+    it('points out a rebuild of this version only', () => {
+      mockList.mockReturnValue({
+        ...listOf([
+          failedB('studio-now', { state: 'building', autoRebuiltFor: '0.40.74' }),
+          failedB('studio-before', { autoRebuiltFor: '0.40.70' }),
+        ]),
+        data: {
+          ...listOf([]).data,
+          appVersion: '0.40.74',
+          voices: [
+            failedB('studio-now', { state: 'building', autoRebuiltFor: '0.40.74' }),
+            failedB('studio-before', { autoRebuiltFor: '0.40.70' }),
+          ],
+        },
+      });
+      render(<VoicesPanel />);
+      expect(screen.getByTestId('voice-auto-studio-now')).toHaveTextContent(
+        'after the update to version 0.40.74',
+      );
+      expect(screen.queryByTestId('voice-auto-studio-before')).not.toBeInTheDocument();
+    });
+
+    it('rebuilds every failed route B with one button, and hides it when none failed', async () => {
+      mockRebuildAll.mockImplementation((_vars, options) =>
+        options.onSuccess({ queued: ['studio-a', 'studio-b'] }),
+      );
+      mockList.mockReturnValue(listOf([failedB('studio-a'), failedB('studio-b')]));
+      const { unmount } = render(<VoicesPanel />);
+      await userEvent.click(screen.getByTestId('voices-rebuild-all'));
+      expect(mockRebuildAll).toHaveBeenCalledTimes(1);
+      unmount();
+      mockList.mockReturnValue(listOf([voice()]));
+      render(<VoicesPanel />);
+      expect(screen.queryByTestId('voices-rebuild-all')).not.toBeInTheDocument();
+    });
+
+    it('checks the service on demand and shows versions, the model and the base voice service', async () => {
+      render(<VoicesPanel />);
+      const section = screen.getByTestId('voices-service');
+      expect(within(section).queryByRole('status')).not.toBeInTheDocument();
+      await userEvent.click(within(section).getByRole('button', { name: 'Check the service' }));
+      expect(mockServiceRefetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a ready service', () => {
+      mockService.mockReturnValue({
+        isError: false,
+        isFetching: false,
+        data: {
+          configured: true,
+          reachable: true,
+          ok: true,
+          engine: { torch: '2.6.0+cpu', numpy: '2.4.6', librosa: '0.11.0', checkpoint: true },
+          piper: { reachable: true },
+        },
+      });
+      render(<VoicesPanel />);
+      const status = within(screen.getByTestId('voices-service')).getByRole('status');
+      expect(status).toHaveTextContent('The voice service is ready.');
+      expect(status).toHaveTextContent('The voice model is loaded.');
+      expect(status).toHaveTextContent('The base voice service answers.');
+      expect(status).toHaveTextContent('torch 2.6.0+cpu');
+    });
+
+    it('shows a broken or unreachable service', () => {
+      mockService.mockReturnValue({
+        isError: false,
+        isFetching: false,
+        data: {
+          configured: true,
+          reachable: true,
+          ok: false,
+          engine: { checkpoint: false },
+          piper: { reachable: false },
+        },
+      });
+      const { unmount } = render(<VoicesPanel />);
+      const status = within(screen.getByTestId('voices-service')).getByRole('status');
+      expect(status).toHaveTextContent('did not load');
+      expect(status).toHaveTextContent('does not answer');
+      unmount();
+      mockService.mockReturnValue({
+        isError: false,
+        isFetching: false,
+        data: { configured: true, reachable: false, ok: false, errorCode: 'rejected' },
+      });
+      render(<VoicesPanel />);
+      expect(screen.getByTestId('voices-service')).toHaveTextContent(
+        'did not answer (code rejected)',
+      );
+    });
+
+    it('sends a base voice change, and null to go back to the gender default', async () => {
+      mockList.mockReturnValue(listOf([voice({ baseVoice: 'ganji' })]));
+      render(<VoicesPanel />);
+      await userEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+      const form = screen.getByTestId('voice-edit-studio-sara');
+      await userEvent.click(within(form).getByTestId('voice-edit-studio-sara-base-voice'));
+      await userEvent.click(await screen.findByRole('option', { name: 'By gender' }));
+      expect(within(form).getByText(/build route B again/)).toBeInTheDocument();
+      await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+      expect(mockUpdate.mock.calls[0][0]).toMatchObject({
+        id: 'studio-sara',
+        update: { baseVoice: null },
+      });
+    });
+
+    it('does not send the base voice when it did not change', async () => {
+      mockList.mockReturnValue(listOf([voice()]));
+      render(<VoicesPanel />);
+      await userEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+      await userEvent.click(
+        within(screen.getByTestId('voice-edit-studio-sara')).getByRole('button', { name: 'Save' }),
+      );
+      expect(mockUpdate.mock.calls[0][0].update).not.toHaveProperty('baseVoice');
+    });
   });
 
   it('does not let the edit form change the language', async () => {

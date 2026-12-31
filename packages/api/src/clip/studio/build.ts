@@ -3,7 +3,8 @@ import type { ClipStudioRoute, ClipStudioVoiceRecord } from '@librechat/data-sch
 import type { TClipStudioVoicesConfig } from 'librechat-data-provider';
 import type { StudioBuildDeps } from './types';
 import { providerCodeOf, providerLogMetaOf, StudioProviderError } from './errors';
-import { speakWithRecovery } from './selfhosted';
+import { speakWithRecovery, selfhostedTimeoutMs } from './selfhosted';
+import { resolveBaseVoice, routeBText } from './baseVoice';
 
 export const sampleText = (config: TClipStudioVoicesConfig, lang: 'fa' | 'en'): string =>
   lang === 'fa' ? config.sampleTextFa : config.sampleTextEn;
@@ -44,19 +45,25 @@ const routeA: RouteRun = async (deps, config, voice) => {
   });
 };
 
-/** Route B: give the voices service the recording, then speak the sample. */
+/**
+ * Route B: give the voices service the recording, then speak the sample with the voice's base
+ * voice (its own choice, else by gender) from the same prepared text narration uses.
+ */
 const routeB: RouteRun = async (deps, config, voice) => {
   const audio = await deps.store.read(voice.recording.fileName);
+  const timeoutMs = selfhostedTimeoutMs(config);
   await deps.selfhosted.buildReference({
     sha256: voice.recording.sha256,
     audio,
     mime: voice.recording.mime,
+    timeoutMs,
   });
   return speakWithRecovery(deps, voice.recording, {
-    text: sampleText(config, voice.lang),
+    text: routeBText(sampleText(config, voice.lang), voice.lang),
     lang: voice.lang,
     sha256: voice.recording.sha256,
-    piperVoice: config.selfhosted.piperVoice,
+    piperVoice: resolveBaseVoice(config, voice),
+    timeoutMs,
   });
 };
 

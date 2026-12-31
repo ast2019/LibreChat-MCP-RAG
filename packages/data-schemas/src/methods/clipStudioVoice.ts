@@ -46,6 +46,16 @@ export interface ClipStudioVoiceMethods {
   ) => Promise<ClipStudioSample | null>;
   /** Removes the voice; false when there was none. */
   deleteClipStudioVoice: (id: string) => Promise<boolean>;
+  /**
+   * Marks route B as building again when it failed with one of `codes` and was not already
+   * queued again by this `version`; records the version so it happens once per voice per
+   * version. Atomic, so two api processes never both claim it. False when nothing matched.
+   */
+  claimClipStudioVoiceAutoRebuild: (
+    id: string,
+    version: string,
+    codes: readonly string[],
+  ) => Promise<boolean>;
 }
 
 type Stored = Pick<
@@ -56,6 +66,7 @@ type Stored = Pick<
   | 'gender'
   | 'tone'
   | 'age'
+  | 'baseVoice'
   | 'status'
   | 'published'
   | 'chosenRoute'
@@ -75,6 +86,7 @@ function toRecord(doc: Stored): ClipStudioVoiceRecord {
     gender: doc.gender,
     ...(doc.tone ? { tone: doc.tone } : {}),
     ...(doc.age ? { age: doc.age } : {}),
+    ...(doc.baseVoice ? { baseVoice: doc.baseVoice } : {}),
     status: doc.status,
     published: doc.published,
     chosenRoute: doc.chosenRoute ?? null,
@@ -87,6 +99,7 @@ function toRecord(doc: Stored): ClipStudioVoiceRecord {
     routeB: {
       state: doc.routeB?.state ?? 'idle',
       ...(doc.routeB?.errorCode ? { errorCode: doc.routeB.errorCode } : {}),
+      ...(doc.routeB?.autoRetryVersion ? { autoRetryVersion: doc.routeB.autoRetryVersion } : {}),
     },
     hasSample: { a: Boolean(doc.hasSample?.a), b: Boolean(doc.hasSample?.b) },
     ...(doc.createdAt ? { createdAt: doc.createdAt } : {}),
@@ -151,7 +164,7 @@ export function createClipStudioVoiceMethods(
         $set[key] = patch[key];
       }
     }
-    for (const key of ['tone', 'age'] as const) {
+    for (const key of ['tone', 'age', 'baseVoice'] as const) {
       if (patch[key] === null) {
         $unset[key] = '';
       } else if (patch[key] !== undefined) {
@@ -240,6 +253,33 @@ export function createClipStudioVoiceMethods(
     return sample?.base64 ? { mime: sample.mime, base64: sample.base64 } : null;
   }
 
+  async function claimClipStudioVoiceAutoRebuild(
+    id: string,
+    version: string,
+    codes: readonly string[],
+  ): Promise<boolean> {
+    const claimed = await model()
+      .findOneAndUpdate(
+        {
+          id,
+          'routeB.state': 'failed',
+          'routeB.errorCode': { $in: [...codes] },
+          'routeB.autoRetryVersion': { $ne: version },
+        },
+        {
+          $set: {
+            'routeB.state': 'building',
+            'routeB.autoRetryVersion': version,
+            status: 'building',
+          },
+          $unset: { 'routeB.errorCode': '' },
+        },
+        { new: true, projection: { id: 1 } },
+      )
+      .lean();
+    return claimed != null;
+  }
+
   async function deleteClipStudioVoice(id: string): Promise<boolean> {
     const result = await model().deleteOne({ id });
     return result.deletedCount > 0;
@@ -256,5 +296,6 @@ export function createClipStudioVoiceMethods(
     setClipStudioVoiceSample,
     findClipStudioVoiceSample,
     deleteClipStudioVoice,
+    claimClipStudioVoiceAutoRebuild,
   };
 }

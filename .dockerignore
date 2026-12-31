@@ -7,6 +7,8 @@
 **/node_modules
 
 # Specific patterns to ignore
+# Local renders of the storyboard worker (built from the root since 0.40.74)
+deploy/remotion/out
 data-node
 meili_data*
 librechat*

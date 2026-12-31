@@ -3,7 +3,7 @@ import { useAtom } from 'jotai';
 import { Button, Input, Label, Spinner, useToastContext } from '@librechat/client';
 import type { TStudioVoiceListResponse } from 'librechat-data-provider';
 import type { FormEvent } from 'react';
-import { AgeField, GenderField, LangField, ToneField } from './fields';
+import { AgeField, BaseVoiceField, GenderField, LangField, ToneField } from './fields';
 import { useAdminCreateVoiceMutation } from '~/data-provider';
 import { EMPTY_VOICE_DRAFT, voiceDraftAtom } from './atoms';
 import { voiceErrorKey } from './errors';
@@ -42,6 +42,9 @@ export default function UploadForm({ limits }: { limits: TStudioVoiceListRespons
     }
     if (draft.age) {
       body.append('age', draft.age);
+    }
+    if (draft.baseVoice && draft.lang === 'fa') {
+      body.append('baseVoice', draft.baseVoice);
     }
     /** The file goes last so the server has every field before it starts reading the recording */
     body.append('file', file);
@@ -109,6 +112,13 @@ export default function UploadForm({ limits }: { limits: TStudioVoiceListRespons
           />
           <ToneField idPrefix={ID} value={draft.tone} onChange={(value) => set({ tone: value })} />
           <AgeField idPrefix={ID} value={draft.age} onChange={(value) => set({ age: value })} />
+          {draft.lang === 'fa' && (
+            <BaseVoiceField
+              idPrefix={ID}
+              value={draft.baseVoice}
+              onChange={(value) => set({ baseVoice: value })}
+            />
+          )}
         </div>
       </fieldset>
       <p className="text-text-secondary text-xs">

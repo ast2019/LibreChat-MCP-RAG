@@ -133,6 +133,47 @@ describe('clip studio voices', () => {
     expect(await methods.beginClipStudioVoiceRoute('studio-none', 'a')).toBe(false);
   });
 
+  it('claims an automatic route B rebuild once per version, only for the given failure codes', async () => {
+    await methods.createClipStudioVoice(data('studio-sara'));
+    await methods.updateClipStudioVoice('studio-sara', {
+      status: 'failed',
+      routeB: { state: 'failed', errorCode: 'rejected' },
+    });
+    const codes = ['rejected', 'unavailable', 'timeout'];
+    expect(await methods.claimClipStudioVoiceAutoRebuild('studio-sara', '0.40.74', ['quota'])).toBe(
+      false,
+    );
+    const [first, second] = await Promise.all([
+      methods.claimClipStudioVoiceAutoRebuild('studio-sara', '0.40.74', codes),
+      methods.claimClipStudioVoiceAutoRebuild('studio-sara', '0.40.74', codes),
+    ]);
+    expect([first, second].filter(Boolean)).toHaveLength(1);
+    const claimed = await methods.findClipStudioVoice('studio-sara');
+    expect(claimed?.status).toBe('building');
+    expect(claimed?.routeB).toEqual({ state: 'building', autoRetryVersion: '0.40.74' });
+
+    /** Failing again in the same version is not claimed again; a newer version may */
+    await methods.updateClipStudioVoice('studio-sara', {
+      routeB: { state: 'failed', errorCode: 'unavailable' },
+    });
+    expect(await methods.claimClipStudioVoiceAutoRebuild('studio-sara', '0.40.74', codes)).toBe(
+      false,
+    );
+    expect(await methods.claimClipStudioVoiceAutoRebuild('studio-sara', '0.40.75', codes)).toBe(
+      true,
+    );
+    expect(await methods.claimClipStudioVoiceAutoRebuild('studio-none', '0.40.75', codes)).toBe(
+      false,
+    );
+  });
+
+  it('keeps a base voice choice and clears it with null', async () => {
+    await methods.createClipStudioVoice({ ...data('studio-sara'), baseVoice: 'ganji' });
+    expect((await methods.findClipStudioVoice('studio-sara'))?.baseVoice).toBe('ganji');
+    const cleared = await methods.updateClipStudioVoice('studio-sara', { baseVoice: null });
+    expect(cleared?.baseVoice).toBeUndefined();
+  });
+
   it('deletes a voice and reports whether there was one', async () => {
     await methods.createClipStudioVoice(data('studio-sara'));
     expect(await methods.deleteClipStudioVoice('studio-sara')).toBe(true);

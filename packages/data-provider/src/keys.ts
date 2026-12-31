@@ -48,6 +48,7 @@ export enum QueryKeys {
   adminBrowserLog = 'adminBrowserLog',
   adminDebugMode = 'adminDebugMode',
   adminVoices = 'adminVoices',
+  adminVoicesService = 'adminVoicesService',
   adminVoice = 'adminVoice',
   adminDebugTraces = 'adminDebugTraces',
   adminDebugTrace = 'adminDebugTrace',

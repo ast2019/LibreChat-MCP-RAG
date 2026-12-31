@@ -187,6 +187,10 @@ const startClipJobWorker = () => {
       .catch((error) => logger.error('[clip] upload cleanup failed', error));
   }, UPLOAD_SWEEP_MS);
   sweeper.unref?.();
+  /** Route B voices that failed with a code this version fixed are built again, once per version */
+  getAppConfig()
+    .then((config) => studioVoices.rebuildAfterUpgrade(config))
+    .catch((error) => logger.error('[clip] studio voices upgrade rebuild failed', error));
   return worker;
 };
 

@@ -638,6 +638,8 @@ export const adminDebugReport = (params: Record<string, unknown> = {}) =>
 /** Studio voices («صداها»): recordings, the two build routes, the listening comparison and publishing */
 export const adminVoices = () => `${BASE_URL}/api/admin/voices`;
 export const adminVoice = (id: string) => `${adminVoices()}/${encodeURIComponent(id)}`;
+export const adminVoicesRebuildFailed = () => `${adminVoices()}/rebuild-failed`;
+export const adminVoicesService = () => `${adminVoices()}/service`;
 export const adminVoiceBuild = (id: string) => `${adminVoice(id)}/build`;
 export const adminVoiceChoose = (id: string) => `${adminVoice(id)}/choose`;
 export const adminVoicePublish = (id: string) => `${adminVoice(id)}/publish`;
