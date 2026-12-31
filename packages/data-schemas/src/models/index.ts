@@ -1,3 +1,9 @@
+import {
+  createDebugLogModel,
+  createDebugBootModel,
+  createDebugShareModel,
+  createDebugSettingModel,
+} from './debugStore';
 import { createAgentQueuedTurnModel, createAgentQueuedTurnSequenceModel } from './queuedTurn';
 import { createAgentTriggerLaneSequenceModel } from './triggerLaneSequence';
 import { createScheduleModel, createScheduleRunModel } from './schedule';
@@ -72,6 +78,10 @@ export function createModels(mongoose: typeof import('mongoose')): {
   PaymentOrder: ReturnType<typeof createPaymentOrderModel>;
   BrowserSession: ReturnType<typeof createBrowserSessionModel>;
   DebugTrace: ReturnType<typeof createDebugTraceModel>;
+  DebugSetting: ReturnType<typeof createDebugSettingModel>;
+  DebugShare: ReturnType<typeof createDebugShareModel>;
+  DebugLog: ReturnType<typeof createDebugLogModel>;
+  DebugBoot: ReturnType<typeof createDebugBootModel>;
   MediaJob: ReturnType<typeof createMediaJobModel>;
   ClipVoiceSample: ReturnType<typeof createClipVoiceSampleModel>;
   ClipStudioVoice: ReturnType<typeof createClipStudioVoiceModel>;
@@ -135,6 +145,10 @@ export function createModels(mongoose: typeof import('mongoose')): {
     PaymentOrder: createPaymentOrderModel(mongoose),
     BrowserSession: createBrowserSessionModel(mongoose),
     DebugTrace: createDebugTraceModel(mongoose),
+    DebugSetting: createDebugSettingModel(mongoose),
+    DebugShare: createDebugShareModel(mongoose),
+    DebugLog: createDebugLogModel(mongoose),
+    DebugBoot: createDebugBootModel(mongoose),
     MediaJob: createMediaJobModel(mongoose),
     ClipVoiceSample: createClipVoiceSampleModel(mongoose),
     ClipStudioVoice: createClipStudioVoiceModel(mongoose),

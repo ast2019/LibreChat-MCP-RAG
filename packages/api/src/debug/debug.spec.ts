@@ -176,6 +176,36 @@ describe('debug capture', () => {
     expect(buffer.size).toBe(0);
   });
 
+  it('holds quiet lines logged before the switch is first read, then keeps them if it is on', async () => {
+    const store = memoryStore();
+    await store.set({ enabledUntil: null, enabledBy: 'a', level: 'debug' }, null);
+    const mode = createDebugMode({ store });
+    const buffer = new SystemLogBuffer();
+    const transport = createDebugCaptureTransport(mode, buffer);
+    const log = winston.createLogger({ level: 'silly', transports: [transport] });
+    log.info('[boot] loading config');
+    expect(buffer.size).toBe(0);
+    await mode.getState();
+    transport.releasePending();
+    expect(buffer.snapshot().lines.map((line) => line.message)).toEqual(['[boot] loading config']);
+  });
+
+  it('stays on without an expiry until it is turned off', async () => {
+    let now = 0;
+    const mode = createDebugMode({ store: memoryStore(), now: () => now });
+    const on = await mode.enable({ minutes: null, by: 'a' });
+    expect(on).toMatchObject({
+      enabled: true,
+      enabledUntil: null,
+      enabledAt: new Date(0).toISOString(),
+    });
+    now += 30 * 24 * 60 * 60_000;
+    expect(mode.isActiveNow()).toBe(true);
+    expect((await mode.getState()).enabled).toBe(true);
+    await mode.disable();
+    expect(mode.isActiveNow()).toBe(false);
+  });
+
   it('captures lines at or above the level into the buffer and the current trace', async () => {
     const mode = createDebugMode({ store: memoryStore() });
     await mode.enable({ minutes: 5, level: 'warn', by: 'a' });
@@ -199,6 +229,8 @@ describe('debug capture', () => {
 
   it('keeps warnings and errors in the problems buffer even while debug mode is off', async () => {
     const mode = createDebugMode({ store: memoryStore() });
+    /* The switch has been read (off), as installDebugCapture does at startup */
+    await mode.getState();
     const buffer = new SystemLogBuffer();
     const problems = new SystemLogBuffer();
     const log = winston.createLogger({

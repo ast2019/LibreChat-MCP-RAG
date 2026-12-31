@@ -76,10 +76,25 @@ file, the repository or a chat.
     prompt. The browser and office tools were missing until 0.33.0.
 - **Local thinking (0.40.71):** the `Local` endpoint sends `reasoning_effort: none` (test `localThinking.spec.ts`); the clip wizard
   never lists local specs. Prove it on the server with `node config/check-local-thinking.js` (from `/app`).
-- **Debug mode (0.33.0):** admin «دیباگ» tab, `packages/api/src/debug`. Turn it on, reproduce, open
-  the trace: `tool_definitions.skipped` names any tool dropped before the model and why. New trace
-  points call `debugTrace(name, data)` from `~/debug/recorder` (a no-op unless a trace is
-  recording); never pass message text or secrets.
+- **Debug mode (0.33.0, persistent since 0.40.75):** admin «دیباگ» tab, `packages/api/src/debug`, owner
+  guide `docs/saas/debug-fa.md`. Turn it on, reproduce, open the trace: `tool_definitions.skipped` names any
+  tool dropped before the model and why. New trace points call `debugTrace(name, data)` from
+  `~/debug/recorder` (a no-op unless a trace is recording); never pass message text or secrets.
+  - Everything is in Mongo (data-schemas `debugStore`): the switch (`DebugSetting`, on until an admin turns
+    it off, or a chosen time), share links (`DebugShare`, only the code's hash is looked up; the code is
+    sealed with `encryptV3` so the tab can show it), lines (`DebugLog`, TTL `debug.retentionDays` = 7, cap
+    `debug.maxLogLines`), process starts (`DebugBoot`, how each one ended). Wiring: `createDebugRuntime`
+    in `runtime.ts`, called from `api/server/services/Debug.js`.
+  - A link minted while debug is on (`session`) ends when debug is turned off or revoked; one minted while
+    it is off needs an expiry. The tab lists, copies and revokes links (`/api/admin/debug/shares`).
+  - `/api/debug/share/<code>` is one report (`report.ts`): ranked `problems` (stable `code`s the tab
+    localizes), `sections` (app, boots, dependencies, errors, features), `logs` paged by `nextCursor`, plus
+    the old fields (`remotion`, `hyperframes`, `codeBridge`...). Filters `?since=&level=&section=&q=&limit=&cursor=`.
+    Probes (`probes.ts`) run in parallel, each within `debug.probeTimeoutMs`, cached `probeCacheSeconds`.
+  - Writes are batched (`persist.ts`) off the request path. With debug off only warnings, errors, clip
+    events (`setClipEventSink`), 5xx responses and the process start and end are stored.
+  - Redaction: `redact.ts` (`maskShareLogText`) runs on every stored line and again on the share; meta
+    fields that may hold user text (`text`, `prompt`, `content`...) are dropped in `capture.ts`.
   - The sign-in comparison lists it under «فرق ما» with «آزمایشی» (0.32.1).
 - **Question form (0.34.0):** `ask_user_question` is on for every ordinary chat (capability in
   `config/librechat.saas.yaml`, equipped in `packages/api/src/agents/load.ts`; private and local

@@ -5,6 +5,7 @@ import type { TDebugLogLevel, TDebugLogLine, TDebugModeState } from 'librechat-d
 import type TransportStream from 'winston-transport';
 import type { DebugMode } from './mode';
 import { getDebugRecorder } from './recorder';
+import { normalizeRoute } from './metrics';
 
 const MESSAGE_CHARS = 2_000;
 const META_CHARS = 2_000;
@@ -14,6 +15,17 @@ export const SYSTEM_LOG_CAPACITY = 1_000;
 export const PROBLEM_LOG_CAPACITY = 300;
 const PROBLEM_RANK = 1;
 const SKIPPED_KEYS = new Set(['level', 'message', 'timestamp', 'splat', 'stack']);
+/** Meta keys that may carry what a user wrote: never kept, whatever their value */
+const CONTENT_KEYS =
+  /^(text|content|prompt|messages?|input|query|body|title|instructions|system|systemPrompt|transcript|completion|output|delta)$/i;
+/** Lines that dump the whole config (`Custom config file loaded:` and its JSON) */
+const CONFIG_DUMP = /^(Custom config( file loaded)?:|\[ensureBaseConfig\])/;
+/** A message that is itself a big JSON document (a config or payload dump) */
+const JSON_DUMP_CHARS = 400;
+/** Lines the debug store writes about itself: capturing them could loop */
+const SELF_PREFIX = '[debug/store]';
+/** Lines held until the switch is first read after a start, so boot lines are not lost */
+const PENDING_CAPACITY = 500;
 
 const rank = (level: string) => {
   const index = (DEBUG_LOG_LEVELS as readonly string[]).indexOf(level);
@@ -59,14 +71,29 @@ export function toDebugLogLine(info: winston.Logform.TransformableInfo): TDebugL
   if (typeof formatted.stack === 'string' && level === 'error') {
     message = `${message}\n${formatted.stack}`;
   }
+  const trimmed = (message ?? '').trimStart();
+  if ((trimmed.startsWith('{') || trimmed.startsWith('[')) && trimmed.length > JSON_DUMP_CHARS) {
+    message = `[JSON omitted: ${trimmed.length} chars]`;
+  }
+  const dump = CONFIG_DUMP.test(message ?? '');
   const meta: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(formatted)) {
-    if (!SKIPPED_KEYS.has(key) && value !== undefined) {
-      meta[key] = value;
+    if (SKIPPED_KEYS.has(key) || value === undefined) {
+      continue;
     }
+    meta[key] = CONTENT_KEYS.test(key) ? '[omitted]' : value;
   }
+  const requestId = [meta.request_id, meta.requestId].find(
+    (value): value is string => typeof value === 'string' && value !== '',
+  );
+  const route =
+    typeof meta.request_path === 'string'
+      ? `${typeof meta.request_method === 'string' ? `${meta.request_method} ` : ''}${normalizeRoute(meta.request_path)}`
+      : undefined;
   let metaJson: string | undefined;
-  if (Object.keys(meta).length > 0) {
+  if (dump) {
+    metaJson = undefined;
+  } else if (Object.keys(meta).length > 0) {
     try {
       metaJson = JSON.stringify(meta).slice(0, META_CHARS);
     } catch {
@@ -78,8 +105,13 @@ export function toDebugLogLine(info: winston.Logform.TransformableInfo): TDebugL
     level,
     message: (message ?? '').slice(0, MESSAGE_CHARS),
     ...(metaJson && { meta: metaJson }),
+    ...(requestId && { requestId: requestId.slice(0, 100) }),
+    ...(route && { route }),
   };
 }
+
+/** Where a captured line goes to be stored; `source` says why it was kept. */
+export type DebugLinePersist = (line: TDebugLogLine, source: 'debug' | 'problems') => void;
 
 /**
  * A winston transport that, while debug mode is on, copies each line at or above the chosen
@@ -93,8 +125,41 @@ export function createDebugCaptureTransport(
   debugMode: DebugMode,
   buffer: SystemLogBuffer,
   problems?: SystemLogBuffer,
-): TransportStream {
+  persist?: DebugLinePersist,
+): TransportStream & { releasePending(): void } {
   const Base = (winston as unknown as { Transport: typeof TransportStream }).Transport;
+  /** Lines logged before the switch was first read, with their rank */
+  let pending: Array<{ line: TDebugLogLine; rank: number }> | null = [];
+
+  const keep = (line: TDebugLogLine, level: number, active: boolean) => {
+    const problem = level <= PROBLEM_RANK;
+    if (!active) {
+      if (problem) {
+        problems?.push(line);
+        persist?.(line, 'problems');
+      }
+      return;
+    }
+    buffer.push(line);
+    if (problem) {
+      problems?.push(line);
+    }
+    persist?.(line, problem ? 'problems' : 'debug');
+  };
+
+  /** Once the switch is known: what the start logged is kept by the same rules as later lines */
+  const releasePending = () => {
+    if (!pending) {
+      return;
+    }
+    const held = pending;
+    pending = null;
+    const active = debugMode.isActiveNow();
+    const wanted = rank(debugMode.levelNow());
+    for (const { line, rank: level } of held) {
+      keep(line, level, active && level <= wanted);
+    }
+  };
 
   class DebugCaptureTransport extends Base {
     constructor() {
@@ -104,12 +169,28 @@ export function createDebugCaptureTransport(
     override log(info: winston.Logform.TransformableInfo, next: () => void): void {
       try {
         const level = rank(String(info.level));
-        const active = debugMode.isActiveNow() && level <= rank(debugMode.levelNow());
-        if (!active && problems && level <= PROBLEM_RANK) {
-          problems.push(toDebugLogLine(info));
+        if (typeof info.message === 'string' && info.message.startsWith(SELF_PREFIX)) {
+          next();
+          return;
         }
+        /* Warnings and errors are kept either way; only quieter lines wait for the switch */
+        if (pending && level > PROBLEM_RANK && !debugMode.isKnown()) {
+          if (pending.length < PENDING_CAPACITY) {
+            pending.push({ line: toDebugLogLine(info), rank: level });
+          }
+          next();
+          return;
+        }
+        if (pending && debugMode.isKnown()) {
+          releasePending();
+        }
+        const active = debugMode.isActiveNow() && level <= rank(debugMode.levelNow());
+        if (!active && level > PROBLEM_RANK) {
+          next();
+          return;
+        }
+        const line = toDebugLogLine(info);
         if (active) {
-          const line = toDebugLogLine(info);
           const recorder = getDebugRecorder();
           if (recorder) {
             recorder.log({
@@ -120,11 +201,8 @@ export function createDebugCaptureTransport(
             });
             line.traceId = recorder.traceId;
           }
-          buffer.push(line);
-          if (problems && level <= PROBLEM_RANK) {
-            problems.push(line);
-          }
         }
+        keep(line, level, active);
       } catch {
         /* A capture failure must never break logging */
       }
@@ -132,7 +210,7 @@ export function createDebugCaptureTransport(
     }
   }
 
-  return new DebugCaptureTransport();
+  return Object.assign(new DebugCaptureTransport(), { releasePending });
 }
 
 /**
@@ -159,17 +237,28 @@ export interface DebugCapture {
 
 let installed: DebugCapture | null = null;
 
-/** Adds the capture transport once per process and keeps the switch fresh on every replica. */
+/**
+ * Adds the capture transport once per process and keeps the switch fresh on every replica.
+ * `persist` receives each kept line (redacted already) for the debug store.
+ */
 export function installDebugCapture(
   debugMode: DebugMode,
   refreshMs: number = 15_000,
+  options: { persist?: DebugLinePersist } = {},
 ): DebugCapture {
   if (installed) {
     return installed;
   }
   const buffer = new SystemLogBuffer();
   const problems = new SystemLogBuffer(PROBLEM_LOG_CAPACITY);
-  logger.add(createDebugCaptureTransport(debugMode, buffer, problems));
+  let transport: ReturnType<typeof createDebugCaptureTransport> | null = null;
+  try {
+    transport = createDebugCaptureTransport(debugMode, buffer, problems, options.persist);
+    logger.add(transport);
+  } catch {
+    /* A logger without transports (a test double): debug mode works without the capture */
+    transport = null;
+  }
   const follow = followDebugLevel();
   let wasEnabled = false;
   debugMode.onChange((state) => {
@@ -184,7 +273,7 @@ export function installDebugCapture(
     void debugMode.getState();
   }, refreshMs);
   timer.unref?.();
-  void debugMode.getState();
+  void debugMode.getState().finally(() => transport?.releasePending());
   installed = { buffer, problems };
   return installed;
 }

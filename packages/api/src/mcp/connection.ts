@@ -2382,7 +2382,9 @@ export class MCPConnection extends EventEmitter {
             ? isMCPTransportAuthenticationError(error)
             : isOAuthAuthenticationError(error)
         ) {
-          logger.warn(`${this.getLogPrefix()} OAuth authentication required`);
+          logger.warn(`${this.getLogPrefix()} OAuth authentication required`, {
+            serverName: this.serverName,
+          });
           this.oauthRequired = true;
           const serverUrl = this.url;
           logger.debug(`${this.getLogPrefix()} OAuth server URL state`, {
@@ -2453,7 +2455,9 @@ export class MCPConnection extends EventEmitter {
           } catch {
             // OAuth failed or timed out
             this.oauthRequired = false;
-            logger.error(`${this.getLogPrefix()} OAuth handling failed`);
+            logger.error(`${this.getLogPrefix()} OAuth handling failed`, {
+              serverName: this.serverName,
+            });
             // Re-throw the original authentication error
             throw error;
           }
@@ -2576,7 +2580,7 @@ export class MCPConnection extends EventEmitter {
         throw new Error('Connection not established');
       }
     } catch (error) {
-      logger.error(`${this.getLogPrefix()} Connection failed`);
+      logger.error(`${this.getLogPrefix()} Connection failed`, { serverName: this.serverName });
       throw error;
     }
   }
@@ -2679,7 +2683,9 @@ export class MCPConnection extends EventEmitter {
           ? isMCPTransportAuthenticationError(error)
           : isOAuthAuthenticationError(error)
       ) {
-        logger.warn(`${this.getLogPrefix()} OAuth authentication error detected`);
+        logger.warn(`${this.getLogPrefix()} OAuth authentication error detected`, {
+          serverName: this.serverName,
+        });
         this.lastConnectionCheckError = error;
         this.lastConnectionCheckCredentialSetId = transportCredentialSetId;
         this.connectionState = 'error';

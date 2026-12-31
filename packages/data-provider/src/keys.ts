@@ -53,6 +53,8 @@ export enum QueryKeys {
   adminDebugTraces = 'adminDebugTraces',
   adminDebugTrace = 'adminDebugTrace',
   adminDebugSystemLog = 'adminDebugSystemLog',
+  adminDebugShares = 'adminDebugShares',
+  adminDebugReport = 'adminDebugReport',
   browserSession = 'browserSession',
   paymentOptions = 'paymentOptions',
   publicPacks = 'publicPacks',

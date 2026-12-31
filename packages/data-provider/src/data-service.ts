@@ -569,6 +569,20 @@ export function createAdminDebugShare(
   return request.post(endpoints.adminDebugShare(), body);
 }
 
+export function getAdminDebugShares(): Promise<dbg.TDebugShareListResponse> {
+  return request.get(endpoints.adminDebugShares());
+}
+
+export function revokeAdminDebugShare(id: string): Promise<{ revoked: boolean }> {
+  return request.delete(endpoints.adminDebugShareById(id));
+}
+
+export function getAdminDebugReport(
+  params: dbg.TDebugReportParams = {},
+): Promise<dbg.TDebugReport> {
+  return request.get(endpoints.adminDebugReport(params));
+}
+
 export function getAdminVoices(): Promise<sv.TStudioVoiceListResponse> {
   return request.get(endpoints.adminVoices());
 }

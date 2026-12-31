@@ -2488,9 +2488,7 @@ const hiveSpeechRouteSchema = z.object({
 const hiveSpeechBaseSchema = z.object({
   /** Conversations on these endpoints (or a spec with `privacy: 'local'`) never send audio or
    *  text out: server speech refuses them and the client uses the browser engine. */
-  localEndpoints: z
-    .array(z.string())
-    .default(['Local', 'LocalUncensored', 'LocalUncensoredThink']),
+  localEndpoints: z.array(z.string()).default(['Local', 'LocalUncensored', 'LocalUncensoredThink']),
   /** Conversations on these endpoints (or a spec with `privacy: 'private'`) use `private`. */
   privateEndpoints: z.array(z.string()).default(['OpenRouterPrivate']),
   /** Per provider call. */
@@ -3893,6 +3891,20 @@ export const serviceStatusSchema = z.object({
   ollamaUrl: z.string().url().optional(),
 });
 
+/**
+ * Debug mode's storage and probes (admin «دیباگ»). Lines and problems live in the `DebugLog`
+ * collection for `retentionDays`, at most `maxLogLines`; the share link probes every service
+ * in parallel, each within `probeTimeoutMs`, and reuses the results for `probeCacheSeconds`.
+ */
+export const debugConfigSchema = z.object({
+  retentionDays: z.number().int().min(1).max(90).default(7),
+  maxLogLines: z.number().int().min(1_000).max(2_000_000).default(100_000),
+  probeTimeoutMs: z.number().int().min(500).max(20_000).default(3_000),
+  probeCacheSeconds: z.number().int().min(0).max(600).default(20),
+  /** Ollama models the local specs need; the report flags any that is not installed. */
+  requiredLocalModels: z.array(z.string().min(1)).default(['hivegpt-local', 'hivegpt-uncensored']),
+});
+
 /** Search providers `webSearch.providerChain` can order. */
 export const SEARCH_CHAIN_PROVIDERS = ['serper', 'serpapi', 'tavily', 'searxng'] as const;
 export type TSearchChainProvider = (typeof SEARCH_CHAIN_PROVIDERS)[number];
@@ -4079,9 +4091,7 @@ export const documentOcrSchema = z.object({
   estimateCompletionTokensPerPage: z.number().int().min(0).default(2000),
   /** Conversations on these endpoints OCR on the server (`local` route); a spec with
    * `privacy: 'local'` does too. */
-  localEndpoints: z
-    .array(z.string())
-    .default(['Local', 'LocalUncensored', 'LocalUncensoredThink']),
+  localEndpoints: z.array(z.string()).default(['Local', 'LocalUncensored', 'LocalUncensoredThink']),
   /** Conversations on these endpoints use the `private` route; a spec with
    * `privacy: 'private'` does too. */
   privateEndpoints: z.array(z.string()).default(['OpenRouterPrivate']),
@@ -4773,6 +4783,7 @@ export const configSchema = z.object({
   documentOcr: documentOcrSchema.optional(),
   webSearch: webSearchSchema.optional(),
   serviceStatus: serviceStatusSchema.optional(),
+  debug: debugConfigSchema.optional(),
   githubCompare: z
     .object({
       enabled: z.boolean().default(false),

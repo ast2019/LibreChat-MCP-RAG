@@ -43,6 +43,7 @@ import { createPasskeyMethods, type PasskeyMethods } from './passkey';
 import { createPaymentMethods, type PaymentMethods } from './payment';
 import { createBrowserSessionMethods, type BrowserSessionMethods } from './browserSession';
 import { createDebugTraceMethods, type DebugTraceMethods } from './debugTrace';
+import { createDebugStoreMethods, type DebugStoreMethods } from './debugStore';
 import { createMediaJobMethods, type MediaJobMethods } from './mediaJob';
 import { createClipVoiceSampleMethods, type ClipVoiceSampleMethods } from './clipVoiceSample';
 import { createClipStudioVoiceMethods, type ClipStudioVoiceMethods } from './clipStudioVoice';
@@ -298,6 +299,7 @@ export type AllMethods = SubagentContentMethods &
   PaymentMethods &
   BrowserSessionMethods &
   DebugTraceMethods &
+  DebugStoreMethods &
   MediaJobMethods &
   ClipVoiceSampleMethods &
   ClipStudioVoiceMethods &
@@ -550,6 +552,7 @@ export function createMethods(
     ...createPaymentMethods(mongoose),
     ...createBrowserSessionMethods(mongoose),
     ...createDebugTraceMethods(mongoose),
+    ...createDebugStoreMethods(mongoose),
     ...createMediaJobMethods(mongoose),
     ...createClipVoiceSampleMethods(mongoose),
     ...createClipStudioVoiceMethods(mongoose),
@@ -626,6 +629,7 @@ export type {
   PaymentMethods,
   BrowserSessionMethods,
   DebugTraceMethods,
+  DebugStoreMethods,
   MediaJobMethods,
   ClipVoiceSampleMethods,
   ClipStudioVoiceMethods,

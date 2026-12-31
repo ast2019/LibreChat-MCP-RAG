@@ -14,10 +14,15 @@ const { getAppConfig } = require('~/server/services/Config');
 /**
  * Sanitized diagnostics for AI paste codes: versions, service health and this process's recent
  * log lines (warnings and errors always; every line at the chosen level while debug mode is
- * on), redacted again for sharing. Never includes secrets, tokens, emails or full IPs.
+ * on), redacted again for sharing. Never includes secrets, tokens, emails or full IPs. The
+ * report (`createDebugRuntime`) adds the stored lines and the other sections on top.
+ * @param {object} deps
+ * @param {{ getState: () => Promise<{ enabled: boolean; level?: string }> }} deps.debugMode
+ * @param {() => { lines: object[] }} deps.getSystemLog
+ * @param {() => { lines: object[] }} deps.getProblemLog
  * @returns {Promise<object>}
  */
-async function buildDebugShareSnapshot() {
+async function buildDebugShareSnapshot({ debugMode: mode, getSystemLog, getProblemLog }) {
   const notes = [
     'Sanitized HiveGPT diagnostics. No secrets, JWT keys, bridge admin tokens, emails or full IPs.',
     'The link is rebuilt on every open, so it shows lines logged after it was made.',
@@ -87,7 +92,6 @@ async function buildDebugShareSnapshot() {
 
   let logs;
   try {
-    const { debugMode: mode, getSystemLog, getProblemLog } = require('~/server/services/Debug');
     const state = await mode.getState();
     debugMode = { enabled: state.enabled === true, ...(state.level && { level: state.level }) };
     logs = selectShareLogLines({
