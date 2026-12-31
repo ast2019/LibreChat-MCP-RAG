@@ -8,6 +8,7 @@ import { BrowserLog, ServerPanel } from '~/components/Admin/Server';
 import AdminPayments from '~/components/Payments/AdminPayments';
 import OpenSidebar from '~/components/Chat/Menus/OpenSidebar';
 import { VoicesPanel } from '~/components/Admin/Voices';
+import { HermesPanel } from '~/components/Admin/Hermes';
 import { DebugPanel } from '~/components/Admin/Debug';
 import Overview from './Overview';
 import Advanced from './Advanced';
@@ -26,6 +27,7 @@ const TABS: { id: string; label: TranslationKeys }[] = [
   { id: 'status', label: 'com_admin_tab_status' },
   { id: 'server', label: 'com_admin_tab_server' },
   { id: 'browser-log', label: 'com_admin_tab_browser_log' },
+  { id: 'hermes', label: 'com_admin_tab_hermes' },
   { id: 'debug', label: 'com_admin_tab_debug' },
   { id: 'voices', label: 'com_admin_tab_voices' },
   { id: 'advanced', label: 'com_admin_tab_advanced' },
@@ -106,6 +108,9 @@ export default function AdminView() {
             </Tabs.Content>
             <Tabs.Content value="browser-log" className="focus-visible:outline-none">
               <BrowserLog />
+            </Tabs.Content>
+            <Tabs.Content value="hermes" className="focus-visible:outline-none">
+              <HermesPanel />
             </Tabs.Content>
             <Tabs.Content value="debug" className="focus-visible:outline-none">
               <DebugPanel />

@@ -214,6 +214,50 @@ export function createAdminHiggsfieldAccessHandlers(deps: AdminHiggsfieldAccessD
   };
 }
 
+export interface AdminHermesAccessDeps {
+  /** Sets or clears the user's Hermes Agent override and evicts their cached auth document. */
+  saveUserHermesAccess: SaveUserSwitch<'hermesAccess'>;
+  /**
+   * Called after an admin turned Hermes off for the user (`false`): stops the user's instance
+   * and erases its memory, skills and files. A failure is logged; the switch stays saved.
+   */
+  wipeHermes?: (userId: string) => Promise<unknown>;
+}
+
+/** The save of the Hermes switch, followed by the wipe when it turned Hermes off. */
+function saveHermesAndWipe(deps: AdminHermesAccessDeps): SaveUserSwitch<'hermesAccess'> {
+  return async (id, value) => {
+    const saved = await deps.saveUserHermesAccess(id, value);
+    if (saved && value === false && deps.wipeHermes) {
+      try {
+        await deps.wipeHermes(id);
+      } catch (error) {
+        logger.warn(`[admin Hermes access] wipe after disable failed for ${id}`, {
+          message: (error as Error)?.message,
+        });
+      }
+    }
+    return saved;
+  };
+}
+
+/**
+ * `PATCH /api/admin/users/:id/hermes-access`: gives one user a personal Hermes Agent (`true`,
+ * even without a pack that includes it), takes it away (`false`, which also erases its memory)
+ * or follows the pack (`null`). Admins always have it, whatever is stored.
+ */
+export function createAdminHermesAccessHandlers(deps: AdminHermesAccessDeps): {
+  updateHermesAccess: (req: ServerRequest, res: Response) => Promise<Response>;
+} {
+  return {
+    updateHermesAccess: createUserSwitchHandler(
+      'hermesAccess',
+      saveHermesAndWipe(deps),
+      'Hermes access',
+    ),
+  };
+}
+
 /** Most users one bulk request may change; the users list shows at most 100 per page. */
 export const MAX_BULK_USERS = 100;
 
@@ -223,6 +267,9 @@ export interface AdminBulkAccessDeps extends AdminModelAccessDeps {
   saveBrowserAccess: SaveUserSwitch<'browserAccess'>;
   saveAttachVmAccess: SaveUserSwitch<'attachVmAccess'>;
   saveHiggsfieldAccess: SaveUserSwitch<'higgsfieldAccess'>;
+  saveHermesAccess: SaveUserSwitch<'hermesAccess'>;
+  /** Erases a user's Hermes Agent after a bulk «off» (see {@link AdminHermesAccessDeps}) */
+  wipeHermes?: (userId: string) => Promise<unknown>;
 }
 
 /** The user ids of a bulk request: 1 to {@link MAX_BULK_USERS} valid ids, kept once each. */
@@ -238,7 +285,7 @@ export function readBulkUserIds(value: unknown): string[] | null {
 
 /**
  * `POST /api/admin/users/bulk-access`: sets one access class (`local`, `private`, `api`,
- * `media`, `browser`, `attachVm` or `higgsfield`) to allow (`true`), deny (`false`) or default (`null`) for several users at once,
+ * `media`, `browser`, `attachVm`, `higgsfield` or `hermes`) to allow (`true`), deny (`false`) or default (`null`) for several users at once,
  * through the same saves as the per-user switches. Answers with how many changed and which ids
  * no longer exist.
  */
@@ -260,6 +307,12 @@ export function createAdminBulkAccessHandler(deps: AdminBulkAccessDeps): {
     }
     if (field === 'higgsfield') {
       return deps.saveHiggsfieldAccess(id, value);
+    }
+    if (field === 'hermes') {
+      return saveHermesAndWipe({
+        saveUserHermesAccess: deps.saveHermesAccess,
+        wipeHermes: deps.wipeHermes,
+      })(id, value);
     }
     const user = await deps.findUserModelAccess(id);
     if (!user) {

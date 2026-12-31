@@ -45,7 +45,26 @@ describe('computeEffectiveAccess', () => {
       attachVm: { allowed: false, source: 'rule' },
       /** The shared Higgsfield account is admin-granted only; packs do not open it */
       higgsfield: { allowed: false, source: 'rule' },
+      /** No pack includes Hermes, so it stays off */
+      hermes: { allowed: false, source: 'rule' },
     });
+  });
+
+  it('opens Hermes from the user’s switch or the pack, and always for admins', () => {
+    const withHermes = { ...rules, packs: [{ id: 'team', grants: { hermes: true } }] };
+    expect(
+      computeEffectiveAccess({ role: 'USER', packId: 'team' }, withHermes, role).hermes,
+    ).toEqual({ allowed: true, source: 'pack' });
+    expect(
+      computeEffectiveAccess(
+        { role: 'USER', packId: 'team', hermesAccess: false },
+        withHermes,
+        role,
+      ).hermes,
+    ).toEqual({ allowed: false, source: 'user' });
+    expect(
+      computeEffectiveAccess({ role: 'ADMIN', hermesAccess: false }, rules, role).hermes,
+    ).toEqual({ allowed: true, source: 'admin' });
   });
 
   it('opens the shared Higgsfield account only from an explicit user grant (or admin)', () => {

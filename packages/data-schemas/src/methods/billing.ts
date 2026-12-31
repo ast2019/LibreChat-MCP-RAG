@@ -30,6 +30,8 @@ export interface BillingUserRow {
   browserAccess?: boolean;
   attachVmAccess?: boolean;
   higgsfieldAccess?: boolean;
+  /** The user's own Hermes Agent override; absent follows the pack */
+  hermesAccess?: boolean;
   /** `user.packId`: the pack copied onto the user on its last grant, whose `grants` apply */
   packId?: string;
   timePackId?: string;
@@ -170,6 +172,7 @@ export function createBillingMethods(mongoose: typeof import('mongoose')): {
       { browserAccess: { $in: [true, false] } },
       { attachVmAccess: { $in: [true, false] } },
       { higgsfieldAccess: { $in: [true, false] } },
+      { hermesAccess: { $in: [true, false] } },
     ];
     if (access === 'custom') {
       filters.push({ $or: customAccess });
@@ -214,7 +217,7 @@ export function createBillingMethods(mongoose: typeof import('mongoose')): {
       users()
         .find(
           filter,
-          '_id name username email phone role createdAt modelAccess apiAccess mediaAccess browserAccess attachVmAccess higgsfieldAccess packId timePackId timePackLabel timePackExpiresAt timePackGrantedAt timePackEndpoint',
+          '_id name username email phone role createdAt modelAccess apiAccess mediaAccess browserAccess attachVmAccess higgsfieldAccess hermesAccess packId timePackId timePackLabel timePackExpiresAt timePackGrantedAt timePackEndpoint',
         )
         .sort(sortBy)
         .skip(skip)
@@ -258,6 +261,7 @@ export function createBillingMethods(mongoose: typeof import('mongoose')): {
           ...(typeof doc.higgsfieldAccess === 'boolean' && {
             higgsfieldAccess: doc.higgsfieldAccess,
           }),
+          ...(typeof doc.hermesAccess === 'boolean' && { hermesAccess: doc.hermesAccess }),
           ...(typeof doc.packId === 'string' && doc.packId !== '' && { packId: doc.packId }),
           ...(typeof doc.timePackId === 'string' &&
             doc.timePackId !== '' && { timePackId: doc.timePackId }),

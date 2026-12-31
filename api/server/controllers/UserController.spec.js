@@ -164,6 +164,11 @@ jest.mock('~/cache', () => ({
   getLogStores: jest.fn(),
 }));
 
+const mockWipeHermesQuietly = jest.fn().mockResolvedValue(true);
+jest.mock('~/server/services/Hermes', () => ({
+  wipeHermesQuietly: (...args) => mockWipeHermesQuietly(...args),
+}));
+
 let mongoServer;
 
 beforeAll(async () => {
@@ -619,6 +624,7 @@ describe('deleteUserController', () => {
     expect(mockRes.send).toHaveBeenCalledWith({ message: 'User deleted' });
     expect(mockRes.clearCookie).toHaveBeenCalledWith('session_hint');
     expect(deletePasskeysByUser).toHaveBeenCalledWith(userIdStr);
+    expect(mockWipeHermesQuietly).toHaveBeenCalledWith(userIdStr);
     expect(beginAgentTriggerUserDeletion).toHaveBeenCalledWith(userId.toString(), expect.any(Date));
     expect(mockPrepareAgentTriggerUserPurge).toHaveBeenCalledWith(
       userId.toString(),

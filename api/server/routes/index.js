@@ -18,6 +18,9 @@ const adminDebug = require('./admin/debug');
 const adminVoices = require('./admin/voices');
 const debugShare = require('./debugShare').router;
 const browser = require('./browser');
+const hermes = require('./hermes');
+const hermesLlm = require('./hermesLlm');
+const adminHermes = require('./admin/hermes');
 const endpoints = require('./endpoints');
 const staticRoute = require('./static');
 const messages = require('./messages');
@@ -78,6 +81,9 @@ module.exports = {
   debugShare,
   adminVoices,
   browser,
+  hermes,
+  hermesLlm,
+  adminHermes,
   keys,
   apiKeys,
   media,

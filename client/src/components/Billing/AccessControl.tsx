@@ -8,6 +8,7 @@ import {
   useAdminUserBrowserAccessMutation,
   useAdminUserAttachVmAccessMutation,
   useAdminUserHiggsfieldAccessMutation,
+  useAdminUserHermesAccessMutation,
   useAdminUserModelAccessMutation,
 } from '~/data-provider';
 import { ACCESS_LABELS, decidingPack, describeSource, overrideOf } from './accessLabels';
@@ -38,6 +39,7 @@ const TEST_IDS: Record<TAccessClass, (id: string) => string> = {
   browser: (id) => `browser-access-${id}`,
   attachVm: (id) => `attach-vm-access-${id}`,
   higgsfield: (id) => `higgsfield-access-${id}`,
+  hermes: (id) => `hermes-access-${id}`,
 };
 
 /**
@@ -62,6 +64,7 @@ export default function AccessControl({
   const browserAccess = useAdminUserBrowserAccessMutation();
   const attachVmAccess = useAdminUserAttachVmAccessMutation();
   const higgsfieldAccess = useAdminUserHiggsfieldAccessMutation();
+  const hermesAccess = useAdminUserHermesAccessMutation();
   const [failed, setFailed] = useState(false);
   const label = localize(ACCESS_LABELS[field].full);
   const userName = user.name || user.username || user.email || user.phone || '';
@@ -72,7 +75,8 @@ export default function AccessControl({
     field === 'private' ||
     field === 'browser' ||
     field === 'attachVm' ||
-    field === 'higgsfield';
+    field === 'higgsfield' ||
+    field === 'hermes';
 
   if (alwaysForAdmin && user.role === SystemRoles.ADMIN) {
     return (
@@ -122,6 +126,8 @@ export default function AccessControl({
       attachVmAccess.mutate({ userId: user.id, attachVmAccess: value }, options);
     } else if (field === 'higgsfield') {
       higgsfieldAccess.mutate({ userId: user.id, higgsfieldAccess: value }, options);
+    } else if (field === 'hermes') {
+      hermesAccess.mutate({ userId: user.id, hermesAccess: value }, options);
     } else {
       modelAccess.mutate({ userId: user.id, [field]: value }, options);
     }
@@ -147,6 +153,11 @@ export default function AccessControl({
             0: stateWord(effective.allowed),
             1: describeSource(localize, effective, decidingPack(user, field, packs)),
           })}
+        </p>
+      )}
+      {field === 'hermes' && (
+        <p className="text-text-secondary text-xs">
+          {localize('com_admin_hermes_access_off_hint')}
         </p>
       )}
       {failed && (

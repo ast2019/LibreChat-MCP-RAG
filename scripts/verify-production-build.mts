@@ -307,10 +307,15 @@ export function unpinnedImageDefaults(compose: unknown): string[] {
 
 /**
  * Files that services building from their own directories each carry a copy of; every pair
- * must stay byte-identical (the SSRF address blocklist of the browser and site-mcp egress).
+ * must stay byte-identical (the SSRF address blocklist of the browser, site-mcp and Hermes
+ * egress, and the browser's egress proxy and load monitor that the Hermes supervisor reuses).
  */
 export const SHARED_COPIES: ReadonlyArray<readonly [string, string]> = [
   ['deploy/browser/src/blocklist.mjs', 'deploy/site-mcp/src/blocklist.mjs'],
+  ['deploy/browser/src/blocklist.mjs', 'deploy/hermes/src/blocklist.mjs'],
+  ['deploy/browser/src/address.mjs', 'deploy/hermes/src/address.mjs'],
+  ['deploy/browser/src/egress.mjs', 'deploy/hermes/src/egress.mjs'],
+  ['deploy/browser/src/load.mjs', 'deploy/hermes/src/load.mjs'],
 ];
 
 /** The pairs whose two copies differ or are missing. */
@@ -638,6 +643,12 @@ async function main(): Promise<number> {
         ...['diagnostics', 'e2e', 'isolation', 'server', 'storyboard', 'transitions', 'ttsapi'].map((n) => `test/${n}.test.mjs`),
       ],
       resolve(ROOT, 'deploy/remotion'),
+    );
+    runBuildStep(
+      'hermes supervisor tests (node --test, fakes only)',
+      process.execPath,
+      ['--test', ...['instances', 'procs', 'server', 'egress', 'load'].map((n) => `test/${n}.test.mjs`)],
+      resolve(ROOT, 'deploy/hermes'),
     );
     for (const service of ['voices', 'piper']) {
       runBuildStep(

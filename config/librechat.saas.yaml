@@ -912,6 +912,37 @@ browser:
   # Days the admin's browser log keeps an entry
   logDays: 90
 
+# Hermes Agent per user (experimental): the `hermes` service in docker-compose.yml runs one
+# Hermes Agent (NousResearch, MIT) per enabled user, each with its own memory, skills and a
+# terminal in its own sandbox. Who has it is set per user (and per pack) in the admin panel;
+# admins always have it, nobody else until granted. Turning a user's Hermes «off» erases its
+# memory. Owner guide and risks: docs/saas/hermes-fa.md.
+hermes:
+  enabled: true
+  # Instances running at once on the whole server
+  maxInstances: 6
+  # An instance stops after this many minutes without a message; its memory stays on disk
+  idleMinutes: 15
+  # Limits of one instance (resident memory of all its processes, CPU cores, processes, disk)
+  instance:
+    memoryMb: 1536
+    cpus: 1
+    pids: 256
+    diskMb: 2048
+  # New instances are refused at or above these, with
+  # «ظرفیت فعلاً وجود ندارد، با پشتیبانی تماس بگیرید»
+  capacity:
+    ram: 85
+    cpu: 90
+  # Every model call of every Hermes goes to this model on this endpoint, through the api, which
+  # adds the key and charges the user's credits at chat's rates. Hermes cannot pick another.
+  llm:
+    endpoint: 'OpenRouter'
+    model: '~google/gemini-flash-latest'
+    maxOutputTokens: 8192
+    callsPerMinute: 30
+    timeoutSeconds: 300
+
 webSearch:
   # Paid Google results first; when one provider's plan runs out (or it rejects its key) the
   # next answers, and the free self-hosted SearXNG is the last resort. Providers without a key

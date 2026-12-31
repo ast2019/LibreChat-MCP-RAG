@@ -36,6 +36,8 @@ export type TAdminBillingUser = {
   attachVmAccess?: boolean;
   /** Shared Higgsfield account override; absent denies. Older servers omit it. */
   higgsfieldAccess?: boolean;
+  /** Hermes Agent override; absent follows the pack. Older servers omit it. */
+  hermesAccess?: boolean;
   /** The pack copied onto the user on its last grant; its `grants` decide local, private and API */
   packId?: string;
   timePackId?: string;
@@ -241,6 +243,11 @@ export type TAdminSetPasswordResponse = {
 export type TAdminHiggsfieldAccessRequest = { userId: string; higgsfieldAccess: boolean | null };
 
 export type TAdminHiggsfieldAccessResponse = { id: string; higgsfieldAccess: boolean | null };
+
+/** `PATCH /api/admin/users/:id/hermes-access`: `true`/`false` sets the override, `null` clears it */
+export type TAdminHermesAccessRequest = { userId: string; hermesAccess: boolean | null };
+
+export type TAdminHermesAccessResponse = { id: string; hermesAccess: boolean | null };
 
 /** `GET /api/admin/balance/usage?userId=&days=`: where one user's credits went. */
 export interface TAdminBillingUserUsage {

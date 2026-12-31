@@ -2,12 +2,13 @@ import { useMemo } from 'react';
 import { useRecoilValue } from 'recoil';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useUserKeyQuery } from 'librechat-data-provider/react-query';
-import { BarChart3, Clapperboard, MessagesSquare } from 'lucide-react';
+import { Bot, BarChart3, Clapperboard, MessagesSquare } from 'lucide-react';
 import { getConfigDefaults, getEndpointField } from 'librechat-data-provider';
 import type { TEndpointsConfig } from 'librechat-data-provider';
 import type { NavLink } from '~/common';
 import { useGetEndpointsQuery, useGetStartupConfig, useInsightsAccessQuery } from '~/data-provider';
 import ConversationsSection from '~/components/UnifiedSidebar/ConversationsSection';
+import { canUseHermes } from '~/components/Hermes/labels';
 import useSideNavLinks from '~/hooks/Nav/useSideNavLinks';
 import { useAuthContext } from '~/hooks';
 import store from '~/store';
@@ -29,6 +30,8 @@ export default function useUnifiedSidebarLinks() {
     [startupConfig],
   );
   const clipWizardEnabled = startupConfig?.clipTools?.wizard === true;
+  /** The user's own Hermes Agent page; shown to users who have it (admins always). */
+  const hermesEnabled = canUseHermes(startupConfig, user ?? undefined);
   const insightsFeatureEnabled = startupConfig?.insightsEnabled === true;
   const isInsightsRoute = location.pathname.startsWith('/insights');
   const { data: insightsAccess, isLoading: isInsightsAccessLoading } = useInsightsAccessQuery(
@@ -85,7 +88,22 @@ export default function useUnifiedSidebarLinks() {
         }
       },
     };
-    const withClip = (rest: NavLink[]): NavLink[] => (clipWizardEnabled ? [...rest, clipLink] : rest);
+    const hermesLink: NavLink = {
+      title: 'com_hermes_nav',
+      label: '',
+      icon: Bot,
+      id: 'hermes',
+      onClick: () => {
+        if (!location.pathname.startsWith('/hermes')) {
+          navigate('/hermes');
+        }
+      },
+    };
+    const withClip = (rest: NavLink[]): NavLink[] => [
+      ...rest,
+      ...(clipWizardEnabled ? [clipLink] : []),
+      ...(hermesEnabled ? [hermesLink] : []),
+    ];
 
     if (
       !insightsFeatureEnabled ||
@@ -113,6 +131,7 @@ export default function useUnifiedSidebarLinks() {
     return withClip([conversationLink, ...nextLinks]);
   }, [
     clipWizardEnabled,
+    hermesEnabled,
     insightsAccess?.access,
     insightsFeatureEnabled,
     isInsightsAccessLoading,

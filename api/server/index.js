@@ -390,6 +390,8 @@ const startServer = async () => {
   app.use('/api/agents/chat', agentStartupIngressMiddleware);
   app.use(metricsMiddleware);
   app.use(noIndex);
+  /* The users' Hermes model calls carry whole conversations: own parser, before the global one. */
+  app.use('/api/hermes/llm', routes.hermesLlm);
   app.use(excludeRumBodyParser(express.json({ limit: '3mb' })));
   app.use(excludeRumBodyParser(express.urlencoded({ extended: true, limit: '3mb' })));
   app.use(handleJsonParseError);
@@ -467,10 +469,12 @@ const startServer = async () => {
   app.use('/api/admin/balance', routes.adminBalance);
   app.use('/api/admin/status', routes.adminStatus);
   app.use('/api/admin/server', routes.adminServer);
+  app.use('/api/admin/hermes', routes.adminHermes);
   app.use('/api/admin/debug', routes.adminDebug);
   app.use('/api/admin/voices', routes.adminVoices);
   app.use('/api/debug/share', routes.debugShare);
   app.use('/api/browser', routes.browser);
+  app.use('/api/hermes', routes.hermes);
   app.use('/api/actions', routes.actions);
   app.use('/api/keys', routes.keys);
   app.use('/api/api-keys', routes.apiKeys);

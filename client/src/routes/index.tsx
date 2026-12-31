@@ -72,6 +72,11 @@ const loadClipWizard = () =>
     Component: m.default,
   }));
 
+const loadHermesPage = () =>
+  importWithRecovery(() => import('~/components/Hermes')).then((m) => ({
+    Component: m.default,
+  }));
+
 const loadProjectsView = () =>
   importWithRecovery(() => import('~/components/Projects')).then((m) => ({
     Component: m.ProjectsView,
@@ -201,6 +206,10 @@ export const router = createBrowserRouter(
                 {
                   path: 'clip',
                   lazy: loadClipWizard,
+                },
+                {
+                  path: 'hermes',
+                  lazy: loadHermesPage,
                 },
                 {
                   path: 'admin',

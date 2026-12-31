@@ -34,6 +34,7 @@ export const PUBLIC_USER_RESPONSE_FIELDS = [
   'browserAccess',
   'attachVmAccess',
   'higgsfieldAccess',
+  'hermesAccess',
   'packId',
   'timePackId',
   'timePackLabel',

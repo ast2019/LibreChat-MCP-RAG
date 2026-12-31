@@ -16,6 +16,7 @@ export * from './clipProject';
 export * from './clipTone';
 export * from './clipStudioVoice';
 export * from './browser';
+export * from './hermes';
 export * from './debug';
 export * from './footer';
 export * from './theme';

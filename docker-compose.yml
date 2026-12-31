@@ -88,6 +88,12 @@ services:
       # Agent browser (experimental): the `browser` service below. Coolify generates the token.
       BROWSER_SERVICE_URL: http://browser:3100
       BROWSER_SERVICE_TOKEN: ${SERVICE_HEX_64_BROWSER}
+      # Hermes Agent per user (experimental): the `hermes` supervisor below, reached over the
+      # unix socket on the hermes-run volume. HERMES_EGRESS_TOKEN is what hermes_egress adds to
+      # the users' model calls. Who has Hermes is set per user in the admin panel.
+      HERMES_SERVICE_SOCKET: /run/hermes/control.sock
+      HERMES_SERVICE_TOKEN: ${SERVICE_HEX_64_HERMES}
+      HERMES_EGRESS_TOKEN: ${SERVICE_HEX_64_HERMESEGRESS}
 
       # Remotion clip builder («کلیپ‌ساز»): short MP4s on the `remotion` service below.
       REMOTION_SERVICE_URL: http://remotion:3200
@@ -222,6 +228,8 @@ services:
       # so back this volume up with the database. A root-owned new volume needs once:
       #   docker compose run --rm --user root api chown -R node:node /data/clip-voices
       - clip-voices:/data/clip-voices
+      # The Hermes supervisor's control socket (and the egress sockets); see the hermes service.
+      - hermes-run:/run/hermes
     healthcheck:
       test: ['CMD', 'curl', '--fail', '--silent', 'http://localhost:80/health']
       interval: 30s
@@ -490,6 +498,97 @@ services:
           # About 300-500 MB per open browser; the api refuses new ones at 85% of this.
           cpus: ${BROWSER_CPUS:-4}
           memory: ${BROWSER_MEMORY:-6g}
+
+  # Hermes Agent per user (experimental, NousResearch hermes-agent v1.1.2, MIT). One
+  # `hermes gateway` per enabled user, each under its own uid with its own home on hermes-data
+  # (memory, skills, sessions, files; erased when the admin turns the user's Hermes off).
+  # network_mode none: the container has no network at all; the users' Hermes reach the model
+  # (through the api, which adds the key and bills credits) and the public web only through
+  # loopback bridges to the unix sockets of hermes_egress. No Docker socket anywhere. Limits per
+  # instance, the server-wide cap and the idle stop are in librechat.saas.yaml (`hermes`);
+  # the container's own caps are HERMES_CPUS, HERMES_MEMORY and HERMES_PIDS. Owner guide:
+  # docs/saas/hermes-fa.md. Leave its domain empty.
+  hermes:
+    build:
+      context: ./deploy/hermes
+    restart: unless-stopped
+    network_mode: none
+    environment:
+      HERMES_SERVICE_TOKEN: ${SERVICE_HEX_64_HERMES}
+    volumes:
+      - hermes-data:/data
+      - hermes-run:/run/hermes
+    # Root only to give each user their own uid; every other capability is dropped.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+      - KILL
+    security_opt:
+      - no-new-privileges:true
+    # If Hermes cannot start because it writes outside its home, see docs/saas/hermes-fa.md.
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get({ socketPath: '/run/hermes/control.sock', path: '/health' }, (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          # About 0.3-1.5 GB per running Hermes (unmeasured); the yaml caps each and refuses new
+          # ones at 85% RAM or 90% CPU, counting this container's memory too.
+          cpus: ${HERMES_CPUS:-8}
+          memory: ${HERMES_MEMORY:-16g}
+          pids: ${HERMES_PIDS:-4096}
+
+  # The only way out of the hermes container: a web proxy to public addresses on ports 80 and
+  # 443 (never this server or the other services) and a forwarder of model calls to the api
+  # with HERMES_EGRESS_TOKEN. Both listen on unix sockets on hermes-run. Leave its domain empty.
+  hermes_egress:
+    build:
+      context: ./deploy/hermes
+      dockerfile: Dockerfile.egress
+    restart: unless-stopped
+    environment:
+      HERMES_EGRESS_TOKEN: ${SERVICE_HEX_64_HERMESEGRESS}
+      HERMES_LLM_UPSTREAM: http://api:80/api/hermes/llm
+    volumes:
+      - hermes-run:/run/hermes
+    depends_on:
+      - hermes
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get({ socketPath: '/run/hermes/llm.sock', path: '/health' }, (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: ${HERMES_EGRESS_CPUS:-1}
+          memory: ${HERMES_EGRESS_MEMORY:-256m}
+          pids: 256
 
   # MCP servers for each user's own sites: cPanel (curated tools), WordPress (the site's official
   # MCP Adapter plugin) and NewsWatch (personal token). Called by `api` only; it reaches public
@@ -834,6 +933,10 @@ volumes:
   clip-assets:
   clip-voices:
   code-jwt-public:
+  # Each Hermes user's home (memory, skills, sessions, files) and the uid registry
+  hermes-data:
+  # The supervisor's control socket and hermes_egress's two sockets
+  hermes-run:
 
 # No custom networks. Coolify attaches every service to its own network (named after the resource
 # UUID) and its proxy routes over that one. A service on any extra network gets a second address,

@@ -13,6 +13,7 @@ import { parseReportParams } from './report';
 
 export { maskShareLogText } from './redact';
 import type { HyperframesDiagnostics } from '~/clip/effects/probe';
+import type { HermesShareSection } from '~/hermes/debug';
 import type { VoicesDiagnostics } from '~/clip/studio/probe';
 import type { RemotionDiagnostics } from '~/clip/probe';
 
@@ -48,6 +49,8 @@ export type DebugShareSnapshot = {
   remotion?: RemotionDiagnostics;
   /** Effects (HyperFrames) worker diagnostics, every string masked (see {@link buildHyperframesShareSection}) */
   hyperframes?: HyperframesDiagnostics;
+  /** Hermes Agent supervisor: configured, health, instances per state, hints */
+  hermes?: HermesShareSection;
   /** Studio voices route B (voices and piper services), every string masked (see {@link buildVoicesShareSection}) */
   voices?: VoicesDiagnostics;
   notes: string[];

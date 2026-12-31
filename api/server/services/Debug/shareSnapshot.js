@@ -7,6 +7,7 @@ const {
   getClipConfig,
   getHyperframesDiagnostics,
   buildHyperframesShareSection,
+  getHermesShareSection,
   buildVoicesShareSection,
 } = require('@librechat/api');
 const { getAppConfig } = require('~/server/services/Config');
@@ -135,6 +136,20 @@ async function buildDebugShareSnapshot({ debugMode: mode, getSystemLog, getProbl
     notes.push('Could not collect the effects (hyperframes) diagnostics.');
   }
 
+  let hermes;
+  try {
+    const { getHermesClient } = require('~/server/services/Hermes');
+    hermes = await getHermesShareSection({
+      appConfig: await getAppConfig({ baseOnly: true }),
+      getClient: getHermesClient,
+    });
+    notes.push(
+      'hermes: the per-user Hermes Agent supervisor (configured, health, instances per state) and hints.',
+    );
+  } catch {
+    notes.push('Could not collect the Hermes diagnostics.');
+  }
+
   let voices;
   try {
     const { studioVoices } = require('~/server/services/Clip');
@@ -159,6 +174,7 @@ async function buildDebugShareSnapshot({ debugMode: mode, getSystemLog, getProbl
     ...(logs && { logs }),
     ...(remotion && { remotion }),
     ...(hyperframes && { hyperframes }),
+    ...(hermes && { hermes }),
     ...(voices && { voices }),
     notes,
   };

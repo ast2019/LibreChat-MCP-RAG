@@ -28,6 +28,8 @@ import type {
   TAdminAttachVmAccessResponse,
   TAdminHiggsfieldAccessRequest,
   TAdminHiggsfieldAccessResponse,
+  TAdminHermesAccessRequest,
+  TAdminHermesAccessResponse,
   TAdminSetPasswordRequest,
   TAdminSetPasswordResponse,
   TAdminMediaAccessResponse,
@@ -257,7 +259,8 @@ type UserSwitchField =
   | 'mediaAccess'
   | 'browserAccess'
   | 'attachVmAccess'
-  | 'higgsfieldAccess';
+  | 'higgsfieldAccess'
+  | 'hermesAccess';
 
 /** Sets or clears one per-user switch; the lists show it at once and roll back if refused. */
 function useAdminUserSwitchMutation<P extends { userId: string }, R>(
@@ -341,6 +344,14 @@ export const useAdminUserHiggsfieldAccessMutation = (): UseMutationResult<
   TAdminHiggsfieldAccessRequest,
   ModelAccessContext
 > => useAdminUserSwitchMutation('higgsfieldAccess', dataService.updateAdminUserHiggsfieldAccess);
+
+/** One user's Hermes Agent override (`null` follows the pack; «off» also erases its memory). */
+export const useAdminUserHermesAccessMutation = (): UseMutationResult<
+  TAdminHermesAccessResponse,
+  unknown,
+  TAdminHermesAccessRequest,
+  ModelAccessContext
+> => useAdminUserSwitchMutation('hermesAccess', dataService.updateAdminUserHermesAccess);
 
 /** Where one user's credits went in the window, for the admin users table. */
 export const useAdminBillingUserUsageQuery = (

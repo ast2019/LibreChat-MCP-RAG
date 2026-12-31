@@ -12,6 +12,7 @@ export * from './Server';
 export * from './Debug';
 export * from './Voices';
 export * from './Browser';
+export * from './Hermes';
 export * from './Payments';
 export * from './Referral';
 /* Memories */

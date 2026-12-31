@@ -73,6 +73,7 @@ jest.mock('~/data-provider', () => ({
   useAdminUserBrowserAccessMutation: () => ({ mutate: mockMediaAccessMutate, isLoading: false }),
   useAdminUserAttachVmAccessMutation: () => ({ mutate: mockMediaAccessMutate, isLoading: false }),
   useAdminUserHiggsfieldAccessMutation: () => ({ mutate: mockMediaAccessMutate, isLoading: false }),
+  useAdminUserHermesAccessMutation: () => ({ mutate: mockMediaAccessMutate, isLoading: false }),
   useAdminGiftsQuery: () => ({
     data: {
       startBalance: 200_000,
