@@ -1,9 +1,12 @@
 import fsp from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
-import type { ClipStudioRoute } from '@librechat/data-schemas';
+import { logger } from '@librechat/data-schemas';
+import type { AppConfig, ClipStudioRoute } from '@librechat/data-schemas';
+import type { TClipStudioVoicesConfig } from 'librechat-data-provider';
 import type { ClipStudioVoiceSource } from '../wizard/types';
 import type { RecordAuditEntry } from '~/admin/audit';
 import type { StudioAdminHandlers } from './handlers';
+import type { VoicesDiagnostics } from './probe';
 import type { StudioSpeaker } from './speaker';
 import type { StudioFetch } from './errors';
 import type { StudioDb } from './types';
@@ -13,8 +16,12 @@ import { createStudioStore, studioVoicesDir } from './store';
 import { createStudioVoiceAdminHandlers } from './handlers';
 import { createAdminAuditEmitter } from '~/admin/audit';
 import { createElevenLabsClient } from './elevenlabs';
+import { rebuildRouteBAfterUpgrade } from './rebuild';
+import { collectVoicesDiagnostics } from './probe';
+import { resolveAppVersions } from '~/app/version';
 import { createStudioCatalog } from './catalog';
 import { createStudioSpeaker } from './speaker';
+import { getClipConfig } from '../config';
 
 export interface StudioVoices {
   handlers: StudioAdminHandlers;
@@ -22,6 +29,13 @@ export interface StudioVoices {
   wizardSource: ClipStudioVoiceSource;
   /** What narration speaks studio voices with */
   speaker: StudioSpeaker;
+  /**
+   * Run once at start-up: queues route B again for the voices whose route B failed with a code
+   * this version may have fixed, once per voice per version. Never throws.
+   */
+  rebuildAfterUpgrade: (appConfig: AppConfig | undefined) => Promise<string[]>;
+  /** The `voices` section of a debug share (unmasked; the share masks it) */
+  diagnostics: (appConfig: AppConfig | undefined) => Promise<VoicesDiagnostics>;
 }
 
 export interface StudioVoicesDeps {
@@ -30,6 +44,8 @@ export interface StudioVoicesDeps {
   env?: Record<string, string | undefined>;
   fs?: StudioFs;
   fetch?: StudioFetch;
+  /** The running app version; read from VERSION when absent */
+  appVersion?: string;
 }
 
 const nodeFs: StudioFs = {
@@ -62,6 +78,30 @@ export function createStudioVoices(deps: StudioVoicesDeps): StudioVoices {
     recordAuditEntry: deps.recordAuditEntry,
     logPrefix: '[adminVoices]',
   });
+  const appVersion = deps.appVersion ?? resolveAppVersions().appVersion;
+  const availableRoutes = studioRoutesFor(env);
+  const configured = getVoicesServiceTarget(env) != null;
+  const background = (work: Promise<unknown>) => {
+    work.catch((error: unknown) =>
+      logger.error(
+        `[admin/voices] route B rebuild failed: ${(error as Error)?.message ?? 'error'}`,
+      ),
+    );
+  };
+  const rebuildDeps = {
+    db: deps.db,
+    store,
+    eleven,
+    selfhosted,
+    background,
+    onBuilt: () => catalog.invalidate(),
+    recordAuditEntry: deps.recordAuditEntry,
+  };
+  /** Not without the service: the claim would spend this version's one try on `unconfigured` */
+  const rebuildAfterUpgrade = async (settings: TClipStudioVoicesConfig): Promise<string[]> =>
+    configured && availableRoutes.includes('b')
+      ? rebuildRouteBAfterUpgrade(rebuildDeps, settings, appVersion)
+      : [];
   return {
     handlers: createStudioVoiceAdminHandlers({
       db: deps.db,
@@ -70,8 +110,30 @@ export function createStudioVoices(deps: StudioVoicesDeps): StudioVoices {
       selfhosted,
       audit,
       catalog,
-      availableRoutes: studioRoutesFor(env),
+      availableRoutes,
+      appVersion,
+      rebuildAfterUpgrade,
     }),
+    rebuildAfterUpgrade: async (appConfig) => {
+      try {
+        return await rebuildAfterUpgrade(getClipConfig(appConfig).studioVoices);
+      } catch (error) {
+        logger.error(
+          `[admin/voices] route B upgrade rebuild failed: ${(error as Error)?.message ?? 'error'}`,
+        );
+        return [];
+      }
+    },
+    diagnostics: (appConfig) =>
+      collectVoicesDiagnostics({
+        db: deps.db,
+        selfhosted,
+        configured,
+        availableRoutes,
+        appVersion,
+        config: getClipConfig(appConfig).studioVoices,
+        env,
+      }),
     wizardSource: {
       catalog,
       sample: (id, route) => deps.db.findClipStudioVoiceSample(id, route),

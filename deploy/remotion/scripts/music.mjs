@@ -1,10 +1,10 @@
-// Generates the bundled background tracks (public/music/*.mp3) and their short previews for the
+// Generates the bundled background tracks (deploy/clip-assets/music/*.mp3, shared with the effects worker) and their short previews for the
 // clip wizard (client/public/assets/clip-music/*.mp3) from code, so every note is authored here and
-// the tracks are dedicated to the public domain (CC0 1.0, see public/music/LICENSE.md). Each track
+// the tracks are dedicated to the public domain (CC0 1.0, see deploy/clip-assets/music/LICENSE.md). Each track
 // is a seamless loop: tails wrap to the start.
 //
 //   node scripts/music.mjs [--previews] [track ...]   (all tracks when none are named;
-//                                                      --previews leaves public/music alone)
+//                                                      --previews leaves the tracks alone)
 //
 // Encoding uses ffmpeg (on PATH, or the Remotion compositor's). Without ffmpeg it falls back to the
 // pure JS `lamejs` encoder (`npm i --no-save lamejs`), which writes valid but not byte-identical mp3.
@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const OUT = path.join(__dirname, '..', 'public', 'music');
+const OUT = path.join(__dirname, '..', '..', 'clip-assets', 'music');
 const PREVIEW_OUT = path.join(__dirname, '..', '..', '..', 'client', 'public', 'assets', 'clip-music');
 const PREVIEW_SECONDS = 15;
 const RATE = 44100;

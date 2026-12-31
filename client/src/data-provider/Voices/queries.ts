@@ -6,6 +6,8 @@ import type {
   TStudioVoiceUpdate,
   TStudioVoiceRoute,
   TStudioVoiceListResponse,
+  TStudioVoiceRebuildResponse,
+  TStudioVoicesServiceHealth,
 } from 'librechat-data-provider';
 import type { UseMutationResult, QueryObserverResult } from '@tanstack/react-query';
 
@@ -85,3 +87,15 @@ export const useAdminPublishVoiceMutation = () =>
 
 export const useAdminDeleteVoiceMutation = () =>
   useVoiceMutation((id: string) => dataService.deleteAdminVoice(id));
+
+/** Route B again for every voice whose route B failed («ساخت دوبارهٔ همه»). */
+export const useAdminRebuildFailedVoicesMutation = () =>
+  useVoiceMutation<void, TStudioVoiceRebuildResponse>(() => dataService.rebuildFailedAdminVoices());
+
+/** The route B services' deep health; read only when the admin asks (`refetch`). */
+export const useAdminVoicesServiceQuery = (): QueryObserverResult<TStudioVoicesServiceHealth> =>
+  useQuery<TStudioVoicesServiceHealth>(
+    [QueryKeys.adminVoicesService],
+    () => dataService.getAdminVoicesService(),
+    { enabled: false, refetchOnWindowFocus: false, retry: false },
+  );

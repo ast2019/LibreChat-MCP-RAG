@@ -38,11 +38,18 @@ export interface ClipStudioVoiceRecord {
   chosenRoute: ClipStudioRoute | null;
   recording: ClipStudioRecording;
   routeA: ClipStudioRouteInfo & { elevenVoiceId?: string };
-  routeB: ClipStudioRouteInfo;
+  routeB: ClipStudioRouteInfo & ClipStudioRouteBExtra;
+  /** Route B's base voice chosen for this recording; absent = picked by gender from the config */
+  baseVoice?: string;
   /** Which routes have a stored sample */
   hasSample: Record<ClipStudioRoute, boolean>;
   createdAt?: Date;
   updatedAt?: Date;
+}
+
+export interface ClipStudioRouteBExtra {
+  /** The app version that queued this route again by itself after a fixed failure (once per version) */
+  autoRetryVersion?: string;
 }
 
 export interface ClipStudioVoiceCreateData {
@@ -52,6 +59,7 @@ export interface ClipStudioVoiceCreateData {
   gender: 'female' | 'male';
   tone?: string;
   age?: 'young' | 'adult' | 'senior';
+  baseVoice?: string;
   recording: ClipStudioRecording;
 }
 
@@ -62,6 +70,8 @@ export interface ClipStudioVoicePatch {
   gender?: 'female' | 'male';
   tone?: string | null;
   age?: 'young' | 'adult' | 'senior' | null;
+  /** `null` goes back to the base voice picked by gender */
+  baseVoice?: string | null;
   status?: ClipStudioVoiceStatus;
   published?: boolean;
   chosenRoute?: ClipStudioRoute | null;
@@ -91,7 +101,8 @@ export interface IClipStudioVoice extends Document {
   chosenRoute?: ClipStudioRoute | null;
   recording: ClipStudioRecording;
   routeA: ClipStudioRouteInfo & { elevenVoiceId?: string };
-  routeB: ClipStudioRouteInfo;
+  routeB: ClipStudioRouteInfo & ClipStudioRouteBExtra;
+  baseVoice?: string;
   hasSample?: { a?: boolean; b?: boolean };
   samples?: { a?: ClipStudioSample; b?: ClipStudioSample };
   createdAt?: Date;

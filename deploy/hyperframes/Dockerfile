@@ -1,8 +1,8 @@
 # HiveGPT effects render worker (clip engines map, phase 4): renders vetted Persian/RTL templates
 # with JSON props to MP4 and mixes in the narration and music the api sends.
-# Build from the repository root (fonts and music come from the storyboard worker's folder):
+# Build from the repository root (Vazirmatn and the music come from the shared deploy/clip-assets):
 #   docker build -f deploy/hyperframes/Dockerfile -t hivegpt-hyperframes .
-# Runs with no network at all: GSAP, fonts, the map data, the music and the browser are in the
+# Needs no network at run time: GSAP, fonts, the map data, the music and the browser are in the
 # image, and the CLI's telemetry, update check and auto-install are switched off.
 # HyperFrames needs Node 22.19 or newer; the storyboard worker stays on Node 20.
 FROM node:22-bookworm-slim
@@ -59,8 +59,8 @@ RUN mkdir -p /opt/hf \
 COPY deploy/hyperframes/src ./src
 COPY deploy/hyperframes/templates ./templates
 COPY deploy/hyperframes/upstream-audit.json deploy/hyperframes/LICENSES.md ./
-COPY deploy/remotion/public/fonts/Vazirmatn-Regular.ttf deploy/remotion/public/fonts/Vazirmatn-Bold.ttf deploy/remotion/public/fonts/Vazirmatn-Black.ttf deploy/remotion/public/fonts/Vazirmatn-OFL.txt ./fonts/
-COPY deploy/remotion/public/music ./music
+COPY deploy/clip-assets/fonts ./fonts
+COPY deploy/clip-assets/music ./music
 
 ENV NODE_ENV=production \
   PORT=3300 \

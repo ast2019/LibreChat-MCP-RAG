@@ -1,7 +1,8 @@
 import type { TClipStudioVoicesConfig } from 'librechat-data-provider';
 import type { StudioClients, StudioDb } from './types';
 import type { StudioStore } from './store';
-import { speakWithRecovery } from './selfhosted';
+import { speakWithRecovery, selfhostedTimeoutMs } from './selfhosted';
+import { resolveBaseVoice } from './baseVoice';
 import { StudioProviderError } from './errors';
 
 export interface StudioSpeakInput {
@@ -46,11 +47,13 @@ export function createStudioSpeaker(
     if (voice.routeB.state !== 'ready') {
       throw new StudioProviderError('not_found');
     }
+    /** The text arrives prepared (numbers in words) from narration; see `routeBText` */
     return speakWithRecovery(deps, voice.recording, {
       text: input.text,
       lang: input.lang,
       sha256: voice.recording.sha256,
-      piperVoice: config.selfhosted.piperVoice,
+      piperVoice: resolveBaseVoice(config, voice),
+      timeoutMs: selfhostedTimeoutMs(config),
     });
   };
 }

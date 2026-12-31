@@ -18,8 +18,10 @@ export function fakeDb(): StudioDb & { rows: Map<string, ClipStudioVoiceRecord> 
     voice: ClipStudioVoiceRecord,
     patch: ClipStudioVoicePatch,
   ): ClipStudioVoiceRecord => {
-    const { routeA, routeB, tone, age, ...rest } = patch;
+    const { routeA, routeB, tone, age, baseVoice, ...rest } = patch;
     const next = { ...voice, ...rest } as ClipStudioVoiceRecord;
+    if (baseVoice === null) delete next.baseVoice;
+    else if (baseVoice) next.baseVoice = baseVoice;
     if (tone === null) delete next.tone;
     else if (tone) next.tone = tone;
     if (age === null) delete next.age;
@@ -96,6 +98,23 @@ export function fakeDb(): StudioDb & { rows: Map<string, ClipStudioVoiceRecord> 
     async deleteClipStudioVoice(id) {
       return rows.delete(id);
     },
+    async claimClipStudioVoiceAutoRebuild(id, version, codes) {
+      const found = rows.get(id);
+      if (
+        !found ||
+        found.routeB.state !== 'failed' ||
+        !codes.includes(found.routeB.errorCode ?? '') ||
+        found.routeB.autoRetryVersion === version
+      ) {
+        return false;
+      }
+      rows.set(id, {
+        ...found,
+        status: 'building',
+        routeB: { state: 'building', autoRetryVersion: version },
+      });
+      return true;
+    },
   };
 }
 
@@ -124,6 +143,15 @@ export const fakeSelfhosted = (): jest.Mocked<SelfhostedClient> => ({
   >(async () => undefined),
   speak: jest.fn<ReturnType<SelfhostedClient['speak']>, Parameters<SelfhostedClient['speak']>>(
     async () => ({ audio: Buffer.from('wav-b'), format: 'wav' as const }),
+  ),
+  health: jest.fn<ReturnType<SelfhostedClient['health']>, Parameters<SelfhostedClient['health']>>(
+    async () => ({
+      configured: true,
+      reachable: true,
+      ok: true,
+      engine: { torch: '2.6.0+cpu', numpy: '2.4.6', librosa: '0.11.0', checkpoint: true },
+      piper: { reachable: true, voices: ['amir', 'ganji'] },
+    }),
   ),
 });
 

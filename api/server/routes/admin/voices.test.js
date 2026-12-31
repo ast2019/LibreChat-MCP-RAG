@@ -27,6 +27,8 @@ const mockHandlerNames = [
   'unpublish',
   'remove',
   'audio',
+  'service',
+  'rebuildFailed',
 ];
 const mockHandlers = Object.fromEntries(
   mockHandlerNames.map((name) => [name, jest.fn((req, res) => res.status(200).json({ name }))]),
@@ -65,6 +67,7 @@ describe('/api/admin/voices', () => {
     ['get', '/', 'list'],
     ['get', '/studio-ab12cd34', 'get'],
     ['get', '/studio-ab12cd34/audio/a', 'audio'],
+    ['get', '/service', 'service'],
   ];
   const writes = [
     ['post', '/', 'create'],
@@ -74,6 +77,7 @@ describe('/api/admin/voices', () => {
     ['post', '/studio-ab12cd34/choose', 'choose'],
     ['post', '/studio-ab12cd34/publish', 'publish'],
     ['post', '/studio-ab12cd34/unpublish', 'unpublish'],
+    ['post', '/rebuild-failed', 'rebuildFailed'],
   ];
 
   it.each([...reads, ...writes])('%s %s needs a signed-in admin', async (method, url) => {
