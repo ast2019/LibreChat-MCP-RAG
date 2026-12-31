@@ -4,11 +4,13 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { TClipWizardConfigResponse } from 'librechat-data-provider';
 import {
   clipWizardBuildModeAtom,
+  clipWizardImagesAtom,
   clipWizardMusicAtom,
   clipWizardSettingsConfirmedAtom,
   clipWizardStepAtom,
   clipWizardStoryboardAtom,
   clipWizardVoiceIdAtom,
+  defaultClipWizardImages,
 } from '~/store/clipWizard';
 import { wizardConfig } from 'test/clipwizard';
 import ModeCards from '../ModeCards';
@@ -133,6 +135,47 @@ describe('ClipWizard mode cards', () => {
     expect(store.get(clipWizardBuildModeAtom)).toBe('quick');
     expect(store.get(clipWizardVoiceIdAtom)).toBe('fa-IR-DilaraNeural');
     expect(store.get(clipWizardMusicAtom)).toBe('ambient');
+    expect(store.get(clipWizardSettingsConfirmedAtom)).toBe(true);
+  });
+
+  it('quick drops a paid picture source for a free one and explains what it fixed', () => {
+    const store = mount(<ModeCards config={effectsOn} />, (s) =>
+      s.set(clipWizardImagesAtom, { source: 'openrouter' }),
+    );
+    expect(screen.queryByTestId('clipwizard-build-quick-note')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_quick' }));
+    expect(store.get(clipWizardImagesAtom)).toEqual(
+      defaultClipWizardImages(effectsOn.imageSources),
+    );
+    expect(store.get(clipWizardImagesAtom).source).not.toBe('openrouter');
+    expect(screen.getByTestId('clipwizard-build-quick-note')).toHaveTextContent(
+      'com_clipwizard_build_quick_note',
+    );
+  });
+
+  it('quick keeps a free picture source the user already chose', () => {
+    const store = mount(<ModeCards config={effectsOn} />, (s) =>
+      s.set(clipWizardImagesAtom, { source: 'stock' }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_quick' }));
+    expect(store.get(clipWizardImagesAtom)).toEqual({ source: 'stock' });
+  });
+
+  it('leaving quick takes back the settings confirmation quick gave, so the settings are seen', () => {
+    const store = mount(<ModeCards config={effectsOn} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_quick' }));
+    expect(store.get(clipWizardSettingsConfirmedAtom)).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_storyboard' }));
+    expect(store.get(clipWizardSettingsConfirmedAtom)).toBe(false);
+    expect(screen.queryByTestId('clipwizard-build-quick-note')).toBeNull();
+  });
+
+  it('leaving quick keeps a confirmation the user gave in the settings step', () => {
+    const store = mount(<ModeCards config={effectsOn} />, (s) =>
+      s.set(clipWizardSettingsConfirmedAtom, true),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_quick' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'com_clipwizard_build_effects' }));
     expect(store.get(clipWizardSettingsConfirmedAtom)).toBe(true);
   });
 

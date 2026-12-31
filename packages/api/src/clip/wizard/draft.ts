@@ -9,8 +9,21 @@ import type {
 import type { ClipWizardDeps, WizardReply, WizardErrorBody } from './types';
 import type { ServerRequest } from '~/types';
 import type { LlmResult } from './llm';
-import { chatSystem, draftSystem, draftUser, scriptSystem, scriptUser } from './prompt';
-import { boardNarration, chatParser, draftParser, scriptDraftParser } from './board';
+import {
+  QUICK_PRESET,
+  chatSystem,
+  draftSystem,
+  draftUser,
+  scriptSystem,
+  scriptUser,
+} from './prompt';
+import {
+  boardNarration,
+  chatParser,
+  draftParser,
+  quickDraftParser,
+  scriptDraftParser,
+} from './board';
 import { planScript, scriptKept, scriptOutputTokens } from './script';
 import { resolveDraftImages, resolveImages } from './effect';
 import { effectsAvailable } from '../config';
@@ -71,7 +84,15 @@ export async function runDraft(
   if (!deps.llm) {
     return fail('unavailable');
   }
-  const { topic, settings, modelId, images, buildMode } = input;
+  const { topic, modelId, images, buildMode } = input;
+  /** «سریع» from a topic is about 30 s unless the user set a length; a pasted script sets its own */
+  const settings =
+    buildMode === 'quick' && !plan && input.settings.targetDurationSec == null
+      ? {
+          ...input.settings,
+          targetDurationSec: Math.min(QUICK_PRESET.targetDurationSec, wizardConfig.maxDurationSec),
+        }
+      : input.settings;
   const model = findWizardModel(req, wizardConfig, modelId);
   if (!model) {
     return fail('model_unavailable');
@@ -115,7 +136,10 @@ export async function runDraft(
         : {
             system: draftSystem(config, settings, imageAllowance, buildMode),
             turns: [{ role: 'user', content: draftUser(topic) }],
-            parse: draftParser(config, settings.aspectRatio),
+            parse: (buildMode === 'quick' ? quickDraftParser : draftParser)(
+              config,
+              settings.aspectRatio,
+            ),
           },
     );
   } catch (error) {
@@ -126,7 +150,9 @@ export async function runDraft(
     logWizardStep('draft', 'failed', { ...fields, code: result.code });
     return fail(result.code);
   }
-  let storyboard = result.value;
+  /** «سریع» has one fixed look, whatever theme the model picked */
+  let storyboard: TClipWizardStoryboard =
+    buildMode === 'quick' ? { ...result.value, theme: QUICK_PRESET.theme } : result.value;
   let credits = result.credits;
   /**
    * The effects mode picks an animation for every scene in the same step, so the clip can render

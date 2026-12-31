@@ -74,6 +74,8 @@ file, the repository or a chat.
   - A chat tool outside `manifest.json` must be in `nativeTools` (`api/server/services/ToolService.js`),
     or `loadToolDefinitions` drops it without an error while its tool context still reaches the
     prompt. The browser and office tools were missing until 0.33.0.
+- **Local thinking (0.40.71):** the `Local` endpoint sends `reasoning_effort: none` (test `localThinking.spec.ts`); the clip wizard
+  never lists local specs. Prove it on the server with `node config/check-local-thinking.js` (from `/app`).
 - **Debug mode (0.33.0):** admin «دیباگ» tab, `packages/api/src/debug`. Turn it on, reproduce, open
   the trace: `tool_definitions.skipped` names any tool dropped before the model and why. New trace
   points call `debugTrace(name, data)` from `~/debug/recorder` (a no-op unless a trace is
@@ -103,6 +105,8 @@ file, the repository or a chat.
     the card is `client/.../Content/MediaJob.tsx`. One clip per turn and per user.
   - The worker's storyboard contract (`deploy/remotion/src/storyboard.mjs`) and the api's
     (`clip/scene.ts`) must stay in sync; `themeDrift.spec.ts` checks the shared lists.
+  - «سریع» (0.40.71): `QUICK_PRESET` in `clip/wizard/prompt.ts` (about 30 s, 5 to 6 scenes, theme `midnight`), parser `quickDraftParser`;
+    the card fills a free voice, the first music track and free pictures and skips the settings step.
   - Worker tests: `node --test test/*.test.mjs` in `deploy/remotion`; real Chromium gates with
     `REMOTION_E2E=1` (and `REMOTION_E2E_TTS=1` for Edge TTS, which needs network).
   - The `/clip` wizard page (phases 2a and 2b, `clipTools.wizard`, `packages/api/src/clip/wizard`): AI

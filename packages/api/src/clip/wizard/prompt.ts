@@ -24,6 +24,20 @@ const allowanceOf = (images: ImageAllowance): { ai: number; stock: number; svg: 
     ? { ai: images, stock: 0, svg: 0 }
     : { ai: images.ai, stock: images.stock, svg: images.svg ?? 0 };
 
+/**
+ * What the «سریع» (quick) mode fixes, so the card's promise and the draft agree: a short clip
+ * of about 30 s with a hook, a few points and a closing scene, in one fixed theme. The prompt asks
+ * for `sceneRange` scenes; the parser accepts `minScenes` to `maxScenes` so a near miss is not a failure.
+ * A length the user sets in the settings step wins over `targetDurationSec`.
+ */
+export const QUICK_PRESET = {
+  sceneRange: '5 to 6',
+  minScenes: 4,
+  maxScenes: 7,
+  targetDurationSec: 30,
+  theme: 'midnight',
+} as const;
+
 /** How a clip is made; each mode gets its own drafting rules. */
 export type DraftBuildMode = 'storyboard' | 'effects' | 'quick';
 
@@ -37,8 +51,8 @@ const MODE_RULES: Record<DraftBuildMode, string[]> = {
     'Give every scene content an animation can show: a number with its label, a list of 3-5 steps or items, a place name, a short quote, or one key sentence. Put those facts in the on-screen fields, not only in the narration. Prefer stat, chart, steps, list and quote scene types.',
   ],
   quick: [
-    'Build mode "quick": make a short ready-to-publish clip with a fixed layout: a `hook` scene, three or four content scenes, and a closing `cta` scene (5 to 6 scenes in all, 3-6 s each).',
-    'Keep the narration brief and the on-screen text minimal. Use pictures as the picture rule above allows.',
+    `Build mode "quick": make a short ready clip with a fixed layout: one \`hook\` scene, three or four content scenes and one closing \`cta\` scene (${QUICK_PRESET.sceneRange} scenes in all, 3-6 s each, about ${QUICK_PRESET.targetDurationSec} s in total).`,
+    `Set "theme" to "${QUICK_PRESET.theme}". Keep the narration to one short sentence per scene and the on-screen text minimal. Use pictures as the picture rule above allows.`,
   ],
 };
 

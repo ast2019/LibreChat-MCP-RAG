@@ -381,6 +381,87 @@ describe('wizard draft', () => {
     expect(systemOf(plain.fetchLlm)).toContain('Build mode "storyboard"');
   });
 
+  describe('quick mode', () => {
+    const scene = (index: number) => ({
+      type: index === 0 ? 'hook' : 'stat',
+      duration_sec: 3,
+      ...(index === 0 ? { headline: 'H' } : { value: index, label: 'x' }),
+      narration: `جمله ${index}`,
+    });
+    const quickBoard = (scenes: number, theme = 'neon') => ({
+      ...board,
+      theme,
+      scenes: Array.from({ length: scenes }, (_, index) => scene(index)),
+    });
+    const bodyOf = (fetchLlm: jest.Mock, call = 0) =>
+      JSON.parse(((fetchLlm.mock.calls[call] as unknown[])[1] as { body: string }).body);
+    const boardOf = (reply: { body: unknown }) =>
+      (reply.body as { storyboard: { theme?: string; scenes: unknown[] } }).storyboard;
+
+    it('asks for the fixed layout, about 30 s and one theme, and keeps that theme whatever the model picked', async () => {
+      const quick = setup({ answers: [answerOf(quickBoard(6))] });
+      const reply = await quick.wizard.draft(request(draft({ buildMode: 'quick' })));
+      const system = systemOf(quick.fetchLlm);
+      expect(system).toContain('5 to 6 scenes');
+      expect(system).toContain('aim for about 30 seconds');
+      expect(system).toContain('Set "theme" to "midnight"');
+      expect(reply.status).toBe(200);
+      expect(boardOf(reply).theme).toBe('midnight');
+    });
+
+    it('lets a length the user set win over the default 30 s', async () => {
+      const quick = setup({ answers: [answerOf(quickBoard(5))] });
+      await quick.wizard.draft(
+        request(
+          draft({ buildMode: 'quick', settings: { aspectRatio: '9:16', targetDurationSec: 45 } }),
+        ),
+      );
+      expect(systemOf(quick.fetchLlm)).toContain('aim for about 45 seconds');
+    });
+
+    it('asks the model again when it answers with too many or too few scenes', async () => {
+      const quick = setup({ answers: [answerOf(quickBoard(11)), answerOf(quickBoard(5))] });
+      const reply = await quick.wizard.draft(request(draft({ buildMode: 'quick' })));
+      expect(quick.fetchLlm).toHaveBeenCalledTimes(2);
+      const feedback = bodyOf(quick.fetchLlm, 1).messages.at(-1).content as string;
+      expect(feedback).toContain('11 scenes');
+      expect(feedback).toContain('5 to 6 scenes');
+      expect(boardOf(reply).scenes).toHaveLength(5);
+    });
+
+    it('does not count scenes in the other modes, and leaves their theme and length alone', async () => {
+      const plain = setup({ answers: [answerOf(quickBoard(11))] });
+      const reply = await plain.wizard.draft(request(draft()));
+      expect(plain.fetchLlm).toHaveBeenCalledTimes(1);
+      expect(boardOf(reply).theme).toBe('neon');
+      expect(boardOf(reply).scenes).toHaveLength(11);
+      expect(systemOf(plain.fetchLlm)).not.toContain('about 30 seconds');
+    });
+
+    it('does not count scenes for a pasted script: its length sets the scenes, the look stays fixed', async () => {
+      const lines = PERSIAN_SCRIPT.split('\n').slice(2, 5);
+      const text = lines.join('\n');
+      const scenes = lines.map((line) => ({
+        type: 'hook',
+        duration_sec: 5,
+        headline: 'H',
+        narration: line,
+      }));
+      const quick = setup({ answers: [answerOf({ title: 'پرونده', lang: 'fa', scenes })] });
+      const reply = await quick.wizard.draft(
+        request(
+          draft({ buildMode: 'quick', mode: 'script', topic: text }),
+          appConfig({ wizard: { llm: { maxScriptChars: 12_000 } } }),
+        ),
+      );
+      expect(reply.status).toBe(200);
+      expect(quick.fetchLlm).toHaveBeenCalledTimes(1);
+      expect(boardOf(reply).scenes).toHaveLength(3);
+      expect(boardOf(reply).theme).toBe('midnight');
+      expect(systemOf(quick.fetchLlm)).toContain('the length follows the script');
+    });
+  });
+
   it('asks for drawn pictures when no photo source is enabled and SVG is on', async () => {
     const svg = setup({ answers: [answerOf(board)] });
     await svg.wizard.draft(
